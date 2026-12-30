@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-label="Murr">
+<g transform="translate(50 50) scale(.82) skewX(-16) translate(-50 -50)" stroke-width="17" stroke="#d2baff" fill="none" stroke-linecap="round">
+<path class="rod" style="animation-delay:0.0s" d="M20 76V24"/>
+<path class="rod" style="animation-delay:0.12s" d="M50 83.0V17.0"/>
+<path class="rod" style="animation-delay:0.24s" d="M80 76V24"/>
+</g>
+</svg>

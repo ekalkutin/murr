@@ -1,6 +1,6 @@
 # План архитектуры Murr
 
-Сейчас в монорепозитории есть [@murr/ui](../libs/ui/README.md). Остальные приложения и библиотеки ниже — план. Добавляем их по мере появления потребителей.
+Сейчас в монорепозитории есть [web](../apps/web/package.json) и [@murr/ui](../libs/ui/README.md). Остальные приложения и библиотеки ниже — план. Добавляем их по мере появления потребителей.
 
 ## Web и Electron
 
@@ -28,16 +28,7 @@
 
 Electron Main, preload, сервер, daemon и пакеты `libs/*` оставляем вне FSD. Для Dynamic Island можно добавить отдельную проверку, если его интерфейс вырастет и получит собственные слои. Ограничения импортов между пакетами монорепозитория задаём в Oxlint.
 
-При создании `apps/web` добавим `steiger` и `@feature-sliced/steiger-plugin` в его `devDependencies`. Конфигурацию разместим в `apps/web/steiger.config.ts`.
-
-```ts
-import fsd from '@feature-sliced/steiger-plugin';
-import { defineConfig } from 'steiger';
-
-export default defineConfig([...fsd.configs.recommended]);
-```
-
-В `apps/web/package.json` добавим скрипт `"lint:fsd": "steiger ./src"`. Из корня `pnpm lint:fsd` будет запускать `nx run-many -t lint:fsd` только для проектов с этой задачей. Общая команда `pnpm lint` сначала запустит Oxlint, затем `pnpm lint:fsd`.
+В [конфигурации Steiger](../apps/web/steiger.config.ts) подключены рекомендуемые правила FSD. Из корня `pnpm lint:fsd` запускает проверку структуры, а `pnpm lint` последовательно запускает Oxlint и Steiger.
 
 ## Границы библиотек
 
@@ -80,7 +71,7 @@ Main получает события от daemon или сервера и пер
 
 ## Порядок внедрения
 
-1. Создать `apps/web` и `@murr/platform`. Подключить Steiger, UI и браузерные API. Проверить прямое открытие вложенных URL.
+1. Добавить `@murr/platform` при появлении потребителей браузерных API в `apps/web`. Проверить прямое открытие вложенных URL.
 2. Добавить `apps/desktop` с preload и общей сборкой интерфейса. Проверить навигацию и загрузку ресурсов в упакованном приложении.
 3. При первом сетевом взаимодействии выделить схемы в `@murr/contracts`. По мере появления потребителей подключить логирование и телеметрию.
 4. Когда появится источник событий агентов, реализовать Dynamic Island и проверить работу при закрытом основном окне.

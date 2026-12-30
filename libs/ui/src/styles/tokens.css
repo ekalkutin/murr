@@ -1,9 +1,27 @@
-/* Переопределения Murr. Остальные значения наследуются из темы shadcn. */
-:root {
-  /* --primary: ...; */
-  /* --radius: ...; */
+@theme {
+  --font-sans: 'Manrope Variable', sans-serif;
 }
 
-.dark {
-  /* --primary: ...; */
+:root.dark {
+  color-scheme: dark;
+  --background: var(--murr-ink);
+  --foreground: var(--murr-text);
+  --primary: var(--murr-lilac);
+  --primary-foreground: var(--murr-ink);
+  --ring: var(--murr-lilac);
+  --muted-foreground: #b7afcf;
+  --input: #494260;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+:root.light {
+  --background: #faf8ff;
+  --foreground: var(--murr-ink);
+  --primary: #6948a0;
+  --primary-foreground: white;
+  --ring: var(--primary);
+  --input: #d7d0e5;
+  --muted-foreground: #635b76;
 }

@@ -9,7 +9,8 @@
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "typecheck": "nx run-many -t typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint && pnpm lint:fsd",
+    "lint:fsd": "nx run-many -t lint:fsd",
     "format": "prettier --write .",
     "prepare": "husky"
   },

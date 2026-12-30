@@ -1,4 +1,6 @@
 @import '../shadcn/shadcn.css';
+@import '@fontsource-variable/manrope';
+@import './palette.css';
 @import './tokens.css';
 
 @source '../';

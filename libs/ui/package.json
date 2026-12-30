@@ -8,7 +8,10 @@
     "./primitives/*": "./src/shadcn/primitives/*.tsx",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/shadcn/hooks/*.ts",
-    "./lib/highlighter": "./src/shadcn/lib/highlighter.tsx"
+    "./lib/highlighter": "./src/shadcn/lib/highlighter.tsx",
+    "./brand": "./src/brand/index.ts",
+    "./brand/icons/*": "./src/brand/icons/*",
+    "./brand/logo/*": "./src/brand/logo/*"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -17,6 +20,7 @@
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/manrope": "^6.0.0",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

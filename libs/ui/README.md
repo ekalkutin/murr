@@ -29,6 +29,31 @@ export const Example = (props: Props) => {
 
 В приложении разместите `TooltipProvider` в корне дерева. Для тёмной темы добавьте класс `dark` к `<html>`.
 
+## Фирменный стиль
+
+`@murr/ui/styles.css` подключает Manrope, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`.
+
+```tsx
+import * as React from 'react';
+
+import { MurrLogo, NightScene } from '@murr/ui/brand';
+import { ThemeToggle } from '@murr/ui/components/theme-toggle';
+
+export const BrandExample = () => {
+  return (
+    <React.Fragment>
+      <MurrLogo width={108} />
+      <ThemeToggle />
+      <NightScene className='aspect-[11/12] rounded-2xl' pose='idle' />
+    </React.Fragment>
+  );
+};
+```
+
+Укажите высоту сцены через контейнер или `className`. Свойство `pose` принимает `idle` (по умолчанию), `password`, `work` и `done`. При смене состояния сохраняйте компонент в дереве React, чтобы анимации продолжались.
+
+Исходники логотипа доступны через `@murr/ui/brand/logo/*`, иконки приложения через `@murr/ui/brand/icons/*`. В [конфигурации Vite](../../apps/web/vite.config.ts) каталог иконок служит `publicDir`, поэтому в HTML можно указывать `/favicon.ico` и `/app-180.png`.
+
 ## Код Murr
 
 - `src/components` — общие компоненты на основе примитивов shadcn.
