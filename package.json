@@ -1,0 +1,35 @@
+{
+  "name": "murr",
+  "version": "1.0.0",
+  "private": true,
+  "license": "ISC",
+  "type": "module",
+  "scripts": {
+    "dev": "nx run-many -t dev",
+    "build": "nx run-many -t build",
+    "test": "nx run-many -t test",
+    "typecheck": "nx run-many -t typecheck",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "@types/node": "^26.6.12",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "nx": "24.2.1",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "lint-staged": {
+    "*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}": [
+      "oxlint --fix --no-error-on-unmatched-pattern",
+      "prettier --write"
+    ],
+    "*.{json,jsonc,yml,yaml,css,html,md,mdx}": "prettier --write"
+  }
+}
