@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [".husky/_/**", "libs/ui/src/shadcn/**"],
+  "plugins": ["import", "typescript", "oxc", "unicorn", "react"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "import/newline-after-import": "error",
+    "no-unused-vars": "error",
+    "typescript/no-explicit-any": "warn",
+    "no-console": "warn"
+  }
+}

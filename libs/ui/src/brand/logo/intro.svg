@@ -1,0 +1,30 @@
+<svg class="intro" xmlns="http://www.w3.org/2000/svg" viewBox="-6 4 278 90" fill="none" stroke="#d2baff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-label="Murr">
+<style>
+@media(prefers-reduced-motion:no-preference){
+.intro .slide{animation:unfold 1.65s cubic-bezier(.65,0,.2,1) both}
+.intro .bridge{stroke-dasharray:1;animation:join 1.65s ease both}
+.intro .middle{animation:balance 1.65s ease both}
+.intro .right{animation:stretch 1.65s ease both}
+.intro .ending{animation:arrive 1.65s ease both}
+}
+@keyframes unfold{0%,23%{transform:translateX(84px)}88%,100%{transform:none}}
+@keyframes join{0%,28%{stroke-dashoffset:1;opacity:0}30%{opacity:1}64%,100%{stroke-dashoffset:0;opacity:1}}
+@keyframes balance{0%,24%{d:path("M46 78.33V18.67")}50%,100%{d:path("M46 72V42")}}
+@keyframes stretch{0%,24%{d:path("M80 72V25")}50%,100%{d:path("M80 72V42")}}
+@keyframes arrive{0%,50%{opacity:0;transform:translateX(-10px)}90%,100%{opacity:1;transform:none}}
+</style>
+<g class="slide">
+<g transform="translate(12.903542359146357 0) skewX(-16)">
+<path d="M12 72V25"/>
+<path class="middle" d="M46 72V42"/>
+<path class="right" d="M80 72V42"/>
+<path class="bridge" pathLength="1" d="M12 55Q12 24 30 24Q46 24 46 42"/>
+<path class="bridge" pathLength="1" d="M46 54Q46 24 64 24Q80 24 80 42"/>
+<g class="ending">
+<path d="M109 25V54Q109 73 127 73Q147 73 147 41M147 25V72"/>
+<path d="M176 72V25M176 59Q176 24 201 24"/>
+<path transform="translate(47)" d="M176 72V25M176 59Q176 24 201 24"/>
+</g>
+</g>
+</g>
+</svg>

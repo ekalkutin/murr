@@ -1,0 +1,248 @@
+/* Hallmark · Murr night scene · theme: OpenBot (by request) · signature: cat with responsive gaze */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: R, anchor portrait at eye level */
+.scene,
+.grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scene {
+  overflow: visible;
+  /* Keep more sky above the cat in tall panels. */
+  translate: 0 max(0px, 18cqh - 16.8cqw);
+}
+
+.body,
+.eyes,
+.portrait,
+.steam {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.eyes {
+  transform-origin: center;
+}
+
+.scene[data-pose='password'] .eyes {
+  scale: 1 0;
+  opacity: 0;
+}
+
+.scene[data-pose='password'] .closed {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* State transitions use individual properties so the idle loops keep their phase. */
+  .eyes {
+    transition:
+      scale 230ms ease-in-out,
+      opacity 200ms ease;
+    animation: blink 5.5s ease-in-out infinite;
+  }
+  .closed {
+    transition: opacity 160ms ease;
+  }
+  .scene[data-pose='password'] .closed {
+    transition-delay: 100ms;
+  }
+  .scene[data-pose='work'] .eyes {
+    scale: 1 0.7;
+  }
+  .gaze {
+    translate: var(--gaze, 0 0);
+    transition: translate 140ms ease-out;
+  }
+  .eyes:not([data-tracking]) .gaze {
+    animation: look 7s ease-in-out infinite;
+  }
+  .tail {
+    animation: curl 6.8s ease-in-out infinite;
+  }
+  .body {
+    animation: lean 10s ease-in-out infinite;
+  }
+  .portrait {
+    animation: tilt 9s ease-in-out infinite;
+    transition: translate 380ms ease-in-out;
+  }
+  .scene[data-pose='work'] .portrait {
+    translate: 0 6px;
+  }
+  .steam {
+    animation: steam 3.5s ease-in-out infinite alternate;
+  }
+  .mist {
+    animation: drift 15s ease-in-out infinite alternate;
+  }
+  .scene[data-pose='work'] .rod {
+    animation: wave 560ms ease-in-out;
+  }
+  .scene[data-pose='work'] .rod:nth-child(2) {
+    animation-delay: 110ms;
+  }
+  .scene[data-pose='work'] .rod:nth-child(3) {
+    animation-delay: 220ms;
+  }
+
+  @keyframes blink {
+    0%,
+    60%,
+    67%,
+    100% {
+      transform: scaleY(1);
+    }
+    63% {
+      transform: scaleY(0.06);
+    }
+  }
+  @keyframes look {
+    0%,
+    24%,
+    55%,
+    100% {
+      transform: translateX(0);
+    }
+    31%,
+    48% {
+      transform: translateX(-10px);
+    }
+  }
+  /* Keep the base fixed while the bend travels toward the tip. */
+  @keyframes curl {
+    28% {
+      d: path(
+        'M409 973C163 906 125 572 314 516C427 482 459 589 381 594C240 582 271 831 389 901L440 923Z'
+      );
+    }
+    58% {
+      d: path(
+        'M409 973C163 906 164 580 364 555C482 540 465 686 397 648C268 581 271 831 389 901L440 923Z'
+      );
+    }
+    76% {
+      d: path(
+        'M409 973C163 906 151 565 344 535C460 517 488 623 403 620C254 589 271 831 389 901L440 923Z'
+      );
+    }
+  }
+
+  @keyframes lean {
+    30% {
+      transform: skewX(-1.15deg);
+    }
+    68% {
+      transform: skewX(0.85deg);
+    }
+  }
+
+  @keyframes tilt {
+    0%,
+    37%,
+    100% {
+      transform: rotate(0deg);
+    }
+    59%,
+    70% {
+      transform: rotate(-3deg);
+    }
+  }
+  @keyframes steam {
+    from {
+      transform: skewX(7deg) scaleY(0.86);
+      opacity: 0.65;
+    }
+    to {
+      transform: skewX(-5deg) scaleY(1.06);
+      opacity: 1;
+    }
+  }
+  @keyframes drift {
+    to {
+      transform: translateX(-30px);
+    }
+  }
+  @keyframes wave {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+}
+
+.grain {
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.moon {
+  /* Convert the panel proportions to a unitless ratio in SVG coordinates. */
+  --aspect: tan(atan2(100cqw, 100cqh));
+  --travel: clamp(-1, (var(--aspect) - 0.9) * 1.6, 1);
+  /* Follow the available headroom immediately, even on a sudden resize. */
+  translate: 0 clamp(-210px, (1.12 - 1 / var(--aspect)) * 150px, 0px);
+  transform: translate(
+    calc(34px * var(--travel)),
+    calc(-12px * var(--travel) * var(--travel))
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moon {
+    transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .starField {
+    animation: skyDrift 140s linear infinite;
+  }
+
+  /* Move one full pattern tile so the loop has no visible seam. */
+  @keyframes skyDrift {
+    to {
+      transform: translateX(-440px);
+    }
+  }
+
+  .stars circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: shimmer 3.4s ease-in-out infinite;
+  }
+
+  .stars circle:nth-of-type(even) {
+    animation-duration: 4.1s;
+    animation-delay: -1.7s;
+  }
+
+  .stars circle:nth-of-type(3n) {
+    animation-duration: 2.8s;
+    animation-delay: -2.2s;
+  }
+
+  .stars circle:nth-of-type(4n + 1) {
+    animation-delay: -0.8s;
+  }
+
+  .stars circle:nth-of-type(5n) {
+    animation-delay: -2.9s;
+  }
+
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 0.22;
+      transform: scale(0.72);
+    }
+    38% {
+      opacity: 1;
+      transform: scale(1.45);
+    }
+    65% {
+      opacity: 0.6;
+      transform: scale(1);
+    }
+  }
+}

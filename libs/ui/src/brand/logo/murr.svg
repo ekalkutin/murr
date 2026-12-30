@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 4 278 90" fill="none" stroke="#d2baff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-label="Murr">
+<g transform="translate(12.903542359146357 0) skewX(-16)">
+<path d="M12 72V25M12 55Q12 24 30 24Q46 24 46 42V72M46 54Q46 24 64 24Q80 24 80 42V72"/>
+<path d="M109 25V54Q109 73 127 73Q147 73 147 41M147 25V72"/>
+<path d="M176 72V25M176 59Q176 24 201 24"/>
+<path transform="translate(47)" d="M176 72V25M176 59Q176 24 201 24"/>
+</g>
+</svg>

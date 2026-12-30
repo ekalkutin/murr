@@ -1,0 +1,33 @@
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
+  --color-control: var(--control);
+  --color-description: var(--description);
+}
+
+:root,
+:root.light {
+  color-scheme: light;
+  --background: #f5f5f6;
+  --foreground: #141414;
+  --primary: #1c1c1e;
+  --primary-foreground: #fff;
+  --control: #fff;
+  --description: #3a3a3c;
+  --muted-foreground: #626266;
+  --input: color-mix(in srgb, var(--ring) 74%, var(--control));
+  --ring: color-mix(in srgb, var(--murr-lilac) 50%, black);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --background: #141414;
+  --foreground: #fff;
+  --primary: #f0f0f0;
+  --primary-foreground: #141414;
+  --control: #212121;
+  --description: #dcdcdc;
+  --muted-foreground: #aaaab0;
+  --input: color-mix(in srgb, var(--ring) 46%, var(--control));
+  --ring: var(--murr-lilac);
+}

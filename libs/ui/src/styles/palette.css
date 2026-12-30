@@ -1,0 +1,33 @@
+:root {
+  --murr-ink: #19172b;
+  --murr-panel: #29243f;
+  --murr-icon: #211e38;
+  --murr-lilac: #d2baff;
+  --murr-text: #f3eeff;
+  --murr-graphite: #222638;
+  --murr-emerald: #54e3ae;
+  --murr-sky: #625985;
+  --murr-moon: #ffe5b4;
+  --murr-zenith: #28223e;
+  --murr-horizon: #eba289;
+  --murr-pupil: #111d2b;
+  --murr-ear: #121421;
+  --murr-frame: #17152c;
+  --murr-desk-edge: #18142f;
+  --murr-laptop-shadow: #1a1831;
+  --murr-cat-shadow: #1e1934;
+  --murr-cup-shadow: #24213d;
+  --murr-emblem: #292040;
+  --murr-mug: #322747;
+  --murr-rooftops: #423c64;
+  --murr-desk: #4b3c72;
+  --murr-skyline: #534b78;
+  --murr-sill: #8f76b4;
+  --murr-hinge: #9987ba;
+  --murr-mist: #b799cb;
+  --murr-laptop: #dbc7ff;
+  --murr-steam: #f4d6ff;
+  --murr-window: #fdd591;
+  --murr-tea: #ffdcab;
+  --murr-star: #fff3d6;
+}
