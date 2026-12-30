@@ -31,7 +31,7 @@ export const Example = (props: Props) => {
 
 ## Фирменный стиль
 
-`@murr/ui/styles.css` подключает Inter, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`.
+`@murr/ui/styles.css` подключает Inter, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`. Подключите [скрипт инициализации темы](../../apps/web/public/init-theme.js) в начале `<head>` без `async` и `defer`, чтобы применить сохранённую тему до первой отрисовки. Используйте ключ `murr-theme` и тёмную тему по умолчанию.
 
 ```tsx
 import * as React from 'react';
@@ -52,7 +52,7 @@ export const BrandExample = () => {
 
 Укажите высоту сцены через контейнер или `className`. Свойство `pose` принимает `idle` (по умолчанию), `password`, `work` и `done`. При смене состояния сохраняйте компонент в дереве React, чтобы анимации продолжались.
 
-Исходники логотипа доступны через `@murr/ui/brand/logo/*`, иконки приложения через `@murr/ui/brand/icons/*`. В [конфигурации Vite](../../apps/web/vite.config.ts) каталог иконок служит `publicDir`, поэтому в HTML можно указывать `/favicon.ico` и `/app-180.png`.
+Исходники логотипа доступны через `@murr/ui/brand/logo/*`, иконки приложения через `@murr/ui/brand/icons/*`. [Vite](../../apps/web/vite.config.ts) раздаёт иконки из корня сайта в разработке и копирует их в корень сборки. Web и Electron используют одинаковые пути, например `/favicon.ico` и `/app-180.png`.
 
 ## Код Murr
 

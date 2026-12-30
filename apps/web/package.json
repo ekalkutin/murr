@@ -11,6 +11,7 @@
     "lint:fsd": "steiger ./src"
   },
   "dependencies": {
+    "@murr/platform": "workspace:*",
     "@murr/ui": "workspace:*",
     "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
@@ -26,6 +27,16 @@
     "@vitejs/plugin-react": "^6.4.0",
     "steiger": "^0.11.1",
     "tailwindcss": "catalog:",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vite-plugin-static-copy": "^4.1.1"
+  },
+  "nx": {
+    "targets": {
+      "dev": {
+        "readyWhen": {
+          "url": "http://localhost:5173"
+        }
+      }
+    }
   }
 }

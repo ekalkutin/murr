@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles/index.css",
+    "./theme": "./src/theme.ts",
     "./primitives/*": "./src/shadcn/primitives/*.tsx",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/shadcn/hooks/*.ts",

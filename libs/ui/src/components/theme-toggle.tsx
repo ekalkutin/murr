@@ -1,4 +1,4 @@
-import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
+import { MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
 import { Button } from '@murr/ui/primitives/button';
@@ -10,11 +10,13 @@ import {
   DropdownMenuTrigger,
 } from '@murr/ui/primitives/dropdown-menu';
 
+import { Theme } from '../theme';
+
 const THEMES = [
-  { value: 'light', label: 'Светлая', icon: SunIcon },
-  { value: 'dark', label: 'Тёмная', icon: MoonIcon },
-  { value: 'system', label: 'Как в системе', icon: MonitorIcon },
-] satisfies { value: string; label: string; icon: typeof SunIcon }[];
+  { value: Theme.Light, label: 'Светлая', icon: SunIcon },
+  { value: Theme.Dark, label: 'Тёмная', icon: MoonIcon },
+  { value: Theme.System, label: 'Как в системе', icon: MonitorIcon },
+] satisfies { value: Theme; label: string; icon: LucideIcon }[];
 
 export const ThemeToggle = () => {
   const { theme, setTheme } = useTheme();

@@ -1,0 +1,35 @@
+appId: app.murr.desktop
+productName: Murr
+directories:
+  output: build
+  buildResources: resources
+files:
+  - out/main/**
+  - out/preload/**
+  - from: ../web/build
+    to: web
+asar: true
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+icon: ../web/build/app-512.png
+win:
+  target: nsis
+  artifactName: Murr-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+linux:
+  syncDesktopName: true
+  executableName: murr
+  category: Network
+  target: [AppImage, deb]
+deb:
+  artifactName: murr_${version}_${arch}.${ext}
+  packageName: murr
+mac:
+  target: [dmg, zip]

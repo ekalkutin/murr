@@ -1,6 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [".husky/_/**", "libs/ui/src/shadcn/**"],
+  "ignorePatterns": [
+    "apps/desktop/out/**",
+    "apps/desktop/build/**",
+    ".husky/_/**",
+    "libs/ui/src/shadcn/**"
+  ],
   "plugins": ["import", "typescript", "oxc", "unicorn", "react"],
   "categories": {
     "correctness": "error"

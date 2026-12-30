@@ -4,9 +4,11 @@ RUN npm install --global pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY libs/platform/package.json libs/platform/
 COPY libs/ui/package.json libs/ui/
 RUN HUSKY=0 pnpm install --frozen-lockfile
 
+COPY libs/platform/ libs/platform/
 COPY libs/ui/ libs/ui/
 COPY apps/web/ apps/web/
 RUN pnpm --filter web build

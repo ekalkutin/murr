@@ -1,3 +1,6 @@
 pnpm-lock.yaml
 .husky/_/
 libs/ui/src/shadcn/
+
+apps/desktop/out/
+apps/desktop/build/
