@@ -1,0 +1,57 @@
+{
+  "name": "desktop",
+  "productName": "Murr",
+  "desktopName": "murr.desktop",
+  "version": "0.0.0",
+  "description": "Murr desktop client",
+  "author": "Evgenii Kalkutin <evgenii.kalkutin@gmail.com>",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "main": "out/main/main.js",
+  "scripts": {
+    "dev": "install-electron && electron-vite dev --watch --ignoreConfigWarning",
+    "build": "electron-vite build --ignoreConfigWarning && electron-builder --dir --publish never",
+    "make": "electron-vite build --ignoreConfigWarning && electron-builder --publish never",
+    "typecheck": "tsc --noEmit"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "web"
+    ],
+    "targets": {
+      "dev": {
+        "dependsOn": [
+          {
+            "projects": "web",
+            "target": "dev",
+            "waitFor": "ready"
+          }
+        ]
+      },
+      "build": {
+        "outputs": [
+          "{projectRoot}/out",
+          "{projectRoot}/build"
+        ],
+        "cache": false
+      },
+      "make": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": []
+      }
+    }
+  },
+  "devDependencies": {
+    "@murr/platform": "workspace:*",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "vite": "^8.4.6"
+  },
+  "homepage": "https://github.com/ekalkutin/murr"
+}

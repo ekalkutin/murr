@@ -1,0 +1,14 @@
+name: Release
+
+on:
+  pull_request:
+    branches: [master]
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    if: github.event.pull_request.merged
+    uses: ./.github/workflows/release-desktop.yml

@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nx run-many -t dev",
     "build": "nx run-many -t build",
+    "make:win": "bash apps/desktop/scripts/make-windows.sh",
     "test": "nx run-many -t test",
     "typecheck": "nx run-many -t typecheck",
     "lint": "oxlint && pnpm lint:fsd",

@@ -1,14 +1,31 @@
-# murr
+# Murr
 
-## Веб-приложение
+Выполните `pnpm install` в корне репозитория.
 
-Из корня репозитория выполните `pnpm install`, затем `pnpm dev`. Vite выведет адрес в терминале. Страница входа доступна по пути `/login`. Пока это единственный экран, остальные пути перенаправляют на него.
+| Команда                              | Действие                                                        |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `pnpm dev` или `pnpm nx dev desktop` | Web и Electron с общим Vite-сервером на `http://localhost:5173` |
+| `pnpm nx dev web`                    | Только Web                                                      |
+| `pnpm lint`                          | Oxlint и Steiger                                                |
+| `pnpm typecheck`                     | Проверка типов                                                  |
+| `pnpm build`                         | Сборка обоих приложений                                         |
+| `pnpm nx build web`                  | Сборка Web в `apps/web/build`                                   |
+| `pnpm nx preview web`                | Просмотр сборки Web                                             |
+| `pnpm nx build desktop`              | Упаковка Desktop для текущей ОС без установщика                 |
+| `pnpm nx make desktop`               | Windows — NSIS, Linux — AppImage и DEB, macOS — DMG и ZIP       |
 
-Форма работает в деморежиме. Браузер проверяет поля, а приложение показывает анимацию без отправки данных и создания сессии.
+Все маршруты ведут на `/login`. Демо-форма не отправляет данные и не создаёт сессию. Для прямых переходов настройте сервер на выдачу `index.html` по клиентским маршрутам.
 
-- `pnpm lint` запускает Oxlint и Steiger.
-- `pnpm typecheck` проверяет типы.
-- `pnpm build` собирает приложение в `apps/web/build`.
-- `pnpm --filter web preview` запускает локальный просмотр сборки.
+Desktop сохраняет сборки в `apps/desktop/build`. При первом запуске в режиме разработки скачивается Electron.
 
-Для прямого перехода на `/login` настройте сервер на выдачу `index.html` для клиентских маршрутов.
+## Windows x64 из WSL
+
+Для `pnpm make:win` нужен доступ к Windows PowerShell из WSL. Результат — неподписанный установщик `apps/desktop/build/Murr-Setup-<версия>-x64.exe` с выбором папки установки.
+
+[Скрипт](apps/desktop/scripts/make-windows.sh) собирает временную копию исходников, включая новые файлы, не игнорируемые Git. В `%TEMP%\MurrBuild` остаются Node.js, pnpm и кеши. При изменении lock-файла кеши зависимостей сбрасываются. Между сборками каталог можно удалить, для восстановления нужен интернет.
+
+## Сборки в GitHub Actions
+
+Только слияние PR в `master` запускает [Release](.github/workflows/release.yml) и [сборку Desktop](.github/workflows/release-desktop.yml). В Artifacts доступны `Murr-Windows-{x64,arm64}` и `Murr-Linux-{x64,arm64}`. GitHub Release пока не публикуется.
+
+[Архитектура](docs/architecture.md) · [Компоненты и тема](libs/ui/README.md)
