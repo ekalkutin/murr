@@ -22,7 +22,14 @@ export const ThemeToggle = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant='ghost' size='icon' aria-label='Тема' />}
+        render={
+          <Button
+            variant='ghost'
+            size='icon'
+            className='size-11 cursor-pointer rounded-full text-muted-foreground transition-colors'
+            aria-label='Тема'
+          />
+        }
       >
         <SunIcon className='dark:hidden' />
         <MoonIcon className='hidden dark:block' />

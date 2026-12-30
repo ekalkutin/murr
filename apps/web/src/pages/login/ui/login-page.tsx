@@ -7,7 +7,8 @@ import { ThemeToggle } from '@murr/ui/components/theme-toggle';
 import { Button } from '@murr/ui/primitives/button';
 import { Input } from '@murr/ui/primitives/input';
 
-const fieldStyle = 'h-12 rounded-xl px-3 dark:bg-input/30';
+const fieldStyle =
+  'h-13 rounded-xl bg-control px-4 md:text-base dark:bg-control hover:not-focus:border-ring/80 caret-ring focus-visible:ring-1 focus-visible:ring-ring';
 
 export const LoginPage = () => {
   const [visible, setVisible] = useState(false);
@@ -27,26 +28,29 @@ export const LoginPage = () => {
   }
 
   return (
-    <main className='grid min-h-svh grid-rows-[min(28svh,65vw)_1fr] p-3 md:p-6 md:grid-cols-[1fr_minmax(400px,48%)] md:grid-rows-1'>
-      <section className='row-start-2 grid grid-rows-[auto_1fr] px-3 pt-5 md:col-start-2 md:row-start-1 md:px-[clamp(1.5rem,4vw,7rem)] md:py-3'>
-        <header className='flex items-center justify-between'>
-          <MurrLogo width={108} />
+    <main className='grid min-h-svh min-[781px]:h-dvh grid-rows-[min(32svh,70vw)_1fr] min-[781px]:grid-cols-[minmax(0,1fr)_minmax(420px,49%)] min-[781px]:grid-rows-1 [@media(max-width:780px)_and_(max-height:660px)]:grid-rows-[0_1fr]'>
+      <section className='row-start-2 grid min-w-0 grid-rows-[auto_1fr] px-[clamp(24px,5vw,110px)] py-6 min-[781px]:col-start-2 min-[781px]:row-start-1 min-[781px]:overflow-y-auto'>
+        <header className='mx-auto flex w-full max-w-[480px] items-center justify-between'>
+          <MurrLogo width={90} />
           <ThemeToggle />
         </header>
-        <div className='mx-auto flex w-full max-w-sm flex-col justify-center pt-6 pb-14 md:pb-[max(3.5rem,10svh)]'>
-          <h1 className='text-[clamp(2rem,3.8vw,3.25rem)] leading-[1.07] font-semibold tracking-tight'>
+        <div className='mx-auto flex w-full max-w-[480px] flex-col justify-center pt-6 pb-10 min-[781px]:pb-[min(10svh,86px)]'>
+          <h1 className='min-w-0 text-[clamp(2rem,3.8vw,3.5rem)] leading-[1.07] font-semibold tracking-[-0.04em] wrap-break-word'>
             Вход
           </h1>
-          <p className='mt-2 text-base text-muted-foreground'>
+          <p className='mt-4 text-[15px] leading-[22px] text-description'>
             Введите почту и пароль от аккаунта Murr.
           </p>
           <form
-            className='relative mt-6 grid gap-4'
+            className='relative mt-8 grid gap-3'
             onSubmit={submit}
             onChange={() => setStatus('idle')}
           >
             <div>
-              <label htmlFor='email' className='text-sm font-semibold'>
+              <label
+                htmlFor='email'
+                className='text-sm font-medium text-description'
+              >
                 Электронная почта
               </label>
               <div className='relative mt-2'>
@@ -62,7 +66,10 @@ export const LoginPage = () => {
               </div>
             </div>
             <div>
-              <label htmlFor='password' className='text-sm font-semibold'>
+              <label
+                htmlFor='password'
+                className='text-sm font-medium text-description'
+              >
                 Пароль
               </label>
               <div className='relative mt-2'>
@@ -81,15 +88,15 @@ export const LoginPage = () => {
                   type='button'
                   variant='ghost'
                   size='icon'
-                  className='absolute top-1/2 right-1.5 size-10 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-primary'
+                  className='absolute inset-y-0 right-1 my-auto size-11 transition-colors cursor-pointer text-muted-foreground hover:text-primary'
                   aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
                   disabled={pending}
                   onClick={() => setVisible(!visible)}
                 >
                   {visible ? (
-                    <EyeOff className='size-5' />
+                    <EyeOff className='size-4' />
                   ) : (
-                    <Eye className='size-5' />
+                    <Eye className='size-4' />
                   )}
                 </Button>
               </div>
@@ -97,10 +104,10 @@ export const LoginPage = () => {
             <LoadingButton
               type='submit'
               loading={pending}
-              className='mt-2 h-12 cursor-pointer rounded-xl text-base'
+              className='mt-1 h-10 justify-self-end gap-2 rounded-full px-4 text-[15px] transition-colors cursor-pointer active:bg-primary/70 disabled:cursor-not-allowed focus-visible:ring-0'
             >
               {pending ? 'Входим…' : 'Войти'}
-              {!pending && <ArrowRight aria-hidden className='size-5' />}
+              {!pending && <ArrowRight aria-hidden className='size-4' />}
             </LoadingButton>
             <p
               role='status'
@@ -112,7 +119,7 @@ export const LoginPage = () => {
         </div>
       </section>
       <NightScene
-        className='col-start-1 row-start-1 rounded-[22px]'
+        className='col-start-1 row-start-1 isolate after:pointer-events-none after:absolute after:inset-0 after:bg-(--murr-ink) after:opacity-[0.34] [@media(max-width:780px)_and_(max-height:660px)]:invisible'
         pose={pose}
       />
     </main>

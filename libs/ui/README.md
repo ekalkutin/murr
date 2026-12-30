@@ -31,7 +31,7 @@ export const Example = (props: Props) => {
 
 ## Фирменный стиль
 
-`@murr/ui/styles.css` подключает Manrope, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`.
+`@murr/ui/styles.css` подключает Inter, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`.
 
 ```tsx
 import * as React from 'react';

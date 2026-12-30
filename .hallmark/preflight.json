@@ -1,0 +1,22 @@
+{
+  "scope": "app",
+  "route": "/login",
+  "source": "apps/web/src/app/routes.tsx:5",
+  "reference": [
+    "openbot/packages/ui/src/features/account/sign-in.css:19",
+    "openbot/packages/brand/src/tokens.css:284"
+  ],
+  "preserve": [
+    "Murr logo",
+    "cat poses",
+    "Russian copy",
+    "theme menu",
+    "demo submission"
+  ],
+  "introduce": [
+    "Inter",
+    "neutral surfaces",
+    "full-bleed scene",
+    "compact inverse button"
+  ]
+}

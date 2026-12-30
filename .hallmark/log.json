@@ -1,0 +1,20 @@
+[
+  {
+    "shape": "app screen",
+    "theme": "OpenBot",
+    "axes": "neutral/sans/inverse",
+    "hero": "none",
+    "nav": "theme menu",
+    "footer": "none",
+    "imagery": "Murr night scene",
+    "photos": [],
+    "entry": "login",
+    "fingerprint": "split-moonlit-cat",
+    "sections": ["scene", "sign-in"],
+    "signature": "cat closes eyes during password entry",
+    "waived": ["80"],
+    "prompt": "match OpenBot styling",
+    "date": "2026-12-30",
+    "mode": "build"
+  }
+]

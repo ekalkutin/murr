@@ -1,12 +1,20 @@
-.scene {
+/* Hallmark · Murr night scene · theme: OpenBot (by request) · signature: cat with responsive gaze */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: R, anchor portrait at eye level */
+.scene,
+.grain {
   position: absolute;
-  top: 35%;
-  left: 0;
-  translate: 0 -35%;
+  inset: 0;
   width: 100%;
-  height: max(100%, 109.1cqw);
+  height: 100%;
 }
 
+.scene {
+  overflow: visible;
+  /* Keep more sky above the cat in tall panels. */
+  translate: 0 max(0px, 18cqh - 16.8cqw);
+}
+
+.body,
 .eyes,
 .portrait,
 .steam {
@@ -45,7 +53,17 @@
     scale: 1 0.7;
   }
   .gaze {
+    translate: var(--gaze, 0 0);
+    transition: translate 140ms ease-out;
+  }
+  .eyes:not([data-tracking]) .gaze {
     animation: look 7s ease-in-out infinite;
+  }
+  .tail {
+    animation: curl 6.8s ease-in-out infinite;
+  }
+  .body {
+    animation: lean 10s ease-in-out infinite;
   }
   .portrait {
     animation: tilt 9s ease-in-out infinite;
@@ -93,6 +111,34 @@
       transform: translateX(-10px);
     }
   }
+  /* Keep the base fixed while the bend travels toward the tip. */
+  @keyframes curl {
+    28% {
+      d: path(
+        'M409 973C163 906 125 572 314 516C427 482 459 589 381 594C240 582 271 831 389 901L440 923Z'
+      );
+    }
+    58% {
+      d: path(
+        'M409 973C163 906 164 580 364 555C482 540 465 686 397 648C268 581 271 831 389 901L440 923Z'
+      );
+    }
+    76% {
+      d: path(
+        'M409 973C163 906 151 565 344 535C460 517 488 623 403 620C254 589 271 831 389 901L440 923Z'
+      );
+    }
+  }
+
+  @keyframes lean {
+    30% {
+      transform: skewX(-1.15deg);
+    }
+    68% {
+      transform: skewX(0.85deg);
+    }
+  }
+
   @keyframes tilt {
     0%,
     37%,
@@ -122,6 +168,81 @@
   @keyframes wave {
     50% {
       transform: translateY(-8px);
+    }
+  }
+}
+
+.grain {
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.moon {
+  /* Convert the panel proportions to a unitless ratio in SVG coordinates. */
+  --aspect: tan(atan2(100cqw, 100cqh));
+  --travel: clamp(-1, (var(--aspect) - 0.9) * 1.6, 1);
+  /* Follow the available headroom immediately, even on a sudden resize. */
+  translate: 0 clamp(-210px, (1.12 - 1 / var(--aspect)) * 150px, 0px);
+  transform: translate(
+    calc(34px * var(--travel)),
+    calc(-12px * var(--travel) * var(--travel))
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moon {
+    transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .starField {
+    animation: skyDrift 140s linear infinite;
+  }
+
+  /* Move one full pattern tile so the loop has no visible seam. */
+  @keyframes skyDrift {
+    to {
+      transform: translateX(-440px);
+    }
+  }
+
+  .stars circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: shimmer 3.4s ease-in-out infinite;
+  }
+
+  .stars circle:nth-of-type(even) {
+    animation-duration: 4.1s;
+    animation-delay: -1.7s;
+  }
+
+  .stars circle:nth-of-type(3n) {
+    animation-duration: 2.8s;
+    animation-delay: -2.2s;
+  }
+
+  .stars circle:nth-of-type(4n + 1) {
+    animation-delay: -0.8s;
+  }
+
+  .stars circle:nth-of-type(5n) {
+    animation-delay: -2.9s;
+  }
+
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 0.22;
+      transform: scale(0.72);
+    }
+    38% {
+      opacity: 1;
+      transform: scale(1.45);
+    }
+    65% {
+      opacity: 0.6;
+      transform: scale(1);
     }
   }
 }
