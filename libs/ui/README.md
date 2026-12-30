@@ -1,70 +1,29 @@
 # @murr/ui
 
-Общие React-компоненты для веб-приложения и renderer-процесса Electron. Приложение собирает TSX напрямую.
+Web и Electron собирают TSX пакета напрямую. Подключите Tailwind CSS 4, добавьте `@murr/ui` через `workspace:*`, а `react` и `react-dom` через `catalog:`.
 
-## Подключение
-
-Добавьте `"@murr/ui": "workspace:*"` в зависимости приложения. Для `react` и `react-dom` укажите `"catalog:"` и выполните `pnpm install`. Подключите Tailwind CSS 4 в сборщике приложения и импортируйте стили один раз в точке входа.
+В точке входа один раз импортируйте стили и оберните приложение в `TooltipProvider`.
 
 ```tsx
 import '@murr/ui/styles.css';
 
-import { LoadingButton } from '@murr/ui/components/loading-button';
-import { TooltipProvider } from '@murr/ui/primitives/tooltip';
-
-type Props = {
-  saving: boolean;
-};
-
-export const Example = (props: Props) => {
-  const { saving } = props;
-
-  return (
-    <TooltipProvider>
-      <LoadingButton loading={saving}>Сохранить</LoadingButton>
-    </TooltipProvider>
-  );
-};
-```
-
-В приложении разместите `TooltipProvider` в корне дерева. Для тёмной темы добавьте класс `dark` к `<html>`.
-
-## Фирменный стиль
-
-`@murr/ui/styles.css` подключает Inter, палитру Murr и цвета светлой и тёмной тем. Для `ThemeToggle` оберните приложение в `ThemeProvider` из `next-themes` с `attribute="class"`. Подключите [скрипт инициализации темы](../../apps/web/public/init-theme.js) в начале `<head>` без `async` и `defer`, чтобы применить сохранённую тему до первой отрисовки. Используйте ключ `murr-theme` и тёмную тему по умолчанию.
-
-```tsx
-import * as React from 'react';
-
 import { MurrLogo, NightScene } from '@murr/ui/brand';
+import { LoadingButton } from '@murr/ui/components/loading-button';
 import { ThemeToggle } from '@murr/ui/components/theme-toggle';
-
-export const BrandExample = () => {
-  return (
-    <React.Fragment>
-      <MurrLogo width={108} />
-      <ThemeToggle />
-      <NightScene className='aspect-[11/12] rounded-2xl' pose='idle' />
-    </React.Fragment>
-  );
-};
+import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 ```
 
-Укажите высоту сцены через контейнер или `className`. Свойство `pose` принимает `idle` (по умолчанию), `password`, `work` и `done`. При смене состояния сохраняйте компонент в дереве React, чтобы анимации продолжались.
+## Тема и графика
 
-Исходники логотипа доступны через `@murr/ui/brand/logo/*`, иконки приложения через `@murr/ui/brand/icons/*`. [Vite](../../apps/web/vite.config.ts) раздаёт иконки из корня сайта в разработке и копирует их в корень сборки. Web и Electron используют одинаковые пути, например `/favicon.ico` и `/app-180.png`.
+- Класс `dark` на `<html>` включает тёмную тему. Для `ThemeToggle` используйте `ThemeProvider` из `next-themes` с `attribute="class"`, `storageKey="murr-theme"` и `defaultTheme="dark"`. Чтобы избежать вспышки при загрузке, подключите [скрипт темы](../../apps/web/public/init-theme.js) в начале `<head>` без `async` и `defer`.
+- Задайте высоту `NightScene` через контейнер или `className`. Меняйте `pose` без перемонтирования, чтобы сохранить анимацию. Доступны `idle` (по умолчанию), `password`, `work` и `done`.
+- Логотип и иконки доступны через `@murr/ui/brand/logo/*` и `@murr/ui/brand/icons/*`. [Vite](../../apps/web/vite.config.ts) размещает иконки в корне сайта и сборки.
 
-## Код Murr
+## shadcn
 
-- `src/components` — общие компоненты на основе примитивов shadcn.
-- `src/hooks` и `src/lib` — хуки и утилиты Murr.
-- `src/styles/tokens.css` — переопределения темы в `:root` и `.dark`.
+Не редактируйте `src/shadcn/` вручную. Обёртки храните в `src/components/`, токены темы — в `src/styles/tokens.css`. Алиас `@murr/ui/blocks` из [components.json](./components.json) доступен только CLI и внутри пакета.
 
-## Обновление shadcn
-
-Файлы в `src/shadcn` не редактируйте вручную. CLI может их перезаписать. Алиасы в [components.json](./components.json) направляют примитивы в `src/shadcn/primitives`, а готовые блоки — в `src/shadcn/blocks`. Алиас `@murr/ui/blocks` доступен только CLI и внутри пакета.
-
-Чтобы обновить кнопку, выполните из корня репозитория
+Обновление кнопки из корня репозитория
 
 ```sh
 pnpm --filter @murr/ui shadcn add button --overwrite
