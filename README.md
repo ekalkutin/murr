@@ -18,6 +18,12 @@
 
 Desktop сохраняет сборки в `apps/desktop/build`. При первом запуске в режиме разработки скачивается Electron.
 
+## Аналитика Web и Desktop
+
+Web на `https://app.murr.run` и упакованный Electron на `app://murr/` отправляют события в один проект Umami. В данных событий передаются `platform` (`web` или `desktop`) и `version` из пакета приложения. ОС определяет Umami по User-Agent. В режиме разработки аналитика отключена. Публичный ID сайта указан в [модуле аналитики](apps/web/src/shared/lib/analytics.ts).
+
+В [Umami](https://analytics.kalkutin.dev/websites/bdd0dbdc-e761-4799-957a-15a34dd3bd0a) воронка начинается с просмотра `/login`. Событие `login_started` отмечает первое изменение любого поля за показ формы, `login_submitted` — каждую отправку после валидации формы. Успешный вход пока не измеряем. Содержимое полей, параметры URL и адрес предыдущей страницы не передаются.
+
 ## Windows x64 из WSL
 
 Для `pnpm make:win` нужен доступ к Windows PowerShell из WSL. Результат — неподписанный установщик `apps/desktop/build/Murr-Setup-<версия>-x64.exe` с выбором папки установки.

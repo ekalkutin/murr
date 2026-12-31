@@ -4,6 +4,7 @@ import {
   lazy,
   startTransition,
   use,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import { ThemeToggle } from '@murr/ui/components/theme-toggle';
 import { Button } from '@murr/ui/primitives/button';
 
 import { useLanguage } from '../../../shared/i18n';
+import { trackLogin } from '../../../shared/lib/analytics';
 import { languageNames } from '../model/language-names';
 
 import { LanguagePicker } from './language-picker';
@@ -34,6 +36,10 @@ export const LoginPage: React.FC = () => {
   use(initialPanel);
   const { t } = useTranslation('loginPage', { lng: locale });
   const { t: form } = useTranslation('loginForm', { lng: locale });
+  useEffect(() => {
+    trackLogin();
+  }, []);
+
   const [editing, setEditing] = useState(false);
   const choosing = !preference || editing;
   const trigger = useRef<HTMLButtonElement>(null);

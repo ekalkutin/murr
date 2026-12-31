@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type React from 'react';
+import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +16,7 @@ import {
 } from '@murr/ui/primitives/input-group';
 import { Spinner } from '@murr/ui/primitives/spinner';
 
+import { trackLogin } from '../../../shared/lib/analytics';
 import {
   emailMaxLength,
   loginFormSchema,
@@ -30,6 +32,7 @@ type Props = {
 
 export const LoginForm: React.FC<Props> = (props) => {
   const { onSubmit, visible, onVisibilityChange, onFocusChange } = props;
+  const started = useRef(false);
   const { t } = useTranslation('loginForm');
   const {
     register,
@@ -44,7 +47,15 @@ export const LoginForm: React.FC<Props> = (props) => {
     <form
       className='mt-8 flex flex-col gap-3'
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit?.(values))}
+      onChange={() => {
+        if (started.current) return;
+        started.current = true;
+        trackLogin('login_started');
+      }}
+      onSubmit={handleSubmit((values) => {
+        trackLogin('login_submitted');
+        return onSubmit?.(values);
+      })}
     >
       <Field data-invalid={!!errors.email}>
         <FieldLabel htmlFor='email' className='leading-5 text-description'>

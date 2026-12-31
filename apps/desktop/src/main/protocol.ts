@@ -21,7 +21,7 @@ export const serveWeb = () => {
     const headers = new Headers(response.headers);
     headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'",
+      "default-src 'self'; connect-src 'self' https://analytics.kalkutin.dev/api/send; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'",
     );
     return new Response(response.body, { headers, status: response.status });
   });
