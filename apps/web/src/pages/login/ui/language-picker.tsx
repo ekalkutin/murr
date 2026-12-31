@@ -35,39 +35,37 @@ export const LanguagePicker: React.FC<Props> = (props) => {
   const { t } = useTranslation('languagePicker', { lng: preview });
 
   return (
-    <section className='relative row-start-2 grid min-w-0 place-items-center min-[781px]:col-start-2 min-[781px]:row-start-1 min-[781px]:overflow-y-auto motion-safe:animate-in fade-in duration-240'>
+    <section
+      {...wheel.panelProps}
+      lang={preview}
+      className='relative flex min-w-0 animate-in flex-col items-center justify-center-safe gap-3 px-2 py-8 duration-240 fade-in split:overflow-y-auto'
+    >
       <title>{t('title') + ' — Murr'}</title>
-      <div
-        {...wheel.panelProps}
-        lang={preview}
-        className='flex w-[calc(100%-1rem)] max-w-[408px] min-w-0 flex-col items-center gap-3 py-8'
-      >
-        {preference && (
-          <Button
-            variant='ghost'
-            size='icon'
-            className='absolute top-3 right-3 size-11 transition-colors cursor-pointer rounded-full text-muted-foreground'
-            aria-label={t('cancel')}
-            onClick={onClose}
-          >
-            <X />
-          </Button>
-        )}
-        <h1
-          ref={wheel.title}
-          tabIndex={-1}
-          className='outline-none! min-w-0 px-7 text-center text-sm leading-[21px] font-medium text-muted-foreground wrap-break-word'
-        >
-          {t('title')}
-        </h1>
-        <LanguageWheel {...wheel.wheelProps} locale={preview} />
+      {preference && (
         <Button
-          className='h-11 w-[calc(100%-5rem)] max-w-72 cursor-pointer gap-2 rounded-full transition-colors text-[15px] font-medium'
-          onClick={() => confirm(wheel.selected)}
+          variant='ghost'
+          size='icon'
+          className='absolute top-3 right-3 size-11 rounded-full text-muted-foreground transition-colors'
+          aria-label={t('cancel')}
+          onClick={onClose}
         >
-          {t('continue')} <ArrowRight aria-hidden data-icon='inline-end' />
+          <X />
         </Button>
-      </div>
+      )}
+      <h1
+        ref={wheel.title}
+        tabIndex={-1}
+        className='px-7 text-center text-sm leading-[21px] font-medium text-muted-foreground wrap-break-word outline-none!'
+      >
+        {t('title')}
+      </h1>
+      <LanguageWheel {...wheel.wheelProps} locale={preview} />
+      <Button
+        className='h-11 w-[calc(100%-5rem)] max-w-72 gap-2 rounded-full text-[15px] transition-colors'
+        onClick={() => confirm(wheel.selected)}
+      >
+        {t('continue')} <ArrowRight data-icon='inline-end' />
+      </Button>
     </section>
   );
 };

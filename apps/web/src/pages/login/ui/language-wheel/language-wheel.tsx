@@ -1,11 +1,13 @@
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from '@murr/ui/primitives/button';
 
 import type { Locale } from '../../../../shared/i18n';
 import { languageNames } from '../../model/language-names';
 import type { useLanguageWheel } from '../../model/use-language-wheel';
 
-import { LanguageWheelControls } from './language-wheel-controls';
 import { LanguageWheelItem } from './language-wheel-item';
 
 type Props = ReturnType<typeof useLanguageWheel>['wheelProps'] & {
@@ -17,7 +19,7 @@ export const LanguageWheel: React.FC<Props> = (props) => {
   const { t } = useTranslation('languagePicker', { lng: locale });
 
   return (
-    <div className='relative mb-2 flex w-full items-center justify-center px-10'>
+    <div className='relative mb-2 flex w-full max-w-[408px] items-center px-10'>
       <div
         className='relative grid h-[220px] w-full touch-pan-x grid-rows-5 overflow-clip'
         {...groupProps}
@@ -36,11 +38,23 @@ export const LanguageWheel: React.FC<Props> = (props) => {
           />
         ))}
       </div>
-      <LanguageWheelControls
-        previousLabel={t('previous')}
-        nextLabel={t('next')}
-        onMove={onMove}
-      />
+      <div className='absolute right-0 flex flex-col gap-1 text-muted-foreground pointer-coarse:-right-1.5 pointer-coarse:gap-0'>
+        {[
+          { label: t('previous'), step: -1, Icon: ChevronUp },
+          { label: t('next'), step: 1, Icon: ChevronDown },
+        ].map(({ label, step, Icon }) => (
+          <Button
+            key={step}
+            variant='ghost'
+            size='icon'
+            className='transition-colors pointer-coarse:size-11'
+            aria-label={label}
+            onClick={() => onMove(step)}
+          >
+            <Icon className='size-5' />
+          </Button>
+        ))}
+      </div>
     </div>
   );
 };

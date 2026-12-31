@@ -34,7 +34,7 @@ export const ThemeToggle: React.FC<Props> = (props) => {
           <Button
             variant='ghost'
             size='icon'
-            className='size-11 cursor-pointer rounded-full text-muted-foreground transition-colors'
+            className='size-11 rounded-full text-muted-foreground transition-colors'
             aria-label={labels.theme}
           />
         }

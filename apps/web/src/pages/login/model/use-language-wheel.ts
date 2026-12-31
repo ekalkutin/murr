@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -29,9 +28,7 @@ export const useLanguageWheel = ({ initial, onConfirm, onCancel }: Options) => {
   const active = useRef<HTMLButtonElement>(null);
   const touchY = useRef(0);
 
-  const move = useCallback((step: number) => {
-    setIndex((current) => current + step);
-  }, []);
+  const move = (step: number) => setIndex((current) => current + step);
 
   useLayoutEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -63,13 +60,13 @@ export const useLanguageWheel = ({ initial, onConfirm, onCancel }: Options) => {
       accumulated += delta;
       if (Math.abs(accumulated) < 20) return;
       const step = Math.sign(accumulated);
-      move(step);
+      setIndex((current) => current + step);
       accumulated = 0;
       lastStep = now;
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [move]);
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') onCancel?.();
