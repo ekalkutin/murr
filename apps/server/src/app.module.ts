@@ -4,7 +4,10 @@ import { APP_FILTER } from '@nestjs/core';
 
 import { envSchema } from './env.js';
 import { PrismaModule } from './shared/database/index.js';
-import { KernelExceptionFilter } from './shared/http/index.js';
+import {
+  HealthController,
+  KernelExceptionFilter,
+} from './shared/http/index.js';
 
 @Module({
   imports: [
@@ -15,6 +18,7 @@ import { KernelExceptionFilter } from './shared/http/index.js';
     }),
     PrismaModule,
   ],
+  controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: KernelExceptionFilter }],
 })
 export class AppModule {}

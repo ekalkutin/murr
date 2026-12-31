@@ -26,6 +26,10 @@ const accountExists = async (email: string): Promise<boolean> =>
   (await database.reader.orm.identity.Account.where({ email }).first()) !==
   null;
 
+it('answers a ping', async () => {
+  await expect(database.ping()).resolves.toBeUndefined();
+});
+
 it('commits the work', async () => {
   await unitOfWork.run(() => createAccount('commit@example.com'));
 

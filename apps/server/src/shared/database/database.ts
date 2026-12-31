@@ -15,6 +15,12 @@ interface ActiveTransaction {
   finished?: boolean;
 }
 
+const selectOne = async (
+  members: PostgresQueryMembers<Contract>,
+): Promise<void> => {
+  await members.execute(members.raw.sql`SELECT 1`.affectedCount().build());
+};
+
 @Injectable()
 export class Database {
   readonly #current = new AsyncLocalStorage<ActiveTransaction>();
@@ -30,6 +36,10 @@ export class Database {
     if (!transaction) throw new Error('Write outside of UnitOfWork.run()');
 
     return transaction.context;
+  }
+
+  ping(): Promise<void> {
+    return selectOne(this.prisma.client);
   }
 
   async transaction<T>(work: () => Promise<T>): Promise<T> {
@@ -86,7 +96,7 @@ export class Database {
 
     // После ошибки запроса PostgreSQL молча выполняет ROLLBACK вместо COMMIT.
     try {
-      await context.execute(context.raw.sql`SELECT 1`.affectedCount().build());
+      await selectOne(context);
     } catch (error) {
       throw new Error('Transaction cannot be committed', { cause: error });
     }

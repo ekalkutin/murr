@@ -1,17 +1,13 @@
-import { execFile } from 'node:child_process';
-import { join } from 'node:path';
-import { promisify } from 'node:util';
-
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { TestProject } from 'vitest/node';
+
+import { migrateDatabase } from '../src/shared/database/migrate-database.js';
 
 declare module 'vitest' {
   export interface ProvidedContext {
     postgresUrl: string;
   }
 }
-
-const serverRoot = join(import.meta.dirname, '..');
 
 export default async function setup(
   project: TestProject,
@@ -21,11 +17,7 @@ export default async function setup(
   const template = new URL(postgres.getConnectionUri());
   template.pathname = '/template1';
 
-  await promisify(execFile)(
-    join(serverRoot, 'node_modules/.bin/prisma'),
-    ['db', 'migrate', '--db', template.href, '--no-advance-ref'],
-    { cwd: serverRoot, env: { ...process.env, DATABASE_URL: template.href } },
-  );
+  await migrateDatabase(template.href);
   project.provide('postgresUrl', postgres.getConnectionUri());
 
   return async () => {

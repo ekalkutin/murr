@@ -10,16 +10,11 @@ RUN pnpm install --frozen-lockfile --ignore-scripts --filter murr --filter @murr
 COPY apps/server/ apps/server/
 RUN pnpm --filter @murr/server build
 
-# The Prisma CLI is a dev dependency, so migrations run from their own image.
-FROM build AS migrate
-WORKDIR /app/apps/server
-USER node
-CMD ["node_modules/.bin/prisma", "db", "migrate", "--no-advance-ref"]
-
 FROM node:26-alpine
 WORKDIR /app/apps/server
 ENV NODE_ENV=production
 COPY --from=deps /app/ /app/
 COPY --from=build /app/apps/server/build build
+COPY apps/server/migrations migrations
 USER node
 CMD ["node", "build/main.js"]
