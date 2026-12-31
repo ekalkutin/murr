@@ -9,30 +9,70 @@ import type {
 import type { Contract } from './generated/contract.js';
 import { PrismaService } from './prisma.service.js';
 
+interface ActiveTransaction {
+  readonly context: PostgresTransactionContext<Contract>;
+  nestedFailure?: { readonly cause: unknown };
+}
+
 @Injectable()
 export class Database {
-  readonly #current = new AsyncLocalStorage<
-    PostgresTransactionContext<Contract>
-  >();
+  readonly #current = new AsyncLocalStorage<ActiveTransaction>();
 
   constructor(private readonly prisma: PrismaService) {}
 
   get reader(): PostgresQueryMembers<Contract> {
-    return this.#current.getStore() ?? this.prisma.client;
+    return this.#current.getStore()?.context ?? this.prisma.client;
   }
 
   get writer(): PostgresQueryMembers<Contract> {
     const transaction = this.#current.getStore();
     if (!transaction) throw new Error('Write outside of UnitOfWork.run()');
 
-    return transaction;
+    return transaction.context;
   }
 
   async transaction<T>(work: () => Promise<T>): Promise<T> {
-    if (this.#current.getStore()) return work();
+    const outer = this.#current.getStore();
+    if (outer) return this.#join(outer, work);
 
-    return this.prisma.client.transaction((transaction) =>
-      this.#current.run(transaction, work),
-    );
+    return this.prisma.client.transaction(async (context) => {
+      await context.execute(
+        context.raw.sql`SET TRANSACTION READ WRITE`.affectedCount().build(),
+      );
+
+      const transaction: ActiveTransaction = { context };
+      const result = await this.#current.run(transaction, work);
+      await this.#assertCommittable(transaction);
+
+      return result;
+    });
+  }
+
+  async #join<T>(
+    transaction: ActiveTransaction,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      transaction.nestedFailure ??= { cause: error };
+      throw error;
+    }
+  }
+
+  async #assertCommittable({
+    context,
+    nestedFailure,
+  }: ActiveTransaction): Promise<void> {
+    if (nestedFailure) {
+      throw new Error('Nested UnitOfWork.run() failed', nestedFailure);
+    }
+
+    // После ошибки запроса PostgreSQL молча выполняет ROLLBACK вместо COMMIT.
+    try {
+      await context.execute(context.raw.sql`SELECT 1`.affectedCount().build());
+    } catch (error) {
+      throw new Error('Transaction cannot be committed', { cause: error });
+    }
   }
 }

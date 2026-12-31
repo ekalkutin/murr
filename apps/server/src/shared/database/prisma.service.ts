@@ -10,6 +10,18 @@ import contractJson from './generated/contract.json' with { type: 'json' };
 
 const contract = contractFromJson<Contract>(contractJson);
 
+/** Запись разрешает только транзакция из `Database.transaction()`. */
+const readOnlyByDefault = (databaseUrl: string): string => {
+  const url = new URL(databaseUrl);
+  const options = url.searchParams.get('options') ?? '';
+  url.searchParams.set(
+    'options',
+    `${options} -c default_transaction_read_only=on`.trim(),
+  );
+
+  return url.href;
+};
+
 @Injectable()
 export class PrismaService implements OnModuleDestroy {
   readonly client: PostgresClient<Contract>;
@@ -17,7 +29,7 @@ export class PrismaService implements OnModuleDestroy {
   constructor(config: ConfigService<Env, true>) {
     this.client = postgres({
       contract,
-      url: config.get('DATABASE_URL', { infer: true }),
+      url: readOnlyByDefault(config.get('DATABASE_URL', { infer: true })),
     });
   }
 

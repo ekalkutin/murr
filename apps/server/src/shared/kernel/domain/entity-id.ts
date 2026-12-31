@@ -27,4 +27,8 @@ export abstract class EntityId<Brand extends string> {
   toString(): string {
     return this.value;
   }
+
+  toJSON(): string {
+    return this.value;
+  }
 }
