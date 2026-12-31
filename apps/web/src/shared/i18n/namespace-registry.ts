@@ -15,7 +15,8 @@ export const createNamespaceLoader = <N extends string>(
   instance: i18n,
   registry: Record<N, NamespaceLoaders>,
 ) => {
-  // React's use() needs the same promise across Suspense retries.
+  // React's use() needs the same promise across Suspense retries. A rejected
+  // one stays too, otherwise every retry would start a new request.
   const pending = new Map<string, Promise<void>>();
   return (name: N, locale: Locale) => {
     const key = `${name}:${locale}`;
@@ -30,10 +31,6 @@ export const createNamespaceLoader = <N extends string>(
       })
       .then(({ default: messages }) => {
         instance.addResourceBundle(locale, name, messages);
-      })
-      .catch((error) => {
-        pending.delete(key);
-        throw error;
       });
     pending.set(key, request);
     return request;

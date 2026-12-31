@@ -6,3 +6,4 @@ export {
   type Locale,
   type NamespaceRegistry,
 } from './namespace-registry';
+export { useMessages } from './use-messages';

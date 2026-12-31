@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,6 +13,7 @@ import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 import { Theme } from '@murr/ui/theme';
 
 import { UpdateNotification } from '../features/app-update';
+import { queryClient } from '../shared/api';
 
 import { LanguageProvider } from './i18n/language-provider';
 import { PageLoader } from './routing/page-loader';
@@ -34,12 +36,14 @@ createRoot(document.getElementById('root')!).render(
     >
       <TooltipProvider>
         <PlatformProvider value={platform}>
-          <LanguageProvider>
-            <Suspense fallback={<PageLoader />}>
-              <RouterProvider router={router} />
-            </Suspense>
-            <UpdateNotification />
-          </LanguageProvider>
+          <QueryClientProvider client={queryClient}>
+            <LanguageProvider>
+              <Suspense fallback={<PageLoader />}>
+                <RouterProvider router={router} />
+              </Suspense>
+              <UpdateNotification />
+            </LanguageProvider>
+          </QueryClientProvider>
         </PlatformProvider>
       </TooltipProvider>
     </ThemeProvider>

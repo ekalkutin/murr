@@ -54,6 +54,13 @@
 - [@murr/contracts](../libs/contracts/README.md) содержит Zod-схемы и типы сетевых API, разложенные по приложениям и модулям.
 - `@murr/platform` не импортирует Electron. IPC, проверка данных и обработчики остаются в Desktop. Через `contextBridge` каждое окно получает только нужные операции.
 
+### Запросы к API
+
+Серверные данные кеширует TanStack Query. Образцы: [accountQuery](../apps/web/src/shared/session/account-query.ts) для чтения, [useSignIn](../apps/web/src/pages/auth/api/use-sign-in.ts) для изменения.
+
+- Ключ запроса начинается с модуля сервера: `['identity', 'me']`.
+- Данные, без которых страница не открывается, загружает loader маршрута через `queryClient.fetchQuery()`.
+
 ## Планы
 
 Добавляем пакеты по мере появления потребителей.

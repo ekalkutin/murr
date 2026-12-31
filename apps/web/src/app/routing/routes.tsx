@@ -1,24 +1,30 @@
 import { Navigate, type RouteObject } from 'react-router';
 
-import { accountRoute } from '../../entities/account';
 import { AuthPage } from '../../pages/auth';
+import { ErrorPage } from '../../pages/error';
 import { HomePage } from '../../pages/home';
-import { UnavailablePage } from '../../pages/unavailable';
+import { Routes } from '../../shared/config';
+import { accountRoute, guestRoute } from '../../shared/session';
 
 import { PageLoader } from './page-loader';
 
 export const routes: RouteObject[] = [
   {
     HydrateFallback: PageLoader,
-    ErrorBoundary: UnavailablePage,
+    ErrorBoundary: ErrorPage,
     children: [
-      { path: '/sign-in', Component: AuthPage },
-      { path: '/sign-up', Component: AuthPage },
+      {
+        ...guestRoute,
+        children: [
+          { path: Routes.SignIn, element: <AuthPage mode='sign-in' /> },
+          { path: Routes.SignUp, element: <AuthPage mode='sign-up' /> },
+        ],
+      },
       {
         ...accountRoute,
-        children: [{ path: '/', Component: HomePage }],
+        children: [{ path: Routes.Home, Component: HomePage }],
       },
-      { path: '*', element: <Navigate to='/' replace /> },
+      { path: '*', element: <Navigate to={Routes.Home} replace /> },
     ],
   },
 ];
