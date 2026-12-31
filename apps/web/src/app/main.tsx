@@ -1,5 +1,5 @@
 import { ThemeProvider } from 'next-themes';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
@@ -11,7 +11,9 @@ import { createPlatform, PlatformKind, PlatformProvider } from '@murr/platform';
 import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 import { Theme } from '@murr/ui/theme';
 
-import { routes } from './routes';
+import { LanguageProvider } from './i18n/language-provider';
+import { PageLoader } from './routing/page-loader';
+import { routes } from './routing/routes';
 
 import './styles.css';
 
@@ -30,7 +32,11 @@ createRoot(document.getElementById('root')!).render(
     >
       <TooltipProvider>
         <PlatformProvider value={platform}>
-          <RouterProvider router={router} />
+          <LanguageProvider>
+            <Suspense fallback={<PageLoader />}>
+              <RouterProvider router={router} />
+            </Suspense>
+          </LanguageProvider>
         </PlatformProvider>
       </TooltipProvider>
     </ThemeProvider>

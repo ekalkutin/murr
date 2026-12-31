@@ -5,7 +5,7 @@ import { app, net, protocol } from 'electron';
 
 export const serveWeb = () => {
   const root = join(app.getAppPath(), 'web');
-  protocol.handle('app', async request => {
+  protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     if (url.host !== 'murr') return new Response(null, { status: 404 });
 

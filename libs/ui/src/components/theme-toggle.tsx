@@ -1,5 +1,6 @@
 import { MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
+import type React from 'react';
 
 import { Button } from '@murr/ui/primitives/button';
 import {
@@ -13,12 +14,17 @@ import {
 import { Theme } from '../theme';
 
 const THEMES = [
-  { value: Theme.Light, label: 'Светлая', icon: SunIcon },
-  { value: Theme.Dark, label: 'Тёмная', icon: MoonIcon },
-  { value: Theme.System, label: 'Как в системе', icon: MonitorIcon },
-] satisfies { value: Theme; label: string; icon: LucideIcon }[];
+  { value: Theme.Light, icon: SunIcon },
+  { value: Theme.Dark, icon: MoonIcon },
+  { value: Theme.System, icon: MonitorIcon },
+] satisfies { value: Theme; icon: LucideIcon }[];
 
-export const ThemeToggle = () => {
+type Props = {
+  labels: Record<Theme | 'theme', string>;
+};
+
+export const ThemeToggle: React.FC<Props> = (props) => {
+  const { labels } = props;
   const { theme, setTheme } = useTheme();
 
   return (
@@ -28,8 +34,8 @@ export const ThemeToggle = () => {
           <Button
             variant='ghost'
             size='icon'
-            className='size-11 cursor-pointer rounded-full text-muted-foreground transition-colors'
-            aria-label='Тема'
+            className='size-11 rounded-full text-muted-foreground transition-colors'
+            aria-label={labels.theme}
           />
         }
       >
@@ -38,10 +44,10 @@ export const ThemeToggle = () => {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto'>
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          {THEMES.map(({ value, label, icon: Icon }) => (
+          {THEMES.map(({ value, icon: Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <Icon />
-              {label}
+              {labels[value]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -4,7 +4,7 @@ import { app, BrowserWindow, protocol } from 'electron';
 
 import { serveWeb } from './main/protocol';
 
-function createWindow() {
+const createWindow = () => {
   const window = new BrowserWindow({
     show: false,
     width: 1280,
@@ -23,11 +23,11 @@ function createWindow() {
 
   window.once('ready-to-show', () => window.show());
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', event => event.preventDefault());
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
   return window.loadURL(
     app.isPackaged ? 'app://murr/' : 'http://localhost:5173/',
   );
-}
+};
 
 if (process.platform === 'win32') {
   // Match appId in electron-builder.yml so Windows groups the app with its
