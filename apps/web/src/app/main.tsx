@@ -1,3 +1,5 @@
+import './configure-zod';
+
 import { ThemeProvider } from 'next-themes';
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
