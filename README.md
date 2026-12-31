@@ -1,12 +1,12 @@
 # Murr
 
-| Команда                 | Действие                                        |
-| ----------------------- | ----------------------------------------------- |
-| `pnpm dev`              | Web на `http://localhost:5173` и Electron       |
-| `pnpm nx dev web`       | Только Web                                      |
-| `pnpm nx build desktop` | Desktop без установщика                         |
-| `pnpm nx make desktop`  | Установщики для текущей ОС                      |
-| `pnpm make:win`         | Установщик Windows x64 из WSL, нужен PowerShell |
+| Команда                       | Действие                                        |
+| ----------------------------- | ----------------------------------------------- |
+| `pnpm dev`                    | Web на `http://localhost:5173` и Electron       |
+| `pnpm nx dev @murr/web`       | Только Web                                      |
+| `pnpm nx build @murr/desktop` | Desktop без установщика                         |
+| `pnpm nx make @murr/desktop`  | Установщики для текущей ОС                      |
+| `pnpm make:win`               | Установщик Windows x64 из WSL, нужен PowerShell |
 
 Сборки Desktop лежат в `apps/desktop/build`. Кеш `make:win` хранится в `%TEMP%\MurrBuild`, его можно удалить.
 

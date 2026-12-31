@@ -4,7 +4,7 @@
 
 [Web](../apps/web/package.json) на React и Vite отвечает за интерфейс и клиентскую логику в браузере и главном окне Electron. [Desktop](../apps/desktop/package.json) отвечает за Main, preload, IPC, окна и интеграцию с ОС. Приложения не импортируют исходники друг друга.
 
-В разработке Electron открывает Vite с HMR. При сборке Nx запускает `web:build`, затем electron-builder помещает `apps/web/build` в ASAR. Electron открывает `app://murr/` без веб-сервера. Поэтому electron-vite собирает только `main` и `preload`, а `--ignoreConfigWarning` отключает предупреждение об отсутствии `renderer`.
+В разработке Electron открывает Vite с HMR. При сборке Nx запускает `@murr/web:build`, затем electron-builder помещает `apps/web/build` в ASAR. Electron открывает `app://murr/` без веб-сервера. Поэтому electron-vite собирает только `main` и `preload`, а `--ignoreConfigWarning` отключает предупреждение об отсутствии `renderer`.
 
 Дерево маршрутов общее, роутер выбираем в точке входа.
 

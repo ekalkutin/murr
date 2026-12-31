@@ -12,7 +12,7 @@ COPY libs/platform/ libs/platform/
 COPY libs/ui/ libs/ui/
 COPY apps/web/ apps/web/
 ARG VITE_APP_VERSION=dev
-RUN pnpm --filter web build
+RUN pnpm --filter @murr/web build
 
 FROM nginx:alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
