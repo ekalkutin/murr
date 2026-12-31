@@ -4,14 +4,22 @@ packages:
 
 allowBuilds:
   electron-winstaller: false
+  esbuild: false
   nx: true
 
 catalog:
+  '@nestjs/common': ^12.8.0
+  '@nestjs/config': ^12.1.2
+  '@nestjs/core': ^12.8.0
+  '@nestjs/platform-express': ^12.8.0
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   react: ^19.3.1
   react-dom: ^19.3.1
+  reflect-metadata: ^0.2.2
+  rxjs: ^7.8.2
   tailwindcss: ^4.3.5
+  zod: ^4.6.7
 
 minimumReleaseAgeExclude:
   - electron@45.8.3

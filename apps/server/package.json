@@ -1,0 +1,48 @@
+{
+  "name": "@murr/server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "dev": "node --watch build/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma contract emit",
+    "db:migrate": "prisma db migrate"
+  },
+  "dependencies": {
+    "@nestjs/common": "catalog:",
+    "@nestjs/config": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-express": "catalog:",
+    "@prisma/orm-family-sql": "^8.0.1",
+    "@prisma/orm-framework": "^8.0.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/orm-target-postgres": "^8.0.1",
+    "@prisma/orm-toolchain": "^8.0.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "prisma": "^8.0.1"
+  },
+  "nx": {
+    "targets": {
+      "watch": {
+        "continuous": true,
+        "dependsOn": [
+          "build"
+        ]
+      },
+      "dev": {
+        "dependsOn": [
+          "watch"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+// use prisma-8
+
+model Account {
+  id        Uuid     @id @onCreate(uuid(7))
+  email     String   @unique
+  createdAt DateTime @default(now())
+  members   Member[]
+
+  @@map("account")
+}

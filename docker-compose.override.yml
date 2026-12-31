@@ -1,0 +1,17 @@
+# Development only, Compose merges it into docker-compose.yml automatically.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        - VITE_APP_VERSION
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+
+  postgres:
+    ports:
+      - '127.0.0.1:5432:5432'

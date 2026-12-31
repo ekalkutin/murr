@@ -1,13 +1,25 @@
 services:
   web:
     image: ekalkutin/murr-web:latest
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        - VITE_APP_VERSION
-    env_file:
-      - path: .env
-        required: false
     ports:
       - '${CONTAINER_PORT_WEB:-8080}:80'
+
+  server:
+    image: ekalkutin/murr-server:latest
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}
+    ports:
+      - '${CONTAINER_PORT_SERVER:-3000}:3000'
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:
