@@ -8,6 +8,7 @@ import type {
 import { apiErrorOf } from '../api';
 
 import { errorKey, isKnownCode, type ServerErrorCode } from './error-key';
+import type { FormError } from './use-error-text';
 
 type Form<Values extends FieldValues> = {
   getValues: UseFormGetValues<Values>;
@@ -20,7 +21,7 @@ export const setApiError = <Values extends FieldValues>(
   error: unknown,
   fieldByCode: Partial<Record<ServerErrorCode, FieldPath<Values>>> = {},
 ) => {
-  const { code = '', fields = {} } = apiErrorOf(error) ?? {};
+  const { code = '', params, fields = {} } = apiErrorOf(error) ?? {};
   const isFormField = (name: string): name is FieldPath<Values> =>
     getValues(name as FieldPath<Values>) !== undefined;
 
@@ -31,9 +32,7 @@ export const setApiError = <Values extends FieldValues>(
   if (invalidFields.length > 0) return;
 
   const field = isKnownCode(code) ? fieldByCode[code] : undefined;
-  setError(
-    field ?? 'root',
-    { message: errorKey(error) },
-    { shouldFocus: true },
-  );
+  // React Hook Form keeps `params` in the error, although its types omit them.
+  const formError: FormError = { message: errorKey(error), params };
+  setError(field ?? 'root', formError, { shouldFocus: true });
 };

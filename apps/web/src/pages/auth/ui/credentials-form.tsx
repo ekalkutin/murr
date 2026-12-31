@@ -139,7 +139,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
         />
         {errors.email && (
           <FieldError id={ElementId.EmailError}>
-            {errorText(errors.email.message)}
+            {errorText(errors.email)}
           </FieldError>
         )}
       </Field>
@@ -179,7 +179,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
         </InputGroup>
         {errors.password ? (
           <FieldError id={ElementId.PasswordMessage}>
-            {errorText(errors.password.message)}
+            {errorText(errors.password)}
           </FieldError>
         ) : (
           passwordHint && (
@@ -189,7 +189,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
           )
         )}
       </Field>
-      {errors.root && <FieldError>{errorText(errors.root.message)}</FieldError>}
+      {errors.root && <FieldError>{errorText(errors.root)}</FieldError>}
       <Button
         type='submit'
         disabled={isSubmitting}

@@ -21,7 +21,7 @@ export const SignUpForm: React.FC<CredentialsFormState> = (props) => {
       {...props}
       schema={signUpSchema}
       passwordAutoComplete='new-password'
-      passwordHint={errorText(IdentityValidation.PasswordTooShort)}
+      passwordHint={errorText({ message: IdentityValidation.PasswordTooShort })}
       submitLabel={t('submit')}
       onSubmit={(credentials) => signUp(credentials).unwrap()}
     />

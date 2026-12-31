@@ -28,6 +28,7 @@ class LastOwnerCannotLeave extends DomainException {}
 class WorkspaceArchived extends DomainException {
   override readonly status = HttpStatus.FORBIDDEN;
 }
+class MemberLimitReached extends DomainException {}
 class MailServerUnavailable extends InfrastructureException {}
 
 const secret = 'smtp://user:password@mail';
@@ -41,7 +42,12 @@ const errors: Record<string, Error> = {
     'Workspace is archived',
     'WORKSPACE_ARCHIVED',
   ),
-  infrastructure: new MailServerUnavailable(secret, 'MAIL_UNAVAILABLE'),
+  infrastructure: new MailServerUnavailable(secret, 'MAIL_UNAVAILABLE', {
+    params: { server: secret },
+  }),
+  'with-params': new MemberLimitReached('Too many', 'MEMBER_LIMIT_REACHED', {
+    params: { limit: 5 },
+  }),
   unknown: new Error(secret),
 };
 
@@ -81,6 +87,15 @@ it.each([
 
   expect(response.status).toBe(statusCode);
   expect(await response.json()).toMatchObject({ statusCode, code });
+});
+
+it('passes the params of an exception to the client', async () => {
+  const response = await fetch(`${url}/with-params`);
+
+  expect(await response.json()).toMatchObject({
+    code: 'MEMBER_LIMIT_REACHED',
+    params: { limit: 5 },
+  });
 });
 
 it.each(['infrastructure', 'unknown'])(

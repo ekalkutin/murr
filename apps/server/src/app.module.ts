@@ -6,6 +6,7 @@ import { envSchema } from './env.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { PrismaModule } from './shared/database/index.js';
 import {
+  FallbackExceptionFilter,
   HealthController,
   KernelExceptionFilter,
   ValidationPipe,
@@ -23,6 +24,8 @@ import {
   ],
   controllers: [HealthController],
   providers: [
+    // Nest проверяет фильтры с конца, поэтому общий стоит первым.
+    { provide: APP_FILTER, useClass: FallbackExceptionFilter },
     { provide: APP_FILTER, useClass: KernelExceptionFilter },
     { provide: APP_PIPE, useClass: ValidationPipe },
   ],
