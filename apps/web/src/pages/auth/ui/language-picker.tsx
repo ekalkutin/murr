@@ -10,7 +10,7 @@ import {
   useMessages,
   type Preference,
 } from '../../../shared/i18n';
-import { pageTitle } from '../lib/page-title';
+import { pageTitle } from '../../../shared/lib';
 import { useLanguageWheel } from '../model/use-language-wheel';
 
 import { LanguageWheel } from './language-wheel/language-wheel';

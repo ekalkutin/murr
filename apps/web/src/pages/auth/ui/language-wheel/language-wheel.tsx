@@ -4,11 +4,11 @@ import type React from 'react';
 import { Button } from '@murr/ui/primitives/button';
 
 import {
+  languageNames,
   systemLanguage,
   useMessages,
   type Locale,
 } from '../../../../shared/i18n';
-import { languageNames } from '../../model/language-names';
 import type { useLanguageWheel } from '../../model/use-language-wheel';
 
 import { LanguageWheelItem } from './language-wheel-item';

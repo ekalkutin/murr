@@ -1,3 +1,4 @@
+export { languageNames } from './language-names';
 export {
   LanguageContext,
   systemLanguage,

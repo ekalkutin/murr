@@ -1,13 +1,11 @@
 import { AccountId, Aggregate } from '../../../../shared/kernel/index.js';
 
-export interface CreateProps {
-  readonly email: string;
-  readonly passwordHash: string;
-}
+type CreateProps = Readonly<{
+  email: string;
+  passwordHash: string;
+}>;
 
-export interface ReconstituteProps extends CreateProps {
-  readonly id: string;
-}
+type ReconstituteProps = CreateProps & Readonly<{ id: string }>;
 
 export class Account extends Aggregate<AccountId> {
   private constructor(

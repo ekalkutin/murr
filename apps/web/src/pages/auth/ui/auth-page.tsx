@@ -14,7 +14,7 @@ import { NightScene } from '@murr/ui/brand';
 import { trackPageView } from '../../../shared/analytics';
 import { Routes } from '../../../shared/config';
 import { useLanguage, useMessages } from '../../../shared/i18n';
-import { pageTitle } from '../lib/page-title';
+import { pageTitle } from '../../../shared/lib';
 import { AuthMode } from '../model/auth-mode';
 
 import { AuthHeader } from './auth-header';
