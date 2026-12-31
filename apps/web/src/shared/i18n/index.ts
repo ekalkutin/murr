@@ -1,4 +1,9 @@
-export { LanguageContext, useLanguage, type Preference } from './language';
+export {
+  LanguageContext,
+  systemLanguage,
+  useLanguage,
+  type Preference,
+} from './language';
 export {
   createNamespaceLoader,
   locales,
@@ -6,3 +11,4 @@ export {
   type Locale,
   type NamespaceRegistry,
 } from './namespace-registry';
+export { useMessages } from './use-messages';

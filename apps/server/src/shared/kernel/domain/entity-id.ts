@@ -20,15 +20,15 @@ export abstract class EntityId<Brand extends string> {
     this.value = value.toLowerCase();
   }
 
-  equals(other: this): boolean {
+  public equals(other: this): boolean {
     return this.value === other.value;
   }
 
-  toString(): string {
+  public toString(): string {
     return this.value;
   }
 
-  toJSON(): string {
+  public toJSON(): string {
     return this.value;
   }
 }

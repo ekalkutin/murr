@@ -5,8 +5,8 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 import { Database } from '../database/index.js';
 
+import { KernelExceptionFilter } from './filters/index.js';
 import { HealthController } from './health.controller.js';
-import { KernelExceptionFilter } from './kernel-exception.filter.js';
 
 const ping = vi.fn<Database['ping']>();
 let app: INestApplication;

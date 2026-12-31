@@ -46,6 +46,13 @@
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
                 }
+              },
+              "passwordHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {},
@@ -59,6 +66,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "passwordHash": {
+                  "column": "passwordHash"
                 }
               },
               "namespaceId": "identity",
@@ -238,6 +248,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "passwordHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
@@ -403,7 +418,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3066da1f39da703ee9e649695270913553da48aca8b1d212f800d7fee6208358"
+    "storageHash": "a56c173817169175d80103c42845a7c2062db63a03b8b30bf3894343fe655002"
   },
   "execution": {
     "executionHash": "588ab4b67092136b46f46ec4e9516782312a48b20780dbd5c9a2ee6d0f53685b",

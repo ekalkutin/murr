@@ -18,7 +18,7 @@ import {
 } from '@murr/ui/primitives/popover';
 import { Switch } from '@murr/ui/primitives/switch';
 
-import { useUpdateMessages } from '../model/use-update-messages';
+import { useMessages } from '../../../shared/i18n';
 import { useUpdater } from '../model/use-updater';
 
 type Props = {
@@ -29,7 +29,7 @@ type Props = {
 const SettingsPopover: React.FC<Props> = (props) => {
   const { updater, state } = props;
   const { currentVersion, automaticChecks, status } = state;
-  const t = useUpdateMessages();
+  const t = useMessages('appUpdate');
 
   const statusText = () => {
     switch (status.kind) {

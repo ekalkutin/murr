@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3066da1f39da703ee9e649695270913553da48aca8b1d212f800d7fee6208358'>;
+  StorageHashBase<'a56c173817169175d80103c42845a7c2062db63a03b8b30bf3894343fe655002'>;
 export type ExecutionHash =
   ExecutionHashBase<'588ab4b67092136b46f46ec4e9516782312a48b20780dbd5c9a2ee6d0f53685b'>;
 export type ProfileHash =
@@ -328,6 +328,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['identity']['Account']['createdAt'];
     email: FieldOutputTypes['identity']['Account']['email'];
     id: FieldOutputTypes['identity']['Account']['id'];
+    passwordHash: FieldOutputTypes['identity']['Account']['passwordHash'];
     readonly [RelationKeys]?: never;
   };
   export type workspaces_Member = {
@@ -394,6 +395,12 @@ type ContractBase = Omit<
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly passwordHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -550,6 +557,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly passwordHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: Record<string, never>;
             readonly storage: {
@@ -559,6 +570,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
+                readonly passwordHash: { readonly column: 'passwordHash' };
               };
             };
           };

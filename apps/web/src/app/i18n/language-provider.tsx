@@ -2,7 +2,11 @@ import type React from 'react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
-import { LanguageContext, type Preference } from '../../shared/i18n';
+import {
+  LanguageContext,
+  systemLanguage,
+  type Preference,
+} from '../../shared/i18n';
 
 import {
   i18n,
@@ -20,7 +24,8 @@ export const LanguageProvider: React.FC<Props> = (props) => {
   const { children } = props;
   const [preference, setPreference] = useState(readPreference);
   const [system, setSystem] = useState(systemLocale);
-  const locale = !preference || preference === 'system' ? system : preference;
+  const locale =
+    !preference || preference === systemLanguage ? system : preference;
 
   useEffect(() => {
     const updateSystem = () => setSystem(systemLocale());

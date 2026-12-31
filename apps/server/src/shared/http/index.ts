@@ -1,2 +1,6 @@
+export type { AuthenticatedRequest } from './authenticated-request.js';
+export * from './decorators/index.js';
+export * from './exceptions/index.js';
+export * from './filters/index.js';
 export { HealthController } from './health.controller.js';
-export { KernelExceptionFilter } from './kernel-exception.filter.js';
+export * from './pipes/index.js';

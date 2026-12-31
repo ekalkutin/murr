@@ -3,11 +3,20 @@ import { pathToFileURL } from 'node:url';
 
 import { app, net, protocol } from 'electron';
 
+const apiOrigin = 'https://app.murr.run';
+
+// Chromium keeps the session cookie in this app's profile.
+const forwardToApi = (request: Request, { pathname, search }: URL) =>
+  net.fetch(new Request(`${apiOrigin}${pathname}${search}`, request), {
+    credentials: 'include',
+  });
+
 export const serveWeb = () => {
   const root = join(app.getAppPath(), 'web');
   protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     if (url.host !== 'murr') return new Response(null, { status: 404 });
+    if (url.pathname.startsWith('/api/')) return forwardToApi(request, url);
 
     const file = join(
       root,

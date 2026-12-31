@@ -12,8 +12,10 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.1.0",
+    "@murr/contracts": "workspace:*",
     "@murr/platform": "workspace:*",
     "@murr/ui": "workspace:*",
+    "@reduxjs/toolkit": "^2.17.0",
     "i18next": "^27.2.17",
     "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
@@ -21,6 +23,7 @@
     "react-dom": "catalog:",
     "react-hook-form": "^7.94.0",
     "react-i18next": "^18.0.5",
+    "react-redux": "^9.3.3",
     "react-router": "^8.5.5",
     "zod": "catalog:"
   },
@@ -38,6 +41,13 @@
   "nx": {
     "targets": {
       "dev": {
+        "dependsOn": [
+          {
+            "projects": "@murr/server",
+            "target": "dev",
+            "waitFor": "ready"
+          }
+        ],
         "readyWhen": {
           "url": "http://localhost:5173"
         }

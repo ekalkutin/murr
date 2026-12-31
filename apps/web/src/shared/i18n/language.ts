@@ -3,16 +3,15 @@ import { createContext, useContext } from 'react';
 
 import type { Locale } from './namespace-registry';
 
-export type Preference = Locale | 'system';
+export type Namespace = keyof TypeOptions['resources'];
+export const systemLanguage = 'system';
+export type Preference = Locale | typeof systemLanguage;
 
 export const LanguageContext = createContext<{
   preference: Preference | null;
   system: Locale;
   locale: Locale;
-  loadMessages: (
-    name: keyof TypeOptions['resources'],
-    locale: Locale,
-  ) => Promise<void>;
+  loadMessages: (name: Namespace, locale: Locale) => Promise<void>;
   setLanguage: (value: Preference) => void;
 } | null>(null);
 

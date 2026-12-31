@@ -14,6 +14,8 @@
 
 ## Сервер
 
+Перед первым запуском скопируйте `.env.example` в `.env` и заполните `JWT_SECRET`.
+
 База: `docker compose up -d postgres`, затем `pnpm db:migrate` из `apps/server`. Весь стек с миграциями: `docker compose up -d --build`.
 
 Схемы лежат в `infrastructure/persistence/schema` каждого [модуля](apps/server/src/modules). После их изменения, из `apps/server`:
@@ -33,10 +35,10 @@ pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrat
 
 ## Аналитика
 
-Web на `https://app.murr.run` и собранный Desktop отправляют события в [Umami](https://analytics.kalkutin.dev/websites/bdd0dbdc-e761-4799-957a-15a34dd3bd0a). Стройте воронку от `login_form_shown`, а не от просмотра `/login`: при первом запуске там сначала открывается выбор языка.
+Web на `https://app.murr.run` и собранный Desktop отправляют события в [Umami](https://analytics.kalkutin.dev/websites/bdd0dbdc-e761-4799-957a-15a34dd3bd0a). Стройте воронку от `sign_in_form_shown`, а не от просмотра `/sign-in`: при первом запуске там сначала открывается выбор языка.
 
-- `login_started` — первый ручной ввод. Автозаполнение не учитывается.
-- `login_submitted` — отправка заполненной формы, а не успешный вход.
+- `sign_in_started` — первый ручной ввод. Автозаполнение не учитывается.
+- `sign_in_submitted` — отправка заполненной формы, а не успешный вход.
 
 Содержимое полей и параметры URL не передаются. При включённом Do Not Track события не отправляются.
 
