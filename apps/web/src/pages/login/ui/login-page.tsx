@@ -15,6 +15,7 @@ import { MurrLogo, NightScene } from '@murr/ui/brand';
 import { ThemeToggle } from '@murr/ui/components/theme-toggle';
 import { Button } from '@murr/ui/primitives/button';
 
+import { UpdateSettings } from '../../../features/app-update';
 import { useLanguage } from '../../../shared/i18n';
 import { trackLogin } from '../../../shared/lib/analytics';
 import { languageNames } from '../model/language-names';
@@ -83,6 +84,7 @@ export const LoginPage: React.FC = () => {
                 <GlobeIcon />
                 {languageNames[locale]}
               </Button>
+              <UpdateSettings />
               <ThemeToggle
                 labels={{
                   theme: t('theme'),

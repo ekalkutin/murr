@@ -11,6 +11,8 @@ import { createPlatform, PlatformKind, PlatformProvider } from '@murr/platform';
 import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 import { Theme } from '@murr/ui/theme';
 
+import { UpdateNotification } from '../features/app-update';
+
 import { LanguageProvider } from './i18n/language-provider';
 import { PageLoader } from './routing/page-loader';
 import { routes } from './routing/routes';
@@ -36,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Suspense fallback={<PageLoader />}>
               <RouterProvider router={router} />
             </Suspense>
+            <UpdateNotification />
           </LanguageProvider>
         </PlatformProvider>
       </TooltipProvider>

@@ -1,5 +1,8 @@
 appId: app.murr.desktop
 productName: Murr
+extraMetadata:
+  # The update cache directory is named after the package.
+  name: murr
 directories:
   output: build
   buildResources: resources
@@ -33,3 +36,9 @@ deb:
   packageName: murr
 mac:
   target: [dmg, zip]
+# Used to generate the update manifests and the feed URL baked into the app.
+# CI uploads the files, see .github/workflows/release-tag.yml.
+publish:
+  provider: github
+  owner: ekalkutin
+  repo: murr
