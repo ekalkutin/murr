@@ -6,6 +6,9 @@ import {
   type DesktopApi,
 } from '@murr/platform/contracts';
 
+import { version } from '../package.json';
+
 contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, {
   kind: PlatformKind.Desktop,
+  version,
 } satisfies DesktopApi);
