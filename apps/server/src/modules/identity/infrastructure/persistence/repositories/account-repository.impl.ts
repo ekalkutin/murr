@@ -11,11 +11,12 @@ export class AccountRepositoryImpl extends AccountRepository {
     super();
   }
 
-  public override async add(account: Account): Promise<void> {
-    await this.database.writer.orm.identity.Account.create({
-      id: account.id.value,
-      email: account.email,
-      passwordHash: account.passwordHash,
+  public override async save(account: Account): Promise<void> {
+    const { id, email, passwordHash } = account;
+
+    await this.database.writer.orm.identity.Account.upsert({
+      create: { id: id.value, email, passwordHash },
+      update: { email, passwordHash },
     });
   }
 
