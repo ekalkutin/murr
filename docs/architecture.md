@@ -11,6 +11,10 @@
 - Web — `createBrowserRouter`. При прямом переходе сервер отдаёт `index.html`, отдельно обрабатывая API и статику.
 - Electron — `createMemoryRouter`. Для восстановления сессии планируем передавать сохранённый путь в `initialEntries`. Внешние ссылки `murr://` будет проверять Main перед передачей пути в окно.
 
+## Сервер
+
+[Server](../apps/server/package.json) — NestJS, Prisma 8 и PostgreSQL. Переменные окружения проверяет Zod-схема в [env.ts](../apps/server/src/env.ts).
+
 ## Границы кода
 
 - FSD применяем только в `apps/web/src`. Команда `pnpm lint:fsd` запускает [Steiger](../apps/web/steiger.config.ts) для проверки импортов, публичных API и структуры слайсов. Границы пакетов задаём в Oxlint.

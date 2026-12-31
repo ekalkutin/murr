@@ -22,7 +22,7 @@
     "react-hook-form": "^7.94.0",
     "react-i18next": "^18.0.5",
     "react-router": "^8.5.5",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@feature-sliced/steiger-plugin": "^0.10.0",

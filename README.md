@@ -2,13 +2,22 @@
 
 | Команда                       | Действие                                        |
 | ----------------------------- | ----------------------------------------------- |
-| `pnpm dev`                    | Web на `http://localhost:5173` и Electron       |
+| `pnpm dev`                    | Web на `http://localhost:5173`, Electron и API  |
 | `pnpm nx dev @murr/web`       | Только Web                                      |
+| `pnpm nx dev @murr/server`    | Только API на `http://localhost:3000/api`       |
 | `pnpm nx build @murr/desktop` | Desktop без установщика                         |
 | `pnpm nx make @murr/desktop`  | Установщики для текущей ОС                      |
 | `pnpm make:win`               | Установщик Windows x64 из WSL, нужен PowerShell |
 
 Сборки Desktop лежат в `apps/desktop/build`. Кеш `make:win` хранится в `%TEMP%\MurrBuild`, его можно удалить.
+
+## Сервер
+
+База: `docker compose up -d postgres`. Миграции после изменения [схемы](apps/server/src/prisma/schema), из `apps/server`:
+
+```sh
+pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrate
+```
 
 ## Релизы
 

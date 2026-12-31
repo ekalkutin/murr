@@ -1,0 +1,10 @@
+// use prisma-8
+
+model Workspace {
+  id        Uuid     @id @onCreate(uuid(7))
+  name      String
+  createdAt DateTime @default(now())
+  members   Member[]
+
+  @@map("workspace")
+}
