@@ -22,12 +22,13 @@ import { useMessages } from '../../../shared/i18n';
 import { useUpdater } from '../model/use-updater';
 
 type Props = {
+  className?: string;
   updater: UpdaterApi;
   state: UpdaterState;
 };
 
 const SettingsPopover: React.FC<Props> = (props) => {
-  const { updater, state } = props;
+  const { updater, state, className = '' } = props;
   const { currentVersion, automaticChecks, status } = state;
   const t = useMessages('appUpdate');
 
@@ -58,7 +59,7 @@ const SettingsPopover: React.FC<Props> = (props) => {
           <Button
             variant='ghost'
             size='icon'
-            className='size-11 rounded-full text-muted-foreground transition-colors'
+            className={`size-11 rounded-full text-muted-foreground transition-colors ${className}`}
             aria-label={t('title')}
           />
         }
@@ -103,13 +104,13 @@ const SettingsPopover: React.FC<Props> = (props) => {
   );
 };
 
-export const UpdateSettings: React.FC = () => {
+export const UpdateSettings: React.FC<Pick<Props, 'className'>> = (props) => {
   const current = useUpdater();
   if (!current) return null;
 
   return (
     <Suspense fallback={null}>
-      <SettingsPopover {...current} />
+      <SettingsPopover {...current} {...props} />
     </Suspense>
   );
 };

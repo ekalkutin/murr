@@ -4,7 +4,7 @@ import type React from 'react';
 import { Button } from '@murr/ui/primitives/button';
 
 import { systemLanguage, type Preference } from '../../../../shared/i18n';
-import { languageCodes } from '../../model/language-names';
+import { languageCodes } from '../../model/language-codes';
 
 type Props = {
   ref: React.Ref<HTMLButtonElement>;

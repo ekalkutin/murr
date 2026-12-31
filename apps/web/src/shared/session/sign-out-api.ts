@@ -1,7 +1,8 @@
 import { IdentityApi } from '@murr/contracts/server/identity';
 
-import { baseApi } from '../../../shared/api';
-import { resetCacheOnSuccess } from '../../../shared/session';
+import { baseApi } from '../api';
+
+import { resetCacheOnSuccess } from './reset-cache';
 
 const signOutApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

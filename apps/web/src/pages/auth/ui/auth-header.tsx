@@ -6,8 +6,7 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { UpdateSettings } from '../../../features/app-update';
 import { ThemeSwitch } from '../../../features/theme-switch';
-import { useLanguage, useMessages } from '../../../shared/i18n';
-import { languageNames } from '../model/language-names';
+import { languageNames, useLanguage, useMessages } from '../../../shared/i18n';
 
 type Props = {
   languageButtonRef: React.Ref<HTMLButtonElement>;

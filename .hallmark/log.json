@@ -1,6 +1,25 @@
 [
   {
     "shape": "app screen",
+    "scope": "app",
+    "theme": "OpenBot",
+    "axes": "neutral/sans/inverse",
+    "hero": "none",
+    "nav": "icon rail",
+    "footer": "none",
+    "imagery": "Murr night scene",
+    "photos": [],
+    "entry": "agents",
+    "fingerprint": "framed-panel-rail",
+    "sections": ["top bar", "rail", "panel", "settings"],
+    "signature": "cat at work in the empty agents screen",
+    "waived": ["80"],
+    "prompt": "workspace shell like OpenBot",
+    "date": "2026-12-31",
+    "mode": "build"
+  },
+  {
+    "shape": "app screen",
     "theme": "OpenBot",
     "axes": "neutral/sans/inverse",
     "hero": "none",

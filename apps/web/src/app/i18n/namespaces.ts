@@ -1,17 +1,23 @@
 import { appUpdateNamespaces } from '../../features/app-update';
 import { themeSwitchNamespaces } from '../../features/theme-switch';
+import { agentsNamespaces } from '../../pages/agents';
 import { authNamespaces } from '../../pages/auth';
+import { computersNamespaces } from '../../pages/computers';
 import { errorPageNamespaces } from '../../pages/error';
-import { homeNamespaces } from '../../pages/home';
+import { settingsNamespaces } from '../../pages/settings';
 import { errorNamespaces } from '../../shared/errors';
 import type { InferMessages } from '../../shared/i18n';
+import { shellNamespaces } from '../shell';
 
 export const namespaces = {
   ...errorNamespaces,
   ...appUpdateNamespaces,
   ...themeSwitchNamespaces,
   ...authNamespaces,
-  ...homeNamespaces,
+  ...shellNamespaces,
+  ...agentsNamespaces,
+  ...computersNamespaces,
+  ...settingsNamespaces,
   ...errorPageNamespaces,
 };
 
