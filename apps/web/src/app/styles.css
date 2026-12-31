@@ -1,3 +1,8 @@
 @import '@murr/ui/styles.css';
 
 @source '../';
+
+/* The scene and the panel sit side by side from 781px and stack below it. */
+@custom-variant split (@media (width >= 781px));
+/* Stacked phones too short to fit the scene. */
+@custom-variant short (@media (width <= 780px) and (height <= 660px));

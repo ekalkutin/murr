@@ -1,25 +1,18 @@
+import type React from 'react';
 import { useEffect, useId, useRef } from 'react';
 
 import styles from './night-scene.module.css';
 
 type Props = {
+  label: string;
   className?: string;
-  pose?: 'idle' | 'password' | 'work' | 'done';
+  pose?: 'idle' | 'password' | 'work';
 };
 
-export const NightScene = ({ pose = 'idle', className }: Props) => {
-  const skyId = useId();
-  const starsId = useId();
-  const cityId = useId();
-  const deskId = useId();
-  const caseId = useId();
-  const rimId = useId();
-  const screenLightId = useId();
-  const shadowId = useId();
-  const furId = useId();
-  const glowId = useId();
-  const grainId = useId();
-  const lidsId = useId();
+export const NightScene: React.FC<Props> = (props) => {
+  const { pose = 'idle', className, label } = props;
+
+  const id = useId();
   const eyesRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
@@ -29,15 +22,15 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
 
-    function reset() {
+    const reset = () => {
       cancelAnimationFrame(frame);
       frame = 0;
-      eyes?.removeAttribute('data-tracking');
-      eyes?.style.removeProperty('--gaze');
-    }
+      eyes.removeAttribute('data-tracking');
+      eyes.style.removeProperty('--gaze');
+    };
 
-    function follow(event: PointerEvent) {
-      if (motion.matches || event.pointerType !== 'mouse' || !eyes) return;
+    const follow = (event: PointerEvent) => {
+      if (motion.matches || event.pointerType !== 'mouse') return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const { left, top, width, height } = eyes.getBoundingClientRect();
@@ -52,7 +45,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           `${(dx / distance) * 15}px ${(dy / distance) * 9}px`,
         );
       });
-    }
+    };
 
     window.addEventListener('pointermove', follow);
     document.documentElement.addEventListener('pointerleave', reset);
@@ -75,13 +68,12 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
         className={styles.scene}
         data-pose={pose}
         role='img'
-        aria-label='Кошка за ноутбуком в лунном свете'
+        aria-label={label}
         viewBox='-18 0 476 444'
-        preserveAspectRatio='xMidYMid meet'
       >
         <defs>
           <linearGradient
-            id={skyId}
+            id={`${id}-sky`}
             gradientUnits='userSpaceOnUse'
             y1='-110'
             x2='0'
@@ -92,12 +84,12 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
             <stop offset='.81' stopColor='var(--murr-mist)' />
             <stop offset='1' stopColor='var(--murr-horizon)' />
           </linearGradient>
-          <radialGradient id={glowId}>
+          <radialGradient id={`${id}-glow`}>
             <stop stopColor='var(--murr-moon)' stopOpacity='.65' />
             <stop offset='1' stopColor='var(--murr-moon)' stopOpacity='0' />
           </radialGradient>
           <linearGradient
-            id={deskId}
+            id={`${id}-desk`}
             x2='0'
             gradientUnits='userSpaceOnUse'
             y1='315'
@@ -107,7 +99,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
             <stop offset='.34' stopColor='var(--murr-desk)' />
             <stop offset='1' stopColor='var(--murr-desk-edge)' />
           </linearGradient>
-          <linearGradient id={rimId} x2='.5' y2='.5'>
+          <linearGradient id={`${id}-rim`} x2='.5' y2='.5'>
             <stop stopColor='var(--murr-laptop)' />
             <stop
               offset='.55'
@@ -116,17 +108,17 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
             />
             <stop offset='.94' stopColor='var(--murr-laptop)' stopOpacity='0' />
           </linearGradient>
-          <linearGradient id={caseId} x1='.25' y1='0' x2='.65' y2='1'>
+          <linearGradient id={`${id}-case`} x1='.25' y1='0' x2='.65' y2='1'>
             <stop stopColor='var(--murr-laptop)' />
             <stop offset='.42' stopColor='var(--murr-hinge)' />
             <stop offset='.94' stopColor='var(--murr-sky)' />
             <stop offset='1' stopColor='var(--murr-skyline)' />
           </linearGradient>
-          <radialGradient id={screenLightId}>
+          <radialGradient id={`${id}-screenLight`}>
             <stop stopColor='var(--murr-text)' stopOpacity='.48' />
             <stop offset='1' stopColor='var(--murr-lilac)' stopOpacity='0' />
           </radialGradient>
-          <linearGradient id={shadowId} x2='0' y2='1'>
+          <linearGradient id={`${id}-shadow`} x2='0' y2='1'>
             <stop stopColor='var(--murr-laptop-shadow)' stopOpacity='.9' />
             <stop
               offset='1'
@@ -134,13 +126,13 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
               stopOpacity='0'
             />
           </linearGradient>
-          <linearGradient id={furId} x1='0' y1='.8' x2='1' y2='.2'>
+          <linearGradient id={`${id}-fur`} x1='0' y1='.8' x2='1' y2='.2'>
             <stop stopColor='var(--murr-ear)' />
             <stop offset='.68' stopColor='var(--murr-graphite)' />
             <stop offset='1' stopColor='var(--murr-skyline)' />
           </linearGradient>
           <pattern
-            id={starsId}
+            id={`${id}-stars`}
             width='440'
             height='280'
             patternUnits='userSpaceOnUse'
@@ -168,7 +160,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
             </g>
           </pattern>
           <pattern
-            id={cityId}
+            id={`${id}-city`}
             x='-9'
             width='468'
             height='340'
@@ -208,7 +200,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           y='-800'
           width='2040'
           height='1120'
-          fill={`url(#${skyId})`}
+          fill={`url(#${id}-sky)`}
         />
         <rect
           className={styles.starField}
@@ -216,10 +208,10 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           y='-800'
           width='2480'
           height='1000'
-          fill={`url(#${starsId})`}
+          fill={`url(#${id}-stars)`}
         />
         <g className={styles.moon}>
-          <circle fill={`url(#${glowId})`} cx='342' cy='102' r='172' />
+          <circle fill={`url(#${id}-glow)`} cx='342' cy='102' r='172' />
           <circle cx='342' cy='102' r='57' fill='var(--murr-moon)' />
         </g>
         <g className={styles.mist} fill='var(--murr-mist)' opacity='.76'>
@@ -236,7 +228,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           y='200'
           width='2040'
           height='120'
-          fill={`url(#${cityId})`}
+          fill={`url(#${id}-city)`}
         />
         <path
           fill='var(--murr-rooftops)'
@@ -254,7 +246,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           y='317'
           width='2040'
           height='930'
-          fill={`url(#${deskId})`}
+          fill={`url(#${id}-desk)`}
         />
         <ellipse
           cx='195'
@@ -266,11 +258,11 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
         />
         <g transform='translate(-33 -5) scale(.39)'>
           <defs>
-            <clipPath id={lidsId}>
+            <clipPath id={`${id}-lids`}>
               <path d='M531 391Q585 391 607 441Q549 445 531 391M708 391Q654 391 632 441Q690 445 708 391' />
             </clipPath>
           </defs>
-          <g fill={`url(#${furId})`}>
+          <g fill={`url(#${id}-fur)`}>
             <path
               className={styles.tail}
               d='M409 973C163 906 154 563 355 537C469 518 492 644 401 628C259 595 271 831 389 901L440 923Z'
@@ -295,19 +287,21 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
                   opacity='.58'
                   d='M567 452L478 441M565 463L484 474M669 452L758 441M671 463L752 474'
                 />
-                <g ref={eyesRef} className={styles.eyes}>
-                  <g clipPath={`url(#${lidsId})`}>
-                    <rect
-                      x='525'
-                      y='380'
-                      width='190'
-                      height='80'
-                      fill='var(--murr-emerald)'
-                    />
-                    <g className={styles.gaze} fill='var(--murr-pupil)'>
-                      <ellipse cx='574' cy='415' rx='8' ry='20' />
-                      <ellipse cx='668' cy='415' rx='8' ry='20' />
-                    </g>
+                <g
+                  ref={eyesRef}
+                  className={styles.eyes}
+                  clipPath={`url(#${id}-lids)`}
+                >
+                  <rect
+                    x='525'
+                    y='380'
+                    width='190'
+                    height='80'
+                    fill='var(--murr-emerald)'
+                  />
+                  <g className={styles.gaze} fill='var(--murr-pupil)'>
+                    <ellipse cx='574' cy='415' rx='8' ry='20' />
+                    <ellipse cx='668' cy='415' rx='8' ry='20' />
                   </g>
                 </g>
                 <path
@@ -351,10 +345,10 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           cy='351'
           rx='102'
           ry='62'
-          fill={`url(#${screenLightId})`}
+          fill={`url(#${id}-screenLight)`}
         />
         <path
-          fill={`url(#${shadowId})`}
+          fill={`url(#${id}-shadow)`}
           d='M157 372L388 390L332 417H132L98 404Z'
         />
         <path
@@ -372,7 +366,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
         />
         <path fill='var(--murr-laptop)' d='M157 366L306 360L378 382L239 391Z' />
         <g transform='matrix(1 -.04 3.28 1 177 369)' fill='var(--murr-sky)'>
-          {[0, 1, 2, 3].map(row => (
+          {[0, 1, 2, 3].map((row) => (
             <rect key={row} y={row * 5} width='62' height='3.5' rx='.8' />
           ))}
           <path
@@ -393,12 +387,12 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           d='M233 389L264 273Q267 265 275 265L407 259Q414 258.7 419 263L375 378L246 387L241 390.5Q237 391 233 389Z'
         />
         <path
-          fill={`url(#${caseId})`}
+          fill={`url(#${id}-case)`}
           d='M239.9 387.6L270 275Q272 267.36 280 267L413 261Q424 260.5 421 272L391 382Q390.2 385 387 385.12L243 390.84Q239 391 239.9 387.6Z'
         />
         <path
           fill='none'
-          stroke={`url(#${rimId})`}
+          stroke={`url(#${id}-rim)`}
           strokeWidth='1.2'
           d='M241.15 387.9L271.25 275.3Q273 268.6 280 268.3L413 262.3Q422.3 261.8 419.75 271.7L390 381'
         />
@@ -414,13 +408,8 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           <path className={styles.rod} d='M92 72V25' />
         </g>
       </svg>
-      <svg
-        aria-hidden='true'
-        className={styles.grain}
-        width='100%'
-        height='100%'
-      >
-        <filter id={grainId}>
+      <svg aria-hidden className={styles.grain}>
+        <filter id={`${id}-grain`}>
           <feTurbulence
             type='fractalNoise'
             baseFrequency='.82'
@@ -428,7 +417,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
             stitchTiles='stitch'
           />
         </filter>
-        <rect width='100%' height='100%' filter={`url(#${grainId})`} />
+        <rect width='100%' height='100%' filter={`url(#${id}-grain)`} />
       </svg>
     </div>
   );
