@@ -37,7 +37,7 @@ deb:
 mac:
   target: [dmg, zip]
 # Used to generate the update manifests and the feed URL baked into the app.
-# CI uploads the files, see .github/workflows/release-tag.yml.
+# CI uploads the files, see .github/workflows/release.yml.
 publish:
   provider: github
   owner: ekalkutin

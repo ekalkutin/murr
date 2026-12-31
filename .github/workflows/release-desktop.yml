@@ -52,7 +52,7 @@ jobs:
           if [[ "$RUNNER_OS-$RUNNER_ARCH" == Windows-ARM64 ]]; then
             args+=(--config.publish.channel=latest-arm64)
           fi
-          pnpm nx make desktop -- "${args[@]}"
+          pnpm nx make @murr/desktop -- "${args[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: Murr-${{ matrix.platform }}
