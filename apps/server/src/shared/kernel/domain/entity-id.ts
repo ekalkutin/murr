@@ -4,9 +4,9 @@ import { DomainException } from './domain.exception.js';
 
 const uuidPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export class InvalidEntityId extends DomainException {
+export class InvalidEntityId extends DomainException<'INVALID_ENTITY_ID'> {
   constructor() {
-    super('INVALID_ENTITY_ID', 'Entity id must be a UUID');
+    super('Entity id must be a UUID', 'INVALID_ENTITY_ID');
   }
 }
 

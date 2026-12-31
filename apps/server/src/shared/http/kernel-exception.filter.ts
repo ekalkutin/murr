@@ -1,5 +1,6 @@
 import {
   Catch,
+  HttpStatus,
   Logger,
   type ArgumentsHost,
   type ExceptionFilter,
@@ -14,7 +15,7 @@ export class KernelExceptionFilter implements ExceptionFilter<BaseException> {
 
   catch(exception: BaseException, host: ArgumentsHost): void {
     const { status, code, message } = exception;
-    const isServerFault = status >= 500;
+    const isServerFault = status >= HttpStatus.INTERNAL_SERVER_ERROR;
     if (isServerFault) this.#logger.error(exception);
 
     host

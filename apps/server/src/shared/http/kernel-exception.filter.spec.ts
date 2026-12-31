@@ -1,4 +1,10 @@
-import { Controller, Get, Param, type INestApplication } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  type INestApplication,
+} from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -19,16 +25,23 @@ class NotWorkspaceMember extends ForbiddenException {}
 class WorkspaceNotFound extends NotFoundException {}
 class EmailAlreadyTaken extends ConflictException {}
 class LastOwnerCannotLeave extends DomainException {}
+class WorkspaceArchived extends DomainException {
+  override readonly status = HttpStatus.FORBIDDEN;
+}
 class MailServerUnavailable extends InfrastructureException {}
 
 const secret = 'smtp://user:password@mail';
 const errors: Record<string, Error> = {
-  unauthenticated: new SessionExpired('SESSION_EXPIRED', 'Sign in again'),
-  forbidden: new NotWorkspaceMember('NOT_WORKSPACE_MEMBER', 'Not a member'),
-  'not-found': new WorkspaceNotFound('WORKSPACE_NOT_FOUND', 'No workspace'),
-  conflict: new EmailAlreadyTaken('EMAIL_ALREADY_TAKEN', 'Email is taken'),
-  domain: new LastOwnerCannotLeave('LAST_OWNER_CANNOT_LEAVE', 'Last owner'),
-  infrastructure: new MailServerUnavailable('MAIL_UNAVAILABLE', secret),
+  unauthenticated: new SessionExpired('Sign in again', 'SESSION_EXPIRED'),
+  forbidden: new NotWorkspaceMember('Not a member', 'NOT_WORKSPACE_MEMBER'),
+  'not-found': new WorkspaceNotFound('No workspace', 'WORKSPACE_NOT_FOUND'),
+  conflict: new EmailAlreadyTaken('Email is taken', 'EMAIL_ALREADY_TAKEN'),
+  domain: new LastOwnerCannotLeave('Last owner', 'LAST_OWNER_CANNOT_LEAVE'),
+  'domain-with-own-status': new WorkspaceArchived(
+    'Workspace is archived',
+    'WORKSPACE_ARCHIVED',
+  ),
+  infrastructure: new MailServerUnavailable(secret, 'MAIL_UNAVAILABLE'),
   unknown: new Error(secret),
 };
 
@@ -61,6 +74,7 @@ it.each([
   ['not-found', 404, 'WORKSPACE_NOT_FOUND'],
   ['conflict', 409, 'EMAIL_ALREADY_TAKEN'],
   ['domain', 422, 'LAST_OWNER_CANNOT_LEAVE'],
+  ['domain-with-own-status', 403, 'WORKSPACE_ARCHIVED'],
   ['infrastructure', 503, 'MAIL_UNAVAILABLE'],
 ])('answers a %s exception with %i', async (name, statusCode, code) => {
   const response = await fetch(`${url}/${name}`);

@@ -1,9 +1,13 @@
-export abstract class BaseException extends Error {
-  abstract readonly status: number;
+import type { HttpStatus } from '@nestjs/common';
+
+export abstract class BaseException<
+  Code extends string = string,
+> extends Error {
+  abstract readonly status: HttpStatus;
 
   constructor(
-    readonly code: string,
     message: string,
+    readonly code: Code,
     options?: ErrorOptions,
   ) {
     super(message, options);
