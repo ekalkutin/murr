@@ -1,11 +1,11 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: OpenBot (by request)
  * paper: charcoal · accent: porcelain · display: Inter · body: Inter
- * nav: theme menu · signature: moonlit cat · states: idle, password, pending, demo
+ * nav: theme menu · signature: moonlit cat · states: idle, password
  * axes: neutral/sans/inverse · posture: split · redesign: full · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: R, collapse the scene on short phones */
 /* Hallmark · waive 80 · Murr's existing night scene · The cat closes its eyes when the password field gains focus. */
 @layer base {
-  button:active:not(:disabled) {
+  button:enabled:active {
     opacity: 0.85;
   }
 
@@ -24,7 +24,37 @@ body {
   font-family: var(--font-sans);
 }
 
-:focus-visible:not([data-slot='input']) {
+.murr-control {
+  background-color: var(--control);
+  border-radius: var(--radius-control);
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+input.murr-control,
+.murr-control [data-slot='input-group-control'] {
+  padding-inline: 1rem;
+  font-size: 1rem;
+  font-weight: var(--font-weight-reading);
+  caret-color: var(--ring);
+}
+
+.murr-control:hover:not(
+    :focus-within,
+    [aria-invalid='true'],
+    :has([aria-invalid='true'])
+  ) {
+  border-color: color-mix(in srgb, var(--ring) 80%, transparent);
+}
+
+.murr-control:is(
+    :focus-visible,
+    :has([data-slot='input-group-control']:focus-visible)
+  ):not([aria-invalid='true'], :has([aria-invalid='true'])) {
+  box-shadow: 0 0 0 1px var(--ring);
+}
+
+:focus-visible:not([data-slot='input'], [data-slot='input-group-control']) {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

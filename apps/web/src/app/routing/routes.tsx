@@ -1,6 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 
-import { LoginPage } from '../pages/login';
+import { LoginPage } from '../../pages/login';
 
 export const routes: RouteObject[] = [
   { path: '/login', Component: LoginPage },

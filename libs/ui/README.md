@@ -8,7 +8,6 @@ Web и Electron собирают TSX пакета напрямую. Подклю
 import '@murr/ui/styles.css';
 
 import { MurrLogo, NightScene } from '@murr/ui/brand';
-import { LoadingButton } from '@murr/ui/components/loading-button';
 import { ThemeToggle } from '@murr/ui/components/theme-toggle';
 import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 ```
@@ -16,7 +15,7 @@ import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 ## Тема и графика
 
 - Класс `dark` на `<html>` включает тёмную тему. Для `ThemeToggle` используйте `ThemeProvider` из `next-themes` с `attribute="class"`, `storageKey="murr-theme"` и `defaultTheme="dark"`. Чтобы избежать вспышки при загрузке, подключите [скрипт темы](../../apps/web/public/init-theme.js) в начале `<head>` без `async` и `defer`.
-- Задайте высоту `NightScene` через контейнер или `className`. Меняйте `pose` без перемонтирования, чтобы сохранить анимацию. Доступны `idle` (по умолчанию), `password`, `work` и `done`.
+- Задайте высоту `NightScene` через контейнер или `className`. Меняйте `pose` без перемонтирования, чтобы сохранить анимацию. Доступны `idle` (по умолчанию), `password` и `work`.
 - Логотип и иконки доступны через `@murr/ui/brand/logo/*` и `@murr/ui/brand/icons/*`. [Vite](../../apps/web/vite.config.ts) размещает иконки в корне сайта и сборки.
 
 ## shadcn

@@ -1,6 +1,9 @@
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
+  --radius-control: 12px;
+  --font-weight-reading: 425;
+  --ease-wheel: cubic-bezier(0.23, 1, 0.32, 1);
   --color-control: var(--control);
   --color-description: var(--description);
 }
@@ -27,7 +30,7 @@
   --primary-foreground: #141414;
   --control: #212121;
   --description: #dcdcdc;
-  --muted-foreground: #aaaab0;
+  --muted-foreground: #979797;
   --input: color-mix(in srgb, var(--ring) 46%, var(--control));
   --ring: var(--murr-lilac);
 }

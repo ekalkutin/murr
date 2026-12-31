@@ -1,13 +1,17 @@
+import type React from 'react';
 import { useEffect, useId, useRef } from 'react';
 
 import styles from './night-scene.module.css';
 
 type Props = {
+  label: string;
   className?: string;
-  pose?: 'idle' | 'password' | 'work' | 'done';
+  pose?: 'idle' | 'password' | 'work';
 };
 
-export const NightScene = ({ pose = 'idle', className }: Props) => {
+export const NightScene: React.FC<Props> = (props) => {
+  const { pose = 'idle', className, label } = props;
+
   const skyId = useId();
   const starsId = useId();
   const cityId = useId();
@@ -29,14 +33,14 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
 
-    function reset() {
+    const reset = () => {
       cancelAnimationFrame(frame);
       frame = 0;
       eyes?.removeAttribute('data-tracking');
       eyes?.style.removeProperty('--gaze');
-    }
+    };
 
-    function follow(event: PointerEvent) {
+    const follow = (event: PointerEvent) => {
       if (motion.matches || event.pointerType !== 'mouse' || !eyes) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -52,7 +56,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
           `${(dx / distance) * 15}px ${(dy / distance) * 9}px`,
         );
       });
-    }
+    };
 
     window.addEventListener('pointermove', follow);
     document.documentElement.addEventListener('pointerleave', reset);
@@ -75,7 +79,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
         className={styles.scene}
         data-pose={pose}
         role='img'
-        aria-label='Кошка за ноутбуком в лунном свете'
+        aria-label={label}
         viewBox='-18 0 476 444'
         preserveAspectRatio='xMidYMid meet'
       >
@@ -372,7 +376,7 @@ export const NightScene = ({ pose = 'idle', className }: Props) => {
         />
         <path fill='var(--murr-laptop)' d='M157 366L306 360L378 382L239 391Z' />
         <g transform='matrix(1 -.04 3.28 1 177 369)' fill='var(--murr-sky)'>
-          {[0, 1, 2, 3].map(row => (
+          {[0, 1, 2, 3].map((row) => (
             <rect key={row} y={row * 5} width='62' height='3.5' rx='.8' />
           ))}
           <path
