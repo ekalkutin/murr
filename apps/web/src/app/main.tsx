@@ -1,6 +1,9 @@
+import './configure-zod';
+
 import { ThemeProvider } from 'next-themes';
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Provider as StoreProvider } from 'react-redux';
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -16,6 +19,7 @@ import { UpdateNotification } from '../features/app-update';
 import { LanguageProvider } from './i18n/language-provider';
 import { PageLoader } from './routing/page-loader';
 import { routes } from './routing/routes';
+import { store } from './store';
 
 import './styles.css';
 
@@ -34,12 +38,14 @@ createRoot(document.getElementById('root')!).render(
     >
       <TooltipProvider>
         <PlatformProvider value={platform}>
-          <LanguageProvider>
-            <Suspense fallback={<PageLoader />}>
-              <RouterProvider router={router} />
-            </Suspense>
-            <UpdateNotification />
-          </LanguageProvider>
+          <StoreProvider store={store}>
+            <LanguageProvider>
+              <Suspense fallback={<PageLoader />}>
+                <RouterProvider router={router} />
+              </Suspense>
+              <UpdateNotification />
+            </LanguageProvider>
+          </StoreProvider>
         </PlatformProvider>
       </TooltipProvider>
     </ThemeProvider>

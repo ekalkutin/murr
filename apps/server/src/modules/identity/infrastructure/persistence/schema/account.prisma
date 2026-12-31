@@ -1,0 +1,12 @@
+// use prisma-8
+
+namespace identity {
+  model Account {
+    id           Uuid     @id @onCreate(uuid(7))
+    email        String   @unique
+    passwordHash String
+    createdAt    DateTime @default(now())
+
+    @@map("account")
+  }
+}

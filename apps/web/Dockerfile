@@ -4,15 +4,17 @@ RUN npm install --global pnpm@12.31.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY libs/contracts/package.json libs/contracts/
 COPY libs/platform/package.json libs/platform/
 COPY libs/ui/package.json libs/ui/
 RUN HUSKY=0 pnpm install --frozen-lockfile
 
+COPY libs/contracts/ libs/contracts/
 COPY libs/platform/ libs/platform/
 COPY libs/ui/ libs/ui/
 COPY apps/web/ apps/web/
 ARG VITE_APP_VERSION=dev
-RUN pnpm --filter web build
+RUN pnpm --filter @murr/web build
 
 FROM nginx:alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

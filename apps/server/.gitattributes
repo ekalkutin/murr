@@ -1,0 +1,3 @@
+src/shared/database/generated/contract.json linguist-generated
+src/shared/database/generated/contract.d.ts linguist-generated
+migrations/snapshots/** linguist-generated

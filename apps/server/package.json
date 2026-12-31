@@ -1,0 +1,60 @@
+{
+  "name": "@murr/server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "dev": "node --watch build/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "db:generate": "prisma contract emit",
+    "db:migrate": "prisma db migrate"
+  },
+  "dependencies": {
+    "@murr/contracts": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/config": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/jwt": "catalog:",
+    "@nestjs/platform-express": "catalog:",
+    "@prisma/orm-family-sql": "^8.0.1",
+    "@prisma/orm-framework": "^8.0.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/orm-target-postgres": "^8.0.1",
+    "@prisma/orm-toolchain": "^8.0.1",
+    "cookie": "^2.0.2",
+    "pg": "^8.23.1",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "catalog:",
+    "@testcontainers/postgresql": "^12.2.4",
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
+    "prisma": "^8.0.1",
+    "vitest": "^5.1.2"
+  },
+  "nx": {
+    "targets": {
+      "watch": {
+        "continuous": true,
+        "dependsOn": [
+          "build"
+        ]
+      },
+      "dev": {
+        "dependsOn": [
+          "watch"
+        ],
+        "readyWhen": {
+          "url": "http://localhost:3000/api/health"
+        }
+      }
+    }
+  }
+}

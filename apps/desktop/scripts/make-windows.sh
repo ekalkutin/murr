@@ -92,7 +92,7 @@ build_installer() (
     pnpm install --frozen-lockfile --store-dir "$root\pnpm-store"
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-    pnpm nx make desktop --output-style=stream
+    pnpm nx make "@murr/desktop" --output-style=stream
     exit $LASTEXITCODE
   '
 )

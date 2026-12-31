@@ -13,7 +13,11 @@ const icons = normalizePath(
 process.env.VITE_APP_VERSION ||= 'dev';
 
 export default defineConfig({
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { '/api': 'http://localhost:3000' },
+  },
   plugins: [
     react(),
     tailwindcss(),

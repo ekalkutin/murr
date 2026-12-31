@@ -4,6 +4,8 @@
     "apps/desktop/out/**",
     "apps/desktop/build/**",
     ".husky/_/**",
+    "apps/server/migrations/**",
+    "apps/server/src/shared/database/generated/contract.d.ts",
     "libs/ui/src/shadcn/**"
   ],
   "plugins": ["import", "typescript", "oxc", "unicorn", "react"],

@@ -1,0 +1,15 @@
+export default {
+  title: 'Settings',
+  general: 'General',
+  account: 'Account',
+  theme: 'Theme',
+  themeDescription: 'How Murr looks on this device.',
+  language: 'Language',
+  languageDescription: 'The language of the interface on this device.',
+  systemLanguage: 'Use system setting',
+  email: 'Email',
+  session: 'Session',
+  sessionDescription: 'Sign out of Murr on this device.',
+  signOut: 'Sign out',
+  signOutFailed: 'Couldn’t sign out. Please try again.',
+};

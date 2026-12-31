@@ -4,3 +4,7 @@ libs/ui/src/shadcn/
 
 apps/desktop/out/
 apps/desktop/build/
+
+apps/server/src/shared/database/generated/contract.json
+apps/server/src/shared/database/generated/contract.d.ts
+apps/server/migrations/

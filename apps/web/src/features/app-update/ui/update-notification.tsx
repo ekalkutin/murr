@@ -5,7 +5,7 @@ import { UpdateStatusKind } from '@murr/platform';
 import { Button } from '@murr/ui/primitives/button';
 import { Card, CardContent, CardTitle } from '@murr/ui/primitives/card';
 
-import { useUpdateMessages } from '../model/use-update-messages';
+import { useMessages } from '../../../shared/i18n';
 import { useUpdater } from '../model/use-updater';
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
 
 const NotificationCard: React.FC<Props> = (props) => {
   const { version, onInstall, onDismiss } = props;
-  const t = useUpdateMessages();
+  const t = useMessages('appUpdate');
 
   return (
     <Card
