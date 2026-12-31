@@ -37,7 +37,7 @@ export const LoginPage: React.FC = () => {
   const { t } = useTranslation('loginPage', { lng: locale });
   const { t: form } = useTranslation('loginForm', { lng: locale });
   useEffect(() => {
-    trackLogin();
+    void trackLogin();
   }, []);
 
   const [editing, setEditing] = useState(false);

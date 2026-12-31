@@ -4,8 +4,10 @@ import { version } from '../../../package.json';
 
 const website = 'bdd0dbdc-e761-4799-957a-15a34dd3bd0a';
 
-export function trackLogin(name?: 'login_started' | 'login_submitted') {
-  if (!import.meta.env.PROD) return;
+type LoginEvent = 'login_form_shown' | 'login_started' | 'login_submitted';
+
+export async function trackLogin(name?: LoginEvent): Promise<void> {
+  if (!import.meta.env.PROD || navigator.doNotTrack === '1') return;
 
   const client = createPlatform();
   const desktop = client.kind === PlatformKind.Desktop;
@@ -17,7 +19,7 @@ export function trackLogin(name?: 'login_started' | 'login_submitted') {
     return;
 
   // Umami counts an event without a name as a page view.
-  void fetch('https://analytics.kalkutin.dev/api/send', {
+  await fetch('https://analytics.kalkutin.dev/api/send', {
     method: 'POST',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
