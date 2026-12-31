@@ -15,5 +15,6 @@ WORKDIR /app/apps/server
 ENV NODE_ENV=production
 COPY --from=deps /app/ /app/
 COPY --from=build /app/apps/server/build build
+COPY apps/server/migrations migrations
 USER node
 CMD ["node", "build/main.js"]

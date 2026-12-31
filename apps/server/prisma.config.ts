@@ -9,8 +9,8 @@ if (existsSync(envFile)) loadEnvFile(envFile);
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: './src/prisma/schema/**/*.prisma',
-    output: './src/prisma',
+    contract: './src/**/*.prisma',
+    output: './src/shared/database/generated',
     db: { connection: process.env.DATABASE_URL! },
   }),
 });

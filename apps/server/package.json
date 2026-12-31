@@ -8,6 +8,8 @@
     "dev": "node --watch build/main.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
     "db:generate": "prisma contract emit",
     "db:migrate": "prisma db migrate"
   },
@@ -27,8 +29,12 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@nestjs/testing": "catalog:",
+    "@testcontainers/postgresql": "^12.2.4",
+    "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
-    "prisma": "^8.0.1"
+    "prisma": "^8.0.1",
+    "vitest": "^5.1.2"
   },
   "nx": {
     "targets": {

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'00c47b59c02e455ec7d834605f28c268130996c6555462bf82168e8d387823c9'>;
+  StorageHashBase<'3066da1f39da703ee9e649695270913553da48aca8b1d212f800d7fee6208358'>;
 export type ExecutionHash =
-  ExecutionHashBase<'21786ca08763fce7cb4a5c1357b912148d080072e8d7ddbc23f3514f0ec3bfbc'>;
+  ExecutionHashBase<'588ab4b67092136b46f46ec4e9516782312a48b20780dbd5c9a2ee6d0f53685b'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -324,35 +324,36 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
-  export type public_Account = {
-    createdAt: FieldOutputTypes['public']['Account']['createdAt'];
-    email: FieldOutputTypes['public']['Account']['email'];
-    id: FieldOutputTypes['public']['Account']['id'];
-    members: public_Member[];
-    readonly [RelationKeys]?: 'members';
+  export type identity_Account = {
+    createdAt: FieldOutputTypes['identity']['Account']['createdAt'];
+    email: FieldOutputTypes['identity']['Account']['email'];
+    id: FieldOutputTypes['identity']['Account']['id'];
+    readonly [RelationKeys]?: never;
   };
-  export type public_Member = {
-    accountId: FieldOutputTypes['public']['Member']['accountId'];
-    createdAt: FieldOutputTypes['public']['Member']['createdAt'];
-    workspaceId: FieldOutputTypes['public']['Member']['workspaceId'];
-    account: public_Account;
-    workspace: public_Workspace;
+  export type workspaces_Member = {
+    accountId: FieldOutputTypes['workspaces']['Member']['accountId'];
+    createdAt: FieldOutputTypes['workspaces']['Member']['createdAt'];
+    workspaceId: FieldOutputTypes['workspaces']['Member']['workspaceId'];
+    account: identity_Account;
+    workspace: workspaces_Workspace;
     readonly [RelationKeys]?: 'account' | 'workspace';
   };
-  export type public_Workspace = {
-    createdAt: FieldOutputTypes['public']['Workspace']['createdAt'];
-    id: FieldOutputTypes['public']['Workspace']['id'];
-    name: FieldOutputTypes['public']['Workspace']['name'];
-    members: public_Member[];
+  export type workspaces_Workspace = {
+    createdAt: FieldOutputTypes['workspaces']['Workspace']['createdAt'];
+    id: FieldOutputTypes['workspaces']['Workspace']['id'];
+    name: FieldOutputTypes['workspaces']['Workspace']['name'];
+    members: workspaces_Member[];
     readonly [RelationKeys]?: 'members';
   };
 }
 
 export declare const models: {
-  public: {
-    Account: Models.public_Account;
-    Member: Models.public_Member;
-    Workspace: Models.public_Workspace;
+  identity: {
+    Account: Models.identity_Account;
+  };
+  workspaces: {
+    Member: Models.workspaces_Member;
+    Workspace: Models.workspaces_Workspace;
   };
 };
 
@@ -369,8 +370,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly public: {
-        readonly id: 'public';
+      readonly identity: {
+        readonly id: 'identity';
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
@@ -402,6 +403,19 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+          };
+        };
+      };
+      readonly public: {
+        readonly id: 'public';
+        readonly kind: 'postgres-schema';
+        readonly entries: { readonly table: {} };
+      };
+      readonly workspaces: {
+        readonly id: 'workspaces';
+        readonly kind: 'postgres-schema';
+        readonly entries: {
+          readonly table: {
             readonly member: {
               columns: {
                 readonly accountId: {
@@ -444,24 +458,24 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly namespaceId: 'workspaces' & NamespaceId;
                     readonly tableName: 'member';
                     readonly columns: readonly ['accountId'];
                   };
                   readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly namespaceId: 'identity' & NamespaceId;
                     readonly tableName: 'account';
                     readonly columns: readonly ['id'];
                   };
                 },
                 {
                   readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly namespaceId: 'workspaces' & NamespaceId;
                     readonly tableName: 'member';
                     readonly columns: readonly ['workspaceId'];
                   };
                   readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly namespaceId: 'workspaces' & NamespaceId;
                     readonly tableName: 'workspace';
                     readonly columns: readonly ['id'];
                   };
@@ -507,13 +521,16 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly account: { readonly namespace: 'public' & NamespaceId; readonly model: 'Account' };
-    readonly member: { readonly namespace: 'public' & NamespaceId; readonly model: 'Member' };
-    readonly workspace: { readonly namespace: 'public' & NamespaceId; readonly model: 'Workspace' };
+    readonly account: { readonly namespace: 'identity' & NamespaceId; readonly model: 'Account' };
+    readonly member: { readonly namespace: 'workspaces' & NamespaceId; readonly model: 'Member' };
+    readonly workspace: {
+      readonly namespace: 'workspaces' & NamespaceId;
+      readonly model: 'Workspace';
+    };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly public: {
+      readonly identity: {
         readonly models: {
           readonly Account: {
             readonly fields: {
@@ -534,22 +551,10 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
             };
-            readonly relations: {
-              readonly members: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Member';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['accountId'];
-                };
-              };
-            };
+            readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'account';
-              readonly namespaceId: 'public';
+              readonly namespaceId: 'identity';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };
@@ -557,6 +562,10 @@ type ContractBase = Omit<
               };
             };
           };
+        };
+      };
+      readonly workspaces: {
+        readonly models: {
           readonly Member: {
             readonly fields: {
               readonly accountId: {
@@ -579,7 +588,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly account: {
                 readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
+                  readonly namespace: 'identity' & NamespaceId;
                   readonly model: 'Account';
                 };
                 readonly cardinality: 'N:1';
@@ -591,7 +600,7 @@ type ContractBase = Omit<
               };
               readonly workspace: {
                 readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
+                  readonly namespace: 'workspaces' & NamespaceId;
                   readonly model: 'Workspace';
                 };
                 readonly cardinality: 'N:1';
@@ -604,7 +613,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'member';
-              readonly namespaceId: 'public';
+              readonly namespaceId: 'workspaces';
               readonly fields: {
                 readonly accountId: { readonly column: 'accountId' };
                 readonly createdAt: { readonly column: 'createdAt' };
@@ -634,7 +643,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly members: {
                 readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
+                  readonly namespace: 'workspaces' & NamespaceId;
                   readonly model: 'Member';
                 };
                 readonly cardinality: '1:N';
@@ -646,7 +655,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'workspace';
-              readonly namespaceId: 'public';
+              readonly namespaceId: 'workspaces';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
@@ -693,7 +702,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'account';
             readonly field: 'id';
-            readonly namespace: 'public';
+            readonly namespace: 'identity';
           };
         },
         {
@@ -701,7 +710,7 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'workspace';
             readonly field: 'id';
-            readonly namespace: 'public';
+            readonly namespace: 'workspaces';
           };
         },
       ];
