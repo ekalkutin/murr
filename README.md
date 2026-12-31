@@ -1,31 +1,29 @@
 # Murr
 
-Выполните `pnpm install` в корне репозитория.
+| Команда                 | Действие                                        |
+| ----------------------- | ----------------------------------------------- |
+| `pnpm dev`              | Web на `http://localhost:5173` и Electron       |
+| `pnpm nx dev web`       | Только Web                                      |
+| `pnpm nx build desktop` | Desktop без установщика                         |
+| `pnpm nx make desktop`  | Установщики для текущей ОС                      |
+| `pnpm make:win`         | Установщик Windows x64 из WSL, нужен PowerShell |
 
-| Команда                              | Действие                                                        |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `pnpm dev` или `pnpm nx dev desktop` | Web и Electron с общим Vite-сервером на `http://localhost:5173` |
-| `pnpm nx dev web`                    | Только Web                                                      |
-| `pnpm lint`                          | Oxlint и Steiger                                                |
-| `pnpm typecheck`                     | Проверка типов                                                  |
-| `pnpm build`                         | Сборка обоих приложений                                         |
-| `pnpm nx build web`                  | Сборка Web в `apps/web/build`                                   |
-| `pnpm nx preview web`                | Просмотр сборки Web                                             |
-| `pnpm nx build desktop`              | Упаковка Desktop для текущей ОС без установщика                 |
-| `pnpm nx make desktop`               | Windows — NSIS, Linux — AppImage и DEB, macOS — DMG и ZIP       |
+Сборки Desktop лежат в `apps/desktop/build`. Кеш `make:win` хранится в `%TEMP%\MurrBuild`, его можно удалить.
 
-Все маршруты ведут на `/login`. Кнопка входа активна при корректной почте и непустом пароле. Авторизация пока не подключена, данные формы не отправляются. Для прямых переходов настройте сервер на выдачу `index.html` по клиентским маршрутам.
+## Релизы
 
-Desktop сохраняет сборки в `apps/desktop/build`. При первом запуске в режиме разработки скачивается Electron.
+Мерж в `master` [выпускает релиз](.github/workflows/release.yml), если в нём есть `feat`, `fix`, `perf` или несовместимые изменения. Установленные Windows и AppImage обновятся сами, deb нужно обновлять вручную.
 
-## Windows x64 из WSL
+- Версию выбирает semantic-release. Не ставьте теги `v*` вручную и не меняйте `0.0.0` в `package.json`.
+- Если сборка упала, перезапустите workflow: он продолжит тот же релиз.
 
-Для `pnpm make:win` нужен доступ к Windows PowerShell из WSL. Результат — неподписанный установщик `apps/desktop/build/Murr-Setup-<версия>-x64.exe` с выбором папки установки.
+## Аналитика
 
-[Скрипт](apps/desktop/scripts/make-windows.sh) собирает временную копию исходников, включая новые файлы, не игнорируемые Git. В `%TEMP%\MurrBuild` остаются Node.js, pnpm и кеши. При изменении lock-файла кеши зависимостей сбрасываются. Между сборками каталог можно удалить, для восстановления нужен интернет.
+Web на `https://app.murr.run` и собранный Desktop отправляют события в [Umami](https://analytics.kalkutin.dev/websites/bdd0dbdc-e761-4799-957a-15a34dd3bd0a). Стройте воронку от `login_form_shown`, а не от просмотра `/login`: при первом запуске там сначала открывается выбор языка.
 
-## Сборки в GitHub Actions
+- `login_started` — первый ручной ввод. Автозаполнение не учитывается.
+- `login_submitted` — отправка заполненной формы, а не успешный вход.
 
-Только слияние PR в `master` запускает [Release](.github/workflows/release.yml) и [сборку Desktop](.github/workflows/release-desktop.yml). В Artifacts доступны `Murr-Windows-{x64,arm64}` и `Murr-Linux-{x64,arm64}`. GitHub Release пока не публикуется.
+Содержимое полей и параметры URL не передаются. При включённом Do Not Track события не отправляются.
 
 [Архитектура](docs/architecture.md) · [Компоненты и тема](libs/ui/README.md)

@@ -20,11 +20,13 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@types/node": "^26.6.12",
+    "conventional-changelog-conventionalcommits": "^10.4.3",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "nx": "24.2.1",
     "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
+    "semantic-release": "26.0.3",
     "typescript": "^7.1.2"
   },
   "lint-staged": {

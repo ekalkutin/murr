@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +16,7 @@ import {
 } from '@murr/ui/primitives/input-group';
 import { Spinner } from '@murr/ui/primitives/spinner';
 
+import { trackLogin } from '../../../shared/lib/analytics';
 import {
   emailMaxLength,
   loginFormSchema,
@@ -28,8 +30,16 @@ type Props = {
   onFocusChange: (focused: boolean) => void;
 };
 
+// Browser autofill and password managers also fire input events.
+const isManualInput = (event: Event) =>
+  event.isTrusted &&
+  event instanceof InputEvent &&
+  !!event.inputType &&
+  event.inputType !== 'insertReplacementText';
+
 export const LoginForm: React.FC<Props> = (props) => {
   const { onSubmit, visible, onVisibilityChange, onFocusChange } = props;
+  const started = useRef(false);
   const { t } = useTranslation('loginForm');
   const {
     register,
@@ -40,11 +50,31 @@ export const LoginForm: React.FC<Props> = (props) => {
     mode: 'onTouched',
   });
 
+  useEffect(() => {
+    void trackLogin('login_form_shown');
+  }, []);
+
+  const trackStart = async () => {
+    if (started.current) return;
+    started.current = true;
+    await trackLogin('login_started');
+  };
+
   return (
     <form
       className='mt-8 flex flex-col gap-3'
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit?.(values))}
+      onChange={(event) => {
+        if (isManualInput(event.nativeEvent)) void trackStart();
+      }}
+      onSubmit={(event) =>
+        void handleSubmit((values) => {
+          // An autofilled form may be submitted without typing. Send the start
+          // first so the funnel keeps its order.
+          void trackStart().then(() => trackLogin('login_submitted'));
+          return onSubmit?.(values);
+        })(event)
+      }
     >
       <Field data-invalid={!!errors.email}>
         <FieldLabel htmlFor='email' className='leading-5 text-description'>

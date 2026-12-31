@@ -2,7 +2,9 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, protocol } from 'electron';
 
+import { UPDATER_ARGUMENT } from './ipc';
 import { serveWeb } from './main/protocol';
+import { startUpdater, updaterSupported } from './main/updater';
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -18,6 +20,7 @@ const createWindow = () => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: updaterSupported ? [UPDATER_ARGUMENT] : [],
     },
   });
 
@@ -46,6 +49,7 @@ protocol.registerSchemesAsPrivileged([
 
 app.whenReady().then(() => {
   if (app.isPackaged) serveWeb();
+  if (updaterSupported) startUpdater();
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) void createWindow();
   });

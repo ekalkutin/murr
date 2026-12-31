@@ -11,6 +11,7 @@ RUN HUSKY=0 pnpm install --frozen-lockfile
 COPY libs/platform/ libs/platform/
 COPY libs/ui/ libs/ui/
 COPY apps/web/ apps/web/
+ARG VITE_APP_VERSION=dev
 RUN pnpm --filter web build
 
 FROM nginx:alpine

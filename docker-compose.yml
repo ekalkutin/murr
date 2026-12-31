@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        - VITE_APP_VERSION
     env_file:
       - path: .env
         required: false
