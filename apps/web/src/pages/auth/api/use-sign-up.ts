@@ -7,7 +7,7 @@ import {
 } from '@murr/contracts/server/identity';
 
 import { request } from '../../../shared/api';
-import { accountQuery } from '../../../shared/session';
+import { setAccount } from '../../../shared/session';
 
 export const useSignUp = () => {
   const queryClient = useQueryClient();
@@ -17,7 +17,6 @@ export const useSignUp = () => {
       accountSchema.parse(
         await request(IdentityApi.SignUp, { method: 'POST', body: dto }),
       ),
-    onSuccess: (account) =>
-      queryClient.setQueryData(accountQuery.queryKey, account),
+    onSuccess: (account) => setAccount(queryClient, account),
   });
 };

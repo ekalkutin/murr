@@ -1,11 +1,14 @@
 import { ArrowRight, X } from 'lucide-react';
 import type React from 'react';
-import { startTransition, use, useDeferredValue } from 'react';
-import { useTranslation } from 'react-i18next';
+import { startTransition, useDeferredValue } from 'react';
 
 import { Button } from '@murr/ui/primitives/button';
 
-import { useLanguage, type Preference } from '../../../shared/i18n';
+import {
+  useLanguage,
+  useMessages,
+  type Preference,
+} from '../../../shared/i18n';
 import { useLanguageWheel } from '../model/use-language-wheel';
 
 import { LanguageWheel } from './language-wheel/language-wheel';
@@ -16,7 +19,7 @@ type Props = {
 
 export const LanguagePicker: React.FC<Props> = (props) => {
   const { onClose } = props;
-  const { preference, system, setLanguage, loadMessages } = useLanguage();
+  const { preference, system, setLanguage } = useLanguage();
   const confirm = (value: Preference) => {
     startTransition(() => {
       setLanguage(value);
@@ -31,8 +34,7 @@ export const LanguagePicker: React.FC<Props> = (props) => {
   const preview = useDeferredValue(
     wheel.selected === 'system' ? system : wheel.selected,
   );
-  use(loadMessages('languagePicker', preview));
-  const { t } = useTranslation('languagePicker', { lng: preview });
+  const t = useMessages('languagePicker', preview);
 
   return (
     <section

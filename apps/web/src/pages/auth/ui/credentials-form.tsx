@@ -1,12 +1,24 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
 
+import {
+  IdentityErrorCode,
+  IdentityLimits,
+  type SignInDto,
+  type signInSchema,
+  type SignUpDto,
+  type signUpSchema,
+} from '@murr/contracts/server/identity';
 import { Button } from '@murr/ui/primitives/button';
-import { Field, FieldError, FieldLabel } from '@murr/ui/primitives/field';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@murr/ui/primitives/field';
 import { Input } from '@murr/ui/primitives/input';
 import {
   InputGroup,
@@ -16,19 +28,31 @@ import {
 } from '@murr/ui/primitives/input-group';
 import { Spinner } from '@murr/ui/primitives/spinner';
 
-import { trackLogin } from '../../../shared/lib/analytics';
-import {
-  emailMaxLength,
-  loginFormSchema,
-  type LoginFormValues,
-} from '../model/login-form.schema';
+import { ApiError } from '../../../shared/api';
+import { useMessages } from '../../../shared/i18n';
+import { apiErrorKey } from '../api/api-error-key';
+import { useErrorText } from '../model/use-error-text';
 
-type Props = {
-  onSubmit?: (values: LoginFormValues) => Promise<void>;
-  visible: boolean;
-  onVisibilityChange: (visible: boolean) => void;
-  onFocusChange: (focused: boolean) => void;
+export type CredentialsFormState = {
+  email: string;
+  onEmailChange: (email: string) => void;
+  onPasswordActiveChange: (active: boolean) => void;
 };
+
+type Props = CredentialsFormState & {
+  schema: typeof signInSchema | typeof signUpSchema;
+  passwordAutoComplete: 'current-password' | 'new-password';
+  passwordHint?: string;
+  submitLabel: string;
+  onManualInput?: () => void;
+  onSubmit: (credentials: Credentials) => Promise<unknown>;
+};
+
+type Credentials = SignInDto | SignUpDto;
+
+const isEmailTaken = (error: unknown) =>
+  error instanceof ApiError &&
+  error.code === IdentityErrorCode.EmailAlreadyTaken;
 
 // Browser autofill and password managers also fire input events.
 const isManualInput = (event: Event) =>
@@ -37,27 +61,48 @@ const isManualInput = (event: Event) =>
   !!event.inputType &&
   event.inputType !== 'insertReplacementText';
 
-export const LoginForm: React.FC<Props> = (props) => {
-  const { onSubmit, visible, onVisibilityChange, onFocusChange } = props;
-  const started = useRef(false);
-  const { t } = useTranslation('loginForm');
+export const CredentialsForm: React.FC<Props> = (props) => {
+  const {
+    schema,
+    passwordAutoComplete,
+    passwordHint,
+    submitLabel,
+    onManualInput,
+    onSubmit,
+    email,
+    onEmailChange,
+    onPasswordActiveChange,
+  } = props;
+  const t = useMessages('credentialsForm');
+  const errorText = useErrorText();
   const {
     register,
     handleSubmit,
-    formState: { errors, isValid, isSubmitting },
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(loginFormSchema),
-    mode: 'onTouched',
+    resolver: zodResolver(schema),
+    defaultValues: { email, password: '' },
   });
 
+  const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const passwordActive = visible || focused;
   useEffect(() => {
-    void trackLogin('login_form_shown');
-  }, []);
+    onPasswordActiveChange(passwordActive);
+    return () => onPasswordActiveChange(false);
+  }, [passwordActive, onPasswordActiveChange]);
 
-  const trackStart = async () => {
-    if (started.current) return;
-    started.current = true;
-    await trackLogin('login_started');
+  const submit = async (credentials: Credentials) => {
+    try {
+      await onSubmit(credentials);
+    } catch (error) {
+      setError(
+        isEmailTaken(error) ? 'email' : 'root',
+        { message: apiErrorKey(error) },
+        { shouldFocus: true },
+      );
+    }
   };
 
   return (
@@ -65,16 +110,9 @@ export const LoginForm: React.FC<Props> = (props) => {
       className='mt-8 flex flex-col gap-3'
       noValidate
       onChange={(event) => {
-        if (isManualInput(event.nativeEvent)) void trackStart();
+        if (isManualInput(event.nativeEvent)) onManualInput?.();
       }}
-      onSubmit={(event) =>
-        void handleSubmit((values) => {
-          // An autofilled form may be submitted without typing. Send the start
-          // first so the funnel keeps its order.
-          void trackStart().then(() => trackLogin('login_submitted'));
-          return onSubmit?.(values);
-        })(event)
-      }
+      onSubmit={(event) => void handleSubmit(submit)(event)}
     >
       <Field data-invalid={!!errors.email}>
         <FieldLabel htmlFor='email' className='leading-5 text-description'>
@@ -84,11 +122,13 @@ export const LoginForm: React.FC<Props> = (props) => {
           className='murr-control h-13'
           placeholder='you@example.com'
           spellCheck={false}
-          maxLength={emailMaxLength}
+          maxLength={IdentityLimits.emailMaxLength}
           autoFocus={window.matchMedia('(pointer: fine)').matches}
           type='email'
           id='email'
-          {...register('email')}
+          {...register('email', {
+            onChange: (event) => onEmailChange(event.target.value),
+          })}
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? 'email-error' : undefined}
           autoComplete='username'
@@ -96,9 +136,7 @@ export const LoginForm: React.FC<Props> = (props) => {
         />
         {errors.email && (
           <FieldError id='email-error'>
-            {errors.email.type === 'too_small'
-              ? t('emailRequired')
-              : t('emailInvalid')}
+            {errorText(errors.email.message)}
           </FieldError>
         )}
       </Field>
@@ -110,36 +148,47 @@ export const LoginForm: React.FC<Props> = (props) => {
           <InputGroupInput
             className='h-full'
             id='password'
-            {...register('password', { onBlur: () => onFocusChange(false) })}
+            {...register('password', { onBlur: () => setFocused(false) })}
             aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? 'password-error' : undefined}
+            aria-describedby={
+              errors.password || passwordHint ? 'password-message' : undefined
+            }
             type={visible ? 'text' : 'password'}
-            autoComplete='current-password'
+            autoComplete={passwordAutoComplete}
             required
-            onFocus={() => onFocusChange(true)}
+            onFocus={() => setFocused(true)}
           />
           <InputGroupAddon align='inline-end'>
             <InputGroupButton
               size='icon-sm'
               className='size-11 transition-colors'
               aria-label={visible ? t('hidePassword') : t('showPassword')}
-              onClick={() => onVisibilityChange(!visible)}
+              onClick={() => setVisible(!visible)}
             >
               {visible ? <EyeOff /> : <Eye />}
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        {errors.password && (
-          <FieldError id='password-error'>{t('passwordRequired')}</FieldError>
+        {errors.password ? (
+          <FieldError id='password-message'>
+            {errorText(errors.password.message)}
+          </FieldError>
+        ) : (
+          passwordHint && (
+            <FieldDescription id='password-message'>
+              {passwordHint}
+            </FieldDescription>
+          )
         )}
       </Field>
+      {errors.root && <FieldError>{errorText(errors.root.message)}</FieldError>}
       <Button
         type='submit'
-        disabled={!isValid || isSubmitting}
+        disabled={isSubmitting}
         aria-busy={isSubmitting}
         className='mt-1 h-10 gap-2 self-end rounded-full px-4 text-[15px] transition-colors'
       >
-        {t('submit')}
+        {submitLabel}
         {isSubmitting ? <Spinner aria-hidden /> : <ArrowRight />}
       </Button>
     </form>

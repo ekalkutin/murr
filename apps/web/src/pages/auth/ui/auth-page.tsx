@@ -1,65 +1,83 @@
-import { GlobeIcon } from 'lucide-react';
 import type React from 'react';
 import {
   lazy,
   startTransition,
-  use,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
-import { MurrLogo, NightScene } from '@murr/ui/brand';
-import { ThemeToggle } from '@murr/ui/components/theme-toggle';
-import { Button } from '@murr/ui/primitives/button';
+import { NightScene } from '@murr/ui/brand';
 
-import { UpdateSettings } from '../../../features/app-update';
-import { useLanguage } from '../../../shared/i18n';
-import { trackLogin } from '../../../shared/lib/analytics';
-import { languageNames } from '../model/language-names';
+import { trackPageView } from '../../../shared/analytics';
+import { Routes } from '../../../shared/config';
+import { useLanguage, useMessages } from '../../../shared/i18n';
 
+import { AuthHeader } from './auth-header';
 import { LanguagePicker } from './language-picker';
 
-const LoginForm = lazy(async () => ({
-  default: (await import('./login-form')).LoginForm,
+const SignInForm = lazy(async () => ({
+  default: (await import('./sign-in-form')).SignInForm,
+}));
+const SignUpForm = lazy(async () => ({
+  default: (await import('./sign-up-form')).SignUpForm,
 }));
 
-export const LoginPage: React.FC = () => {
+type Mode = 'sign-in' | 'sign-up';
+
+const forms = {
+  'sign-in': {
+    Form: SignInForm,
+    namespace: 'signInForm',
+    switchTo: Routes.SignUp,
+  },
+  'sign-up': {
+    Form: SignUpForm,
+    namespace: 'signUpForm',
+    switchTo: Routes.SignIn,
+  },
+} as const satisfies Record<Mode, object>;
+
+type Props = {
+  mode: Mode;
+};
+
+export const AuthPage: React.FC<Props> = (props) => {
+  const { mode } = props;
+  const { Form, namespace, switchTo } = forms[mode];
   const { preference, locale, loadMessages } = useLanguage();
-  const page = loadMessages('loginPage', locale);
-  const initialPanel = loadMessages(
-    preference ? 'loginForm' : 'languagePicker',
-    locale,
-  );
-  use(page);
-  use(initialPanel);
-  const { t } = useTranslation('loginPage', { lng: locale });
-  const { t: form } = useTranslation('loginForm', { lng: locale });
+  // Start every request before the first one suspends.
+  const panelNamespaces = preference
+    ? (['credentialsForm', 'authErrors'] as const)
+    : (['languagePicker'] as const);
+  for (const name of ['authPage', namespace, ...panelNamespaces] as const)
+    void loadMessages(name, locale);
+  const t = useMessages('authPage');
+  const form = useMessages(namespace);
   useEffect(() => {
-    void trackLogin();
-  }, []);
+    if (mode === 'sign-in') void trackPageView(Routes.SignIn);
+  }, [mode]);
 
   const [editing, setEditing] = useState(false);
   const choosing = !preference || editing;
-  const trigger = useRef<HTMLButtonElement>(null);
+  const languageButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   useLayoutEffect(() => {
     if (!choosing && wasEditing.current)
-      trigger.current?.focus({ preventScroll: true });
+      languageButton.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
   }, [choosing, editing]);
-  const [visible, setVisible] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const pose = focused || visible ? 'password' : 'idle';
+  const [email, setEmail] = useState('');
+  const [passwordActive, setPasswordActive] = useState(false);
 
   return (
     <main className='grid h-svh grid-rows-[min(32svh,70vw)_1fr] font-reading tracking-[0.01rem] split:h-dvh split:grid-cols-[minmax(0,1fr)_minmax(420px,49%)] split:grid-rows-1 short:grid-rows-[0_1fr]'>
       <NightScene
         className='isolate after:absolute after:inset-0 after:bg-(--murr-ink)/34 short:invisible'
         label={t('scene')}
-        pose={pose}
+        pose={passwordActive ? 'password' : 'idle'}
       />
       {choosing ? (
         <LanguagePicker onClose={() => setEditing(false)} />
@@ -71,30 +89,10 @@ export const LoginPage: React.FC = () => {
           hidden={choosing}
           className='grid min-h-0 min-w-0 animate-in grid-cols-[minmax(0,480px)] grid-rows-[auto_1fr] justify-center px-[clamp(24px,5vw,110px)] py-6 duration-300 fade-in split:overflow-y-auto'
         >
-          <header className='flex items-center justify-between'>
-            <MurrLogo width={90} />
-            <div className='flex items-center gap-1'>
-              <Button
-                ref={trigger}
-                variant='ghost'
-                className='h-8 px-3 text-[15px] text-muted-foreground transition-colors pointer-coarse:h-11'
-                aria-label={t('language')}
-                onClick={() => startTransition(() => setEditing(true))}
-              >
-                <GlobeIcon />
-                {languageNames[locale]}
-              </Button>
-              <UpdateSettings />
-              <ThemeToggle
-                labels={{
-                  theme: t('theme'),
-                  light: t('light'),
-                  dark: t('dark'),
-                  system: t('system'),
-                }}
-              />
-            </div>
-          </header>
+          <AuthHeader
+            languageButtonRef={languageButton}
+            onLanguageClick={() => startTransition(() => setEditing(true))}
+          />
           {/* The ::after spacer lifts the form and shrinks away on short screens. */}
           <div className='flex min-h-0 flex-col justify-center-safe pt-2 pb-6 after:h-19 split:pt-6 split:pb-[min(10svh,86px)] split:after:h-10'>
             <h1 className='text-[clamp(2rem,3.8vw,3.5rem)] leading-[1.07] font-semibold tracking-[-0.04em] wrap-break-word'>
@@ -103,11 +101,20 @@ export const LoginPage: React.FC = () => {
             <p className='mt-4 text-[15px] leading-[22px] text-description'>
               {form('description')}
             </p>
-            <LoginForm
-              visible={visible}
-              onVisibilityChange={setVisible}
-              onFocusChange={setFocused}
+            <Form
+              email={email}
+              onEmailChange={setEmail}
+              onPasswordActiveChange={setPasswordActive}
             />
+            <p className='mt-6 text-[15px] leading-[22px] text-muted-foreground'>
+              {form('switchPrompt')}{' '}
+              <Link
+                to={switchTo}
+                className='rounded-sm font-medium text-foreground underline underline-offset-4'
+              >
+                {form('switchLink')}
+              </Link>
+            </p>
           </div>
         </section>
       )}

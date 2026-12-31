@@ -4,24 +4,23 @@ import { AuthPage } from '../../pages/auth';
 import { ErrorPage } from '../../pages/error';
 import { HomePage } from '../../pages/home';
 import { Routes } from '../../shared/config';
-import { accountRoute, guestRoute } from '../../shared/session';
 
-import { PageLoader } from './page-loader';
+import { AccountLayout } from './account-layout';
+import { GuestLayout } from './guest-layout';
 
 export const routes: RouteObject[] = [
   {
-    HydrateFallback: PageLoader,
     ErrorBoundary: ErrorPage,
     children: [
       {
-        ...guestRoute,
+        Component: GuestLayout,
         children: [
           { path: Routes.SignIn, element: <AuthPage mode='sign-in' /> },
           { path: Routes.SignUp, element: <AuthPage mode='sign-up' /> },
         ],
       },
       {
-        ...accountRoute,
+        Component: AccountLayout,
         children: [{ path: Routes.Home, Component: HomePage }],
       },
       { path: '*', element: <Navigate to={Routes.Home} replace /> },
