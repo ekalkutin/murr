@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import type { Account } from '../../domain/entities/index.js';
-import { InvalidCredentials } from '../exceptions/index.js';
-import { AccountRepository, PasswordHasher } from '../ports/index.js';
+import type { AccountDto, SignInDto } from '@murr/contracts/server/identity';
 
-export interface SignInCommand {
-  readonly email: string;
-  readonly password: string;
-}
+import { InvalidCredentials } from '../exceptions/index.js';
+import { toAccountDto } from '../mappers/index.js';
+import { AccountRepository, PasswordHasher } from '../ports/index.js';
 
 @Injectable()
 export class SignInUseCase {
@@ -16,8 +13,8 @@ export class SignInUseCase {
     private readonly passwords: PasswordHasher,
   ) {}
 
-  public async execute(command: SignInCommand): Promise<Account> {
-    const { email, password } = command;
+  public async execute(dto: SignInDto): Promise<AccountDto> {
+    const { email, password } = dto;
 
     const account = await this.accounts.findByEmail(email);
     if (!account) throw new InvalidCredentials();
@@ -25,6 +22,6 @@ export class SignInUseCase {
     const matches = await this.passwords.verify(password, account.passwordHash);
     if (!matches) throw new InvalidCredentials();
 
-    return account;
+    return toAccountDto(account);
   }
 }

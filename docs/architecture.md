@@ -25,6 +25,7 @@
   application/
     use-cases/            по одному сценарию в файле
     ports/                интерфейсы репозиториев и внешних сервисов
+    mappers/              агрегат → DTO
     exceptions/
   infrastructure/
     persistence/          schema/ и repositories/*.impl.ts
@@ -35,18 +36,19 @@
 - Папку импортируют через её `index.ts`, файлы внутри неё — напрямую. Провайдеры Nest слой собирает в своём `index.ts`.
 - Value object лежит в своём модуле, общий для всех (`AccountId`) — в [shared/kernel](../apps/server/src/shared/kernel).
 - Общие декораторы и фильтры HTTP лежат в [shared/http](../apps/server/src/shared/http).
-- DTO из `@murr/contracts` использует только `presentation`, коды ошибок — ещё и `application/exceptions`.
+- Use-case принимает и возвращает DTO из `@murr/contracts`, контроллер агрегатов не видит. Домен и репозитории о DTO не знают.
+- Если один и тот же DTO собирают несколько use-case, выносим функцию в `mappers/`. Если один — собираем прямо в нём.
 
 ### Авторизация
 
-Сессия — JWT в httpOnly-cookie `murr_session`. Сервер сессии не хранит: выход удаляет cookie, но выданный токен действует до истечения `JWT_EXPIRES_IN`. Все маршруты сервера закрывает глобальный `SessionGuard`, открытые помечаем `@Public()`. Маршруты Web закрывает — вложенность в `accountRoute`.
+Сессия — JWT в httpOnly-cookie `murr_session`. Сервер сессии не хранит: выход удаляет cookie, но выданный токен действует до истечения `JWT_EXPIRES_IN`. Все маршруты сервера закрывает глобальный `SessionGuard`, открытые помечаем `@Public()`. Маршруты Web закрывает вложенность в `accountRoute`, а страницы входа — в `guestRoute` из [shared/session](../apps/web/src/shared/session).
 
 Интерфейс обращается к `/api` на своём origin, поэтому CORS не нужен. Запросы передают серверу Vite в разработке, nginx в Docker и обработчик `app://` в собранном Electron.
 
 ## Границы кода
 
 - FSD применяем только в `apps/web/src`. Команда `pnpm lint:fsd` запускает [Steiger](../apps/web/steiger.config.ts) для проверки импортов, публичных API и структуры слайсов. Границы пакетов задаём в Oxlint.
-- Тексты ошибок лежат в [shared/errors](../apps/web/src/shared/errors). Форма хранит ключ, текст выводит `useErrorText()`.
+- Тексты ошибок лежат в слайсе, который их показывает: для входа и регистрации это [pages/auth](../apps/web/src/pages/auth/i18n). Форма хранит ключ, текст выводит `useErrorText()`. Общие тексты выносим в `shared`, когда появится второй потребитель.
 - [@murr/ui](../libs/ui/README.md) содержит компоненты и тему. Платформенные действия передаём через пропсы.
 - В [@murr/platform](../libs/platform/package.json) функция `createPlatform()` выбирает адаптер по наличию `window.murr`. Компоненты получают его через `PlatformProvider` и `usePlatform()`. API сообщает тип окружения. В сборках с автообновлением доступен `updater`.
 - [@murr/contracts](../libs/contracts/README.md) содержит Zod-схемы и типы сетевых API, разложенные по приложениям и модулям.

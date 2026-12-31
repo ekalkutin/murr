@@ -25,14 +25,8 @@ import {
   SignInUseCase,
   SignUpUseCase,
 } from '../../application/use-cases/index.js';
-import type { Account } from '../../domain/entities/index.js';
 
-import { Session } from './session.js';
-
-const toAccountDto = ({ id, email }: Account): AccountDto => ({
-  id: id.value,
-  email,
-});
+import { SessionCookie } from './session-cookie.js';
 
 @Controller()
 export class AuthController {
@@ -40,7 +34,7 @@ export class AuthController {
     private readonly signUpUseCase: SignUpUseCase,
     private readonly signInUseCase: SignInUseCase,
     private readonly getCurrentAccountUseCase: GetCurrentAccountUseCase,
-    private readonly session: Session,
+    private readonly sessionCookie: SessionCookie,
   ) {}
 
   @Public()
@@ -50,9 +44,9 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccountDto> {
     const account = await this.signUpUseCase.execute(dto);
-    await this.session.start(response, account.id);
+    await this.sessionCookie.set(response, account.id);
 
-    return toAccountDto(account);
+    return account;
   }
 
   @Public()
@@ -63,20 +57,20 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccountDto> {
     const account = await this.signInUseCase.execute(dto);
-    await this.session.start(response, account.id);
+    await this.sessionCookie.set(response, account.id);
 
-    return toAccountDto(account);
+    return account;
   }
 
   @Public()
   @Post(IdentityApi.SignOut)
   @HttpCode(HttpStatus.NO_CONTENT)
   public signOut(@Res({ passthrough: true }) response: Response): void {
-    this.session.end(response);
+    this.sessionCookie.clear(response);
   }
 
   @Get(IdentityApi.Me)
   public async me(@CurrentAccountId() id: AccountId): Promise<AccountDto> {
-    return toAccountDto(await this.getCurrentAccountUseCase.execute(id));
+    return this.getCurrentAccountUseCase.execute(id);
   }
 }

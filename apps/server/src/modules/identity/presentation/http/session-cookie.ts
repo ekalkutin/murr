@@ -11,14 +11,14 @@ const cookieName = 'murr_session';
 
 /** Сессия хранится в JWT внутри cookie, недоступной скриптам. */
 @Injectable()
-export class Session {
+export class SessionCookie {
   constructor(
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  public async start(response: Response, accountId: AccountId): Promise<void> {
-    const token = await this.jwt.signAsync({ sub: accountId.value });
+  public async set(response: Response, accountId: string): Promise<void> {
+    const token = await this.jwt.signAsync({ sub: accountId });
     const lifetimeSeconds = this.config.get('JWT_EXPIRES_IN', { infer: true });
 
     response.cookie(cookieName, token, {
@@ -27,7 +27,7 @@ export class Session {
     });
   }
 
-  public end(response: Response): void {
+  public clear(response: Response): void {
     response.clearCookie(cookieName, this.cookieOptions);
   }
 
