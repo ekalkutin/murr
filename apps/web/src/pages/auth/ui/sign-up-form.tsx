@@ -6,14 +6,14 @@ import {
 } from '@murr/contracts/server/identity';
 
 import { useMessages } from '../../../shared/i18n';
-import { useSignUp } from '../api/use-sign-up';
+import { useSignUpMutation } from '../api/auth-api';
 import { useErrorText } from '../model/use-error-text';
 
 import { CredentialsForm, type CredentialsFormState } from './credentials-form';
 
 export const SignUpForm: React.FC<CredentialsFormState> = (props) => {
   const t = useMessages('signUpForm');
-  const { mutateAsync: signUp } = useSignUp();
+  const [signUp] = useSignUpMutation();
   const errorText = useErrorText();
 
   return (
@@ -23,7 +23,7 @@ export const SignUpForm: React.FC<CredentialsFormState> = (props) => {
       passwordAutoComplete='new-password'
       passwordHint={errorText(IdentityValidation.PasswordTooShort)}
       submitLabel={t('submit')}
-      onSubmit={signUp}
+      onSubmit={(credentials) => signUp(credentials).unwrap()}
     />
   );
 };

@@ -28,7 +28,7 @@ import {
 } from '@murr/ui/primitives/input-group';
 import { Spinner } from '@murr/ui/primitives/spinner';
 
-import { ApiError } from '../../../shared/api';
+import { apiErrorCode } from '../../../shared/api';
 import { useMessages } from '../../../shared/i18n';
 import { apiErrorKey } from '../api/api-error-key';
 import { useErrorText } from '../model/use-error-text';
@@ -51,8 +51,7 @@ type Props = CredentialsFormState & {
 type Credentials = SignInDto | SignUpDto;
 
 const isEmailTaken = (error: unknown) =>
-  error instanceof ApiError &&
-  error.code === IdentityErrorCode.EmailAlreadyTaken;
+  apiErrorCode(error) === IdentityErrorCode.EmailAlreadyTaken;
 
 // Browser autofill and password managers also fire input events.
 const isManualInput = (event: Event) =>

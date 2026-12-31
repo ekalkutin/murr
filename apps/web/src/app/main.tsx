@@ -1,7 +1,7 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Provider as StoreProvider } from 'react-redux';
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -13,11 +13,11 @@ import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 import { Theme } from '@murr/ui/theme';
 
 import { UpdateNotification } from '../features/app-update';
-import { queryClient } from '../shared/api';
 
 import { LanguageProvider } from './i18n/language-provider';
 import { PageLoader } from './routing/page-loader';
 import { routes } from './routing/routes';
+import { store } from './store';
 
 import './styles.css';
 
@@ -36,14 +36,14 @@ createRoot(document.getElementById('root')!).render(
     >
       <TooltipProvider>
         <PlatformProvider value={platform}>
-          <QueryClientProvider client={queryClient}>
+          <StoreProvider store={store}>
             <LanguageProvider>
               <Suspense fallback={<PageLoader />}>
                 <RouterProvider router={router} />
               </Suspense>
               <UpdateNotification />
             </LanguageProvider>
-          </QueryClientProvider>
+          </StoreProvider>
         </PlatformProvider>
       </TooltipProvider>
     </ThemeProvider>

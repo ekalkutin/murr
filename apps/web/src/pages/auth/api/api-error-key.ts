@@ -1,15 +1,12 @@
 import { IdentityErrorCode } from '@murr/contracts/server/identity';
 
-import { ApiError, ConnectionError } from '../../../shared/api';
+import { apiErrorCode, isConnectionError } from '../../../shared/api';
 
 const knownCodes = Object.values(IdentityErrorCode);
 
 export const apiErrorKey = (error: unknown) => {
-  if (error instanceof ConnectionError) return 'api.unavailable';
+  if (isConnectionError(error)) return 'api.unavailable';
 
-  const code =
-    error instanceof ApiError &&
-    knownCodes.find((knownCode) => knownCode === error.code);
-
-  return `api.${code || 'unexpected'}` as const;
+  const code = knownCodes.find((known) => known === apiErrorCode(error));
+  return `api.${code ?? 'unexpected'}` as const;
 };
