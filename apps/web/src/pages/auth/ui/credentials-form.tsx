@@ -28,10 +28,8 @@ import {
 } from '@murr/ui/primitives/input-group';
 import { Spinner } from '@murr/ui/primitives/spinner';
 
-import { apiErrorCode } from '../../../shared/api';
+import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
-import { apiErrorKey } from '../api/api-error-key';
-import { useErrorText } from '../model/use-error-text';
 
 export type CredentialsFormState = {
   email: string;
@@ -50,8 +48,12 @@ type Props = CredentialsFormState & {
 
 type Credentials = SignInDto | SignUpDto;
 
-const isEmailTaken = (error: unknown) =>
-  apiErrorCode(error) === IdentityErrorCode.EmailAlreadyTaken;
+const ElementId = {
+  Email: 'email',
+  EmailError: 'email-error',
+  Password: 'password',
+  PasswordMessage: 'password-message',
+} as const;
 
 // Browser autofill and password managers also fire input events.
 const isManualInput = (event: Event) =>
@@ -77,6 +79,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
   const {
     register,
     handleSubmit,
+    getValues,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -96,11 +99,9 @@ export const CredentialsForm: React.FC<Props> = (props) => {
     try {
       await onSubmit(credentials);
     } catch (error) {
-      setError(
-        isEmailTaken(error) ? 'email' : 'root',
-        { message: apiErrorKey(error) },
-        { shouldFocus: true },
-      );
+      setApiError({ getValues, setError }, error, {
+        [IdentityErrorCode.EmailAlreadyTaken]: 'email',
+      });
     }
   };
 
@@ -114,7 +115,10 @@ export const CredentialsForm: React.FC<Props> = (props) => {
       onSubmit={(event) => void handleSubmit(submit)(event)}
     >
       <Field data-invalid={!!errors.email}>
-        <FieldLabel htmlFor='email' className='leading-5 text-description'>
+        <FieldLabel
+          htmlFor={ElementId.Email}
+          className='leading-5 text-description'
+        >
           {t('email')}
         </FieldLabel>
         <Input
@@ -124,33 +128,38 @@ export const CredentialsForm: React.FC<Props> = (props) => {
           maxLength={IdentityLimits.emailMaxLength}
           autoFocus={window.matchMedia('(pointer: fine)').matches}
           type='email'
-          id='email'
+          id={ElementId.Email}
           {...register('email', {
             onChange: (event) => onEmailChange(event.target.value),
           })}
           aria-invalid={!!errors.email}
-          aria-describedby={errors.email ? 'email-error' : undefined}
+          aria-describedby={errors.email ? ElementId.EmailError : undefined}
           autoComplete='username'
           required
         />
         {errors.email && (
-          <FieldError id='email-error'>
+          <FieldError id={ElementId.EmailError}>
             {errorText(errors.email.message)}
           </FieldError>
         )}
       </Field>
       <Field data-invalid={!!errors.password}>
-        <FieldLabel htmlFor='password' className='leading-5 text-description'>
+        <FieldLabel
+          htmlFor={ElementId.Password}
+          className='leading-5 text-description'
+        >
           {t('password')}
         </FieldLabel>
         <InputGroup className='murr-control h-13'>
           <InputGroupInput
             className='h-full'
-            id='password'
+            id={ElementId.Password}
             {...register('password', { onBlur: () => setFocused(false) })}
             aria-invalid={!!errors.password}
             aria-describedby={
-              errors.password || passwordHint ? 'password-message' : undefined
+              errors.password || passwordHint
+                ? ElementId.PasswordMessage
+                : undefined
             }
             type={visible ? 'text' : 'password'}
             autoComplete={passwordAutoComplete}
@@ -169,12 +178,12 @@ export const CredentialsForm: React.FC<Props> = (props) => {
           </InputGroupAddon>
         </InputGroup>
         {errors.password ? (
-          <FieldError id='password-message'>
+          <FieldError id={ElementId.PasswordMessage}>
             {errorText(errors.password.message)}
           </FieldError>
         ) : (
           passwordHint && (
-            <FieldDescription id='password-message'>
+            <FieldDescription id={ElementId.PasswordMessage}>
               {passwordHint}
             </FieldDescription>
           )

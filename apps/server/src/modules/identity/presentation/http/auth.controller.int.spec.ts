@@ -3,7 +3,11 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-import type { IdentityErrorCode } from '@murr/contracts/server/identity';
+import { CommonErrorCode } from '@murr/contracts/server/errors';
+import {
+  IdentityValidation,
+  type IdentityErrorCode,
+} from '@murr/contracts/server/identity';
 
 import { AppModule } from '../../../../app.module.js';
 
@@ -99,10 +103,22 @@ it('refuses an email that is already taken', async () => {
 });
 
 it.each([
-  ['email', { email: 'not-an-email', password }],
-  ['password', { email: 'short@example.com', password: '1234567' }],
-])('rejects an invalid %s', async (_, credentials) => {
-  expect((await post('sign-up', credentials)).status).toBe(400);
+  [
+    { email: 'not-an-email', password },
+    { email: IdentityValidation.EmailInvalid },
+  ],
+  [
+    { email: 'short@example.com', password: '1234567' },
+    { password: IdentityValidation.PasswordTooShort },
+  ],
+])('rejects invalid credentials %o', async (credentials, fields) => {
+  const response = await post('sign-up', credentials);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    code: CommonErrorCode.ValidationFailed,
+    fields,
+  });
 });
 
 it('keeps the health check public', async () => {

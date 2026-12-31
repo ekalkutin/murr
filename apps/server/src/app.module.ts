@@ -1,4 +1,4 @@
-import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 
@@ -8,6 +8,7 @@ import { PrismaModule } from './shared/database/index.js';
 import {
   HealthController,
   KernelExceptionFilter,
+  ValidationPipe,
 } from './shared/http/index.js';
 
 @Module({
@@ -23,7 +24,7 @@ import {
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: KernelExceptionFilter },
-    { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
+    { provide: APP_PIPE, useClass: ValidationPipe },
   ],
 })
 export class AppModule {}

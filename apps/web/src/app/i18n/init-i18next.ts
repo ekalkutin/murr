@@ -3,6 +3,7 @@ import { createInstance } from 'i18next';
 import {
   createNamespaceLoader,
   locales,
+  systemLanguage,
   type Locale,
   type Preference,
 } from '../../shared/i18n';
@@ -17,7 +18,7 @@ export const storageKey = 'murr-language';
 export const readPreference = (): Preference | null => {
   try {
     const value = localStorage.getItem(storageKey);
-    if (isLocale(value) || value === 'system') return value;
+    if (isLocale(value) || value === systemLanguage) return value;
   } catch {
     // Storage may be disabled.
   }
@@ -40,7 +41,7 @@ void i18n.init({
   resources: {},
   defaultNS: false,
   lng:
-    !initialPreference || initialPreference === 'system'
+    !initialPreference || initialPreference === systemLanguage
       ? systemLocale()
       : initialPreference,
   fallbackLng: 'en',

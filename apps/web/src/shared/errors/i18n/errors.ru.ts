@@ -1,6 +1,11 @@
-import type en from './auth-errors.en';
+import type en from './errors.en';
 
 export default {
+  common: {
+    connection: 'Не удалось связаться с Murr. Попробуйте ещё раз.',
+    unexpected: 'Что-то пошло не так. Попробуйте ещё раз.',
+    invalidValue: 'Проверьте это значение.',
+  },
   identity: {
     emailRequired: 'Введите электронную почту.',
     emailTooLong: 'Не длиннее {{identity.emailMaxLength}} символов.',
@@ -8,12 +13,8 @@ export default {
     passwordRequired: 'Введите пароль.',
     passwordTooShort: 'Не короче {{identity.passwordMinLength}} символов.',
     passwordTooLong: 'Не длиннее {{identity.passwordMaxLength}} символов.',
-  },
-  api: {
-    UNAUTHENTICATED: 'Войдите, чтобы продолжить.',
-    INVALID_CREDENTIALS: 'Неверная почта или пароль.',
-    EMAIL_ALREADY_TAKEN: 'Аккаунт с этой почтой уже есть.',
-    unavailable: 'Не удалось связаться с Murr. Попробуйте ещё раз.',
-    unexpected: 'Что-то пошло не так. Попробуйте ещё раз.',
+    unauthenticated: 'Войдите, чтобы продолжить.',
+    invalidCredentials: 'Неверная почта или пароль.',
+    emailAlreadyTaken: 'Аккаунт с этой почтой уже есть.',
   },
 } satisfies typeof en;

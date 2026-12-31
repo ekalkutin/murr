@@ -5,10 +5,6 @@ export const authNamespaces = {
     en: () => import('./auth-page.en'),
     ru: () => import('./auth-page.ru'),
   },
-  authErrors: {
-    en: () => import('./auth-errors.en'),
-    ru: () => import('./auth-errors.ru'),
-  },
   credentialsForm: {
     en: () => import('./credentials-form.en'),
     ru: () => import('./credentials-form.ru'),

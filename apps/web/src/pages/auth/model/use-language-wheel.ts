@@ -7,9 +7,9 @@ import {
   type TouchEvent,
 } from 'react';
 
-import { locales, type Preference } from '../../../shared/i18n';
+import { locales, systemLanguage, type Preference } from '../../../shared/i18n';
 
-const choices = [...locales, 'system'] as const;
+const choices = [...locales, systemLanguage] as const;
 const choiceAt = (index: number) =>
   choices[((index % choices.length) + choices.length) % choices.length]!;
 

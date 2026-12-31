@@ -1,4 +1,9 @@
-export { LanguageContext, useLanguage, type Preference } from './language';
+export {
+  LanguageContext,
+  systemLanguage,
+  useLanguage,
+  type Preference,
+} from './language';
 export {
   createNamespaceLoader,
   locales,

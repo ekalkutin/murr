@@ -8,6 +8,7 @@ import {
 import type { Response } from 'express';
 
 import { BaseException } from '../../kernel/index.js';
+import { ValidationFailed } from '../exceptions/index.js';
 
 @Catch(BaseException)
 export class KernelExceptionFilter implements ExceptionFilter<BaseException> {
@@ -26,6 +27,8 @@ export class KernelExceptionFilter implements ExceptionFilter<BaseException> {
         statusCode: status,
         code,
         message: isServerFault ? 'Something went wrong' : message,
+        fields:
+          exception instanceof ValidationFailed ? exception.fields : undefined,
       });
   }
 }

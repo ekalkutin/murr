@@ -5,9 +5,9 @@ import {
   signUpSchema,
 } from '@murr/contracts/server/identity';
 
+import { useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { useSignUpMutation } from '../api/auth-api';
-import { useErrorText } from '../model/use-error-text';
 
 import { CredentialsForm, type CredentialsFormState } from './credentials-form';
 

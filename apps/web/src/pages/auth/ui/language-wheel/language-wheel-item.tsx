@@ -3,7 +3,7 @@ import type React from 'react';
 
 import { Button } from '@murr/ui/primitives/button';
 
-import type { Preference } from '../../../../shared/i18n';
+import { systemLanguage, type Preference } from '../../../../shared/i18n';
 import { languageCodes } from '../../model/language-names';
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
 
 export const LanguageWheelItem: React.FC<Props> = (props) => {
   const { ref, value, offset, label, onSelect } = props;
-  const system = value === 'system';
+  const system = value === systemLanguage;
   const selected = offset === 0;
   const hidden = Math.abs(offset) > 1;
 

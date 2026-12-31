@@ -48,7 +48,6 @@
 ## Границы кода
 
 - FSD применяем только в `apps/web/src`. Команда `pnpm lint:fsd` запускает [Steiger](../apps/web/steiger.config.ts) для проверки импортов, публичных API и структуры слайсов. Границы пакетов задаём в Oxlint.
-- Тексты ошибок лежат в слайсе, который их показывает: для входа и регистрации это [pages/auth](../apps/web/src/pages/auth/i18n). Форма хранит ключ, текст выводит `useErrorText()`. Общие тексты выносим в `shared`, когда появится второй потребитель.
 - [@murr/ui](../libs/ui/README.md) содержит компоненты и тему. Платформенные действия передаём через пропсы.
 - В [@murr/platform](../libs/platform/package.json) функция `createPlatform()` выбирает адаптер по наличию `window.murr`. Компоненты получают его через `PlatformProvider` и `usePlatform()`. API сообщает тип окружения. В сборках с автообновлением доступен `updater`.
 - [@murr/contracts](../libs/contracts/README.md) содержит Zod-схемы и типы сетевых API, разложенные по приложениям и модулям.
@@ -57,6 +56,18 @@
 ### Запросы к API
 
 Запросы и кеш — RTK Query. Слайс добавляет свои эндпоинты в [baseApi](../apps/web/src/shared/api/base-api.ts) через `injectEndpoints`, ответ проверяем через `responseSchema`. Образец: [account-api.ts](../apps/web/src/shared/session/account-api.ts).
+
+### Ошибки
+
+Сервер отвечает кодом, а на ошибку валидации — ещё и ключами текстов по полям:
+
+```json
+{ "code": "VALIDATION_FAILED", "fields": { "email": "identity.emailInvalid" } }
+```
+
+- Тексты ошибок API и валидации хранит [shared/errors](../apps/web/src/shared/errors): одну и ту же ошибку показывают разные страницы.
+- Форма вызывает `setApiError()` и указывает только, к какому полю относится код. Остальное попадает в `errors.root`.
+- Новый код добавляем в контракт, TypeScript потребует для него ключ и текст.
 
 ## Планы
 

@@ -1,10 +1,13 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type React from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { Button } from '@murr/ui/primitives/button';
 
-import type { Locale } from '../../../../shared/i18n';
+import {
+  systemLanguage,
+  useMessages,
+  type Locale,
+} from '../../../../shared/i18n';
 import { languageNames } from '../../model/language-names';
 import type { useLanguageWheel } from '../../model/use-language-wheel';
 
@@ -16,7 +19,7 @@ type Props = ReturnType<typeof useLanguageWheel>['wheelProps'] & {
 
 export const LanguageWheel: React.FC<Props> = (props) => {
   const { groupProps, items, active, onMove, locale } = props;
-  const { t } = useTranslation('languagePicker', { lng: locale });
+  const t = useMessages('languagePicker', locale);
 
   return (
     <div className='relative mb-2 flex w-full max-w-[408px] items-center px-10'>
@@ -33,7 +36,9 @@ export const LanguageWheel: React.FC<Props> = (props) => {
             ref={offset === 0 ? active : null}
             value={value}
             offset={offset}
-            label={value === 'system' ? t('system') : languageNames[value]}
+            label={
+              value === systemLanguage ? t('system') : languageNames[value]
+            }
             onSelect={() => onMove(offset)}
           />
         ))}

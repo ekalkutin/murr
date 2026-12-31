@@ -5,10 +5,12 @@ import { startTransition, useDeferredValue } from 'react';
 import { Button } from '@murr/ui/primitives/button';
 
 import {
+  systemLanguage,
   useLanguage,
   useMessages,
   type Preference,
 } from '../../../shared/i18n';
+import { pageTitle } from '../lib/page-title';
 import { useLanguageWheel } from '../model/use-language-wheel';
 
 import { LanguageWheel } from './language-wheel/language-wheel';
@@ -32,7 +34,7 @@ export const LanguagePicker: React.FC<Props> = (props) => {
     onCancel: preference ? onClose : undefined,
   });
   const preview = useDeferredValue(
-    wheel.selected === 'system' ? system : wheel.selected,
+    wheel.selected === systemLanguage ? system : wheel.selected,
   );
   const t = useMessages('languagePicker', preview);
 
@@ -42,7 +44,7 @@ export const LanguagePicker: React.FC<Props> = (props) => {
       lang={preview}
       className='relative flex min-w-0 animate-in flex-col items-center justify-center-safe gap-3 px-2 py-8 duration-240 fade-in split:overflow-y-auto'
     >
-      <title>{t('title') + ' — Murr'}</title>
+      <title>{pageTitle(t('title'))}</title>
       {preference && (
         <Button
           variant='ghost'

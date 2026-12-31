@@ -14,6 +14,8 @@ import { NightScene } from '@murr/ui/brand';
 import { trackPageView } from '../../../shared/analytics';
 import { Routes } from '../../../shared/config';
 import { useLanguage, useMessages } from '../../../shared/i18n';
+import { pageTitle } from '../lib/page-title';
+import { AuthMode } from '../model/auth-mode';
 
 import { AuthHeader } from './auth-header';
 import { LanguagePicker } from './language-picker';
@@ -25,23 +27,21 @@ const SignUpForm = lazy(async () => ({
   default: (await import('./sign-up-form')).SignUpForm,
 }));
 
-type Mode = 'sign-in' | 'sign-up';
-
 const forms = {
-  'sign-in': {
+  [AuthMode.SignIn]: {
     Form: SignInForm,
     namespace: 'signInForm',
     switchTo: Routes.SignUp,
   },
-  'sign-up': {
+  [AuthMode.SignUp]: {
     Form: SignUpForm,
     namespace: 'signUpForm',
     switchTo: Routes.SignIn,
   },
-} as const satisfies Record<Mode, object>;
+} as const satisfies Record<AuthMode, object>;
 
 type Props = {
-  mode: Mode;
+  mode: AuthMode;
 };
 
 export const AuthPage: React.FC<Props> = (props) => {
@@ -50,14 +50,14 @@ export const AuthPage: React.FC<Props> = (props) => {
   const { preference, locale, loadMessages } = useLanguage();
   // Start every request before the first one suspends.
   const panelNamespaces = preference
-    ? (['credentialsForm', 'authErrors'] as const)
+    ? (['credentialsForm', 'errors'] as const)
     : (['languagePicker'] as const);
   for (const name of ['authPage', namespace, ...panelNamespaces] as const)
     void loadMessages(name, locale);
   const t = useMessages('authPage');
   const form = useMessages(namespace);
   useEffect(() => {
-    if (mode === 'sign-in') void trackPageView(Routes.SignIn);
+    if (mode === AuthMode.SignIn) void trackPageView(Routes.SignIn);
   }, [mode]);
 
   const [editing, setEditing] = useState(false);
@@ -82,7 +82,7 @@ export const AuthPage: React.FC<Props> = (props) => {
       {choosing ? (
         <LanguagePicker onClose={() => setEditing(false)} />
       ) : (
-        <title>{form('title') + ' — Murr'}</title>
+        <title>{pageTitle(form('title'))}</title>
       )}
       {preference && (
         <section
