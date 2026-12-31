@@ -6,7 +6,7 @@ const website = 'bdd0dbdc-e761-4799-957a-15a34dd3bd0a';
 
 type LoginEvent = 'login_form_shown' | 'login_started' | 'login_submitted';
 
-export async function trackLogin(name?: LoginEvent): Promise<void> {
+export const trackLogin = async (name?: LoginEvent): Promise<void> => {
   if (!import.meta.env.PROD || navigator.doNotTrack === '1') return;
 
   const client = createPlatform();
@@ -41,4 +41,4 @@ export async function trackLogin(name?: LoginEvent): Promise<void> {
   }).catch(() => {
     // Analytics can be blocked or offline.
   });
-}
+};
