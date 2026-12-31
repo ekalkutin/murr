@@ -5,7 +5,7 @@
     "apps/desktop/build/**",
     ".husky/_/**",
     "apps/server/migrations/**",
-    "apps/server/src/prisma/contract.d.ts",
+    "apps/server/src/shared/database/generated/contract.d.ts",
     "libs/ui/src/shadcn/**"
   ],
   "plugins": ["import", "typescript", "oxc", "unicorn", "react"],

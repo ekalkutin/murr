@@ -6,20 +6,20 @@
   "roots": {
     "account": {
       "model": "Account",
-      "namespace": "public"
+      "namespace": "identity"
     },
     "member": {
       "model": "Member",
-      "namespace": "public"
+      "namespace": "workspaces"
     },
     "workspace": {
       "model": "Workspace",
-      "namespace": "public"
+      "namespace": "workspaces"
     }
   },
   "domain": {
     "namespaces": {
-      "public": {
+      "identity": {
         "models": {
           "Account": {
             "fields": {
@@ -48,23 +48,7 @@
                 }
               }
             },
-            "relations": {
-              "members": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "accountId"
-                  ]
-                },
-                "to": {
-                  "model": "Member",
-                  "namespace": "public"
-                }
-              }
-            },
+            "relations": {},
             "storage": {
               "fields": {
                 "createdAt": {
@@ -77,10 +61,14 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "public",
+              "namespaceId": "identity",
               "table": "account"
             }
-          },
+          }
+        }
+      },
+      "workspaces": {
+        "models": {
           "Member": {
             "fields": {
               "accountId": {
@@ -122,7 +110,7 @@
                 },
                 "to": {
                   "model": "Account",
-                  "namespace": "public"
+                  "namespace": "identity"
                 }
               },
               "workspace": {
@@ -138,7 +126,7 @@
                 },
                 "to": {
                   "model": "Workspace",
-                  "namespace": "public"
+                  "namespace": "workspaces"
                 }
               }
             },
@@ -154,7 +142,7 @@
                   "column": "workspaceId"
                 }
               },
-              "namespaceId": "public",
+              "namespaceId": "workspaces",
               "table": "member"
             }
           },
@@ -198,7 +186,7 @@
                 },
                 "to": {
                   "model": "Member",
-                  "namespace": "public"
+                  "namespace": "workspaces"
                 }
               }
             },
@@ -214,7 +202,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "public",
+              "namespaceId": "workspaces",
               "table": "workspace"
             }
           }
@@ -224,7 +212,7 @@
   },
   "storage": {
     "namespaces": {
-      "public": {
+      "identity": {
         "entries": {
           "table": {
             "account": {
@@ -266,7 +254,22 @@
                   ]
                 }
               ]
-            },
+            }
+          }
+        },
+        "id": "identity",
+        "kind": "postgres-schema"
+      },
+      "public": {
+        "entries": {
+          "table": {}
+        },
+        "id": "public",
+        "kind": "postgres-schema"
+      },
+      "workspaces": {
+        "entries": {
+          "table": {
             "member": {
               "columns": {
                 "accountId": {
@@ -302,14 +305,14 @@
                     "columns": [
                       "accountId"
                     ],
-                    "namespaceId": "public",
+                    "namespaceId": "workspaces",
                     "tableName": "member"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "public",
+                    "namespaceId": "identity",
                     "tableName": "account"
                   }
                 },
@@ -322,14 +325,14 @@
                     "columns": [
                       "workspaceId"
                     ],
-                    "namespaceId": "public",
+                    "namespaceId": "workspaces",
                     "tableName": "member"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "public",
+                    "namespaceId": "workspaces",
                     "tableName": "workspace"
                   }
                 }
@@ -396,14 +399,14 @@
             }
           }
         },
-        "id": "public",
+        "id": "workspaces",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "00c47b59c02e455ec7d834605f28c268130996c6555462bf82168e8d387823c9"
+    "storageHash": "3066da1f39da703ee9e649695270913553da48aca8b1d212f800d7fee6208358"
   },
   "execution": {
-    "executionHash": "21786ca08763fce7cb4a5c1357b912148d080072e8d7ddbc23f3514f0ec3bfbc",
+    "executionHash": "588ab4b67092136b46f46ec4e9516782312a48b20780dbd5c9a2ee6d0f53685b",
     "mutations": {
       "defaults": [
         {
@@ -414,7 +417,7 @@
           "ref": {
             "entry": "account",
             "field": "id",
-            "namespace": "public"
+            "namespace": "identity"
           }
         },
         {
@@ -425,7 +428,7 @@
           "ref": {
             "entry": "workspace",
             "field": "id",
-            "namespace": "public"
+            "namespace": "workspaces"
           }
         }
       ]

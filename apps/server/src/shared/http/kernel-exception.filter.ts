@@ -1,0 +1,30 @@
+import {
+  Catch,
+  Logger,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
+import type { Response } from 'express';
+
+import { BaseException } from '../kernel/index.js';
+
+@Catch(BaseException)
+export class KernelExceptionFilter implements ExceptionFilter<BaseException> {
+  readonly #logger = new Logger(KernelExceptionFilter.name);
+
+  catch(exception: BaseException, host: ArgumentsHost): void {
+    const { status, code, message } = exception;
+    const isServerFault = status >= 500;
+    if (isServerFault) this.#logger.error(exception);
+
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(status)
+      .json({
+        statusCode: status,
+        code,
+        message: isServerFault ? 'Something went wrong' : message,
+      });
+  }
+}

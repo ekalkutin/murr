@@ -3,15 +3,19 @@ packages:
   - 'libs/*'
 
 allowBuilds:
+  cpu-features: false
   electron-winstaller: false
   esbuild: false
   nx: true
+  protobufjs: false
+  ssh2: false
 
 catalog:
   '@nestjs/common': ^12.8.0
   '@nestjs/config': ^12.1.2
   '@nestjs/core': ^12.8.0
   '@nestjs/platform-express': ^12.8.0
+  '@nestjs/testing': ^12.8.0
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   react: ^19.3.1
