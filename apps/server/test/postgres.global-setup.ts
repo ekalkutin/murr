@@ -23,7 +23,7 @@ export default async function setup(
 
   await promisify(execFile)(
     join(serverRoot, 'node_modules/.bin/prisma'),
-    ['db', 'init', '--db', template.href, '--no-advance-ref'],
+    ['db', 'migrate', '--db', template.href, '--no-advance-ref'],
     { cwd: serverRoot, env: { ...process.env, DATABASE_URL: template.href } },
   );
   project.provide('postgresUrl', postgres.getConnectionUri());

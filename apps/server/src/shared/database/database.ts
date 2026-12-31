@@ -12,6 +12,7 @@ import { PrismaService } from './prisma.service.js';
 interface ActiveTransaction {
   readonly context: PostgresTransactionContext<Contract>;
   nestedFailure?: { readonly cause: unknown };
+  finished?: boolean;
 }
 
 @Injectable()
@@ -21,18 +22,18 @@ export class Database {
   constructor(private readonly prisma: PrismaService) {}
 
   get reader(): PostgresQueryMembers<Contract> {
-    return this.#current.getStore()?.context ?? this.prisma.client;
+    return this.#active?.context ?? this.prisma.client;
   }
 
   get writer(): PostgresQueryMembers<Contract> {
-    const transaction = this.#current.getStore();
+    const transaction = this.#active;
     if (!transaction) throw new Error('Write outside of UnitOfWork.run()');
 
     return transaction.context;
   }
 
   async transaction<T>(work: () => Promise<T>): Promise<T> {
-    const outer = this.#current.getStore();
+    const outer = this.#active;
     if (outer) return this.#join(outer, work);
 
     return this.prisma.client.transaction(async (context) => {
@@ -41,11 +42,26 @@ export class Database {
       );
 
       const transaction: ActiveTransaction = { context };
-      const result = await this.#current.run(transaction, work);
-      await this.#assertCommittable(transaction);
+      try {
+        const result = await this.#current.run(transaction, work);
+        await this.#assertCommittable(transaction);
 
-      return result;
+        return result;
+      } finally {
+        transaction.finished = true;
+      }
     });
+  }
+
+  get #active(): ActiveTransaction | undefined {
+    const transaction = this.#current.getStore();
+    if (transaction?.finished) {
+      throw new Error(
+        'UnitOfWork.run() has already finished, await all work started inside it',
+      );
+    }
+
+    return transaction;
   }
 
   async #join<T>(

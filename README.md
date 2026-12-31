@@ -14,11 +14,15 @@
 
 ## Сервер
 
-База: `docker compose up -d postgres`. Схемы лежат в `infrastructure/persistence/schema` каждого [модуля](apps/server/src/modules). Миграции после их изменения, из `apps/server`:
+База: `docker compose up -d postgres`, затем `pnpm db:migrate` из `apps/server`. Весь стек с миграциями: `docker compose up -d --build`.
+
+Схемы лежат в `infrastructure/persistence/schema` каждого [модуля](apps/server/src/modules). После их изменения, из `apps/server`:
 
 ```sh
 pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrate
 ```
+
+Коммитьте всю папку `migrations`: от `refs/db.json` строится следующая миграция. Без миграции на изменённую схему `pnpm test` упадёт.
 
 ## Релизы
 

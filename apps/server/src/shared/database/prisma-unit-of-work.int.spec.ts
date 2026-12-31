@@ -85,6 +85,25 @@ it('fails when a query error is swallowed', async () => {
   expect(await accountExists('lost@example.com')).toBe(false);
 });
 
+it.each<[string, () => Promise<unknown>]>([
+  ['read', () => accountExists('late@example.com')],
+  ['write', () => createAccount('late@example.com')],
+  ['nested run', () => unitOfWork.run(() => createAccount('late@example.com'))],
+])('explains a %s that was not awaited', async (_, lateWork) => {
+  const finished = Promise.withResolvers<void>();
+  let background: Promise<unknown> | undefined;
+
+  await unitOfWork.run(async () => {
+    background = finished.promise.then(lateWork);
+  });
+  finished.resolve();
+
+  await expect(background).rejects.toThrow(
+    'UnitOfWork.run() has already finished',
+  );
+  expect(await accountExists('late@example.com')).toBe(false);
+});
+
 it('reads its own writes and hides them from others until commit', async () => {
   const written = Promise.withResolvers<void>();
   const checked = Promise.withResolvers<void>();
