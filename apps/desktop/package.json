@@ -46,6 +46,9 @@
       }
     }
   },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
   "devDependencies": {
     "@murr/platform": "workspace:*",
     "electron": "45.8.3",

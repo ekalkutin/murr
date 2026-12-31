@@ -9,6 +9,9 @@ const icons = normalizePath(
   fileURLToPath(import.meta.resolve('@murr/ui/brand/icons/*')),
 );
 
+// CI sets it for release builds, see src/app/build-env.d.ts.
+process.env.VITE_APP_VERSION ||= 'dev';
+
 export default defineConfig({
   server: { port: 5173, strictPort: true },
   plugins: [

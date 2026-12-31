@@ -1,7 +1,5 @@
 import { createPlatform, PlatformKind } from '@murr/platform';
 
-import { version } from '../../../package.json';
-
 const website = 'bdd0dbdc-e761-4799-957a-15a34dd3bd0a';
 
 type LoginEvent = 'login_form_shown' | 'login_started' | 'login_submitted';
@@ -34,7 +32,7 @@ export const trackLogin = async (name?: LoginEvent): Promise<void> => {
         name,
         data: {
           platform: desktop ? 'desktop' : 'web',
-          version: desktop ? client.version : version,
+          version: import.meta.env.VITE_APP_VERSION,
         },
       },
     }),

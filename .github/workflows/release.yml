@@ -1,14 +1,81 @@
 name: Release
 
 on:
-  pull_request:
+  push:
     branches: [master]
-    types: [closed]
 
 permissions:
   contents: read
 
+concurrency: release
+
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+      - uses: pnpm/action-setup@v6
+        with:
+          version: '12.31.0'
+          cache: true
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: '0'
+      - name: Create a tag and a draft release
+        run: pnpm exec semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Reading the tag from Git lets a full rerun continue the same release.
+      - name: Read the tag
+        id: tag
+        run: |
+          tag=$(git tag --points-at HEAD --list 'v*')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-No release for this commit}" >> "$GITHUB_STEP_SUMMARY"
+
   desktop:
-    if: github.event.pull_request.merged
+    needs: version
+    if: needs.version.outputs.tag
     uses: ./.github/workflows/release-desktop.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+
+  publish:
+    # Runs only after every platform has been built.
+    needs: [version, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: Verify update manifests
+        run: bash apps/desktop/scripts/verify-release.sh release "${TAG#v}"
+      - name: Upload files to the draft
+        run: |
+          # The draft is missing if semantic-release failed right after tagging.
+          gh release view "$TAG" > /dev/null ||
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
+          gh release upload "$TAG" release/* --clobber
+      - name: Publish
+        run: gh release edit "$TAG" --draft=false

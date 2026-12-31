@@ -41,6 +41,15 @@
         "readyWhen": {
           "url": "http://localhost:5173"
         }
+      },
+      "build": {
+        "inputs": [
+          "default",
+          "^default",
+          {
+            "env": "VITE_APP_VERSION"
+          }
+        ]
       }
     }
   }
