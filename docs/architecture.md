@@ -15,18 +15,48 @@
 
 [Server](../apps/server/package.json) — NestJS, Prisma 8 и PostgreSQL. Переменные окружения проверяет Zod-схема в [env.ts](../apps/server/src/env.ts).
 
+Модули лежат в [modules](../apps/server/src/modules) и делятся на слои. Зависимости направлены внутрь, к `domain`. Домен ничего не загружает сам: данные ему передаёт use-case.
+
+```
+<модуль>/
+  domain/
+    entities/             агрегаты и сущности
+    value-objects/        id и другие значения, *.vo.ts
+  application/
+    use-cases/            по одному сценарию в файле
+    ports/                интерфейсы репозиториев и внешних сервисов
+    exceptions/
+  infrastructure/
+    persistence/          schema/ и repositories/*.impl.ts
+    adapters/             реализации портов, *.impl.ts
+  presentation/http/      контроллеры, guards/ и сессия
+```
+
+- Папку импортируют через её `index.ts`, файлы внутри неё — напрямую. Провайдеры Nest слой собирает в своём `index.ts`.
+- Value object лежит в своём модуле, общий для всех (`AccountId`) — в [shared/kernel](../apps/server/src/shared/kernel).
+- Общие декораторы и фильтры HTTP лежат в [shared/http](../apps/server/src/shared/http).
+- DTO из `@murr/contracts` использует только `presentation`, коды ошибок — ещё и `application/exceptions`.
+
+### Авторизация
+
+Сессия — JWT в httpOnly-cookie `murr_session`. Сервер сессии не хранит: выход удаляет cookie, но выданный токен действует до истечения `JWT_EXPIRES_IN`. Все маршруты сервера закрывает глобальный `SessionGuard`, открытые помечаем `@Public()`. Маршруты Web закрывает — вложенность в `accountRoute`.
+
+Интерфейс обращается к `/api` на своём origin, поэтому CORS не нужен. Запросы передают серверу Vite в разработке, nginx в Docker и обработчик `app://` в собранном Electron.
+
 ## Границы кода
 
 - FSD применяем только в `apps/web/src`. Команда `pnpm lint:fsd` запускает [Steiger](../apps/web/steiger.config.ts) для проверки импортов, публичных API и структуры слайсов. Границы пакетов задаём в Oxlint.
+- Тексты ошибок лежат в [shared/errors](../apps/web/src/shared/errors). Форма хранит ключ, текст выводит `useErrorText()`.
 - [@murr/ui](../libs/ui/README.md) содержит компоненты и тему. Платформенные действия передаём через пропсы.
 - В [@murr/platform](../libs/platform/package.json) функция `createPlatform()` выбирает адаптер по наличию `window.murr`. Компоненты получают его через `PlatformProvider` и `usePlatform()`. API сообщает тип окружения. В сборках с автообновлением доступен `updater`.
+- [@murr/contracts](../libs/contracts/README.md) содержит Zod-схемы и типы сетевых API, разложенные по приложениям и модулям.
 - `@murr/platform` не импортирует Electron. IPC, проверка данных и обработчики остаются в Desktop. Через `contextBridge` каждое окно получает только нужные операции.
 
 ## Планы
 
 Добавляем пакеты по мере появления потребителей.
 
-- **Сеть.** `apps/server` отвечает за API и события, `apps/daemon` — за локальные задачи и события агентов. При первом сетевом взаимодействии вынесем Zod-схемы и типы HTTP и WebSocket в `@murr/contracts`.
+- **Сеть.** `apps/server` отвечает за API и события, `apps/daemon` — за локальные задачи и события агентов. Схемы и типы WebSocket добавим в `@murr/contracts`.
 - **Платформа.** Для буфера обмена, уведомлений и внешних ссылок используем общий интерфейс. Настройки `island` показываем только при наличии этой возможности, как сейчас `updater`.
 - **Dynamic Island.** После появления событий агентов добавим окно со своим preload и React-интерфейсом в `apps/desktop/src/renderer/island`. Main передаёт окну состояние агентов и принимает команды. Настройки остаются в основном окне. Проверим, что островок работает при закрытом основном окне, пока приложение в трее.
 

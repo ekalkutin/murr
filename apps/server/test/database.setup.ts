@@ -19,5 +19,6 @@ await executeSql(`CREATE DATABASE ${databaseName}`);
 const url = new URL(inject('postgresUrl'));
 url.pathname = `/${databaseName}`;
 process.env.DATABASE_URL = url.href;
+process.env.JWT_SECRET = randomUUID();
 
 afterAll(() => executeSql(`DROP DATABASE ${databaseName} WITH (FORCE)`));

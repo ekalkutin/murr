@@ -14,15 +14,18 @@
     "db:migrate": "prisma db migrate"
   },
   "dependencies": {
+    "@murr/contracts": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/config": "catalog:",
     "@nestjs/core": "catalog:",
+    "@nestjs/jwt": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@prisma/orm-family-sql": "^8.0.1",
     "@prisma/orm-framework": "^8.0.1",
     "@prisma/orm-postgres": "^8.0.1",
     "@prisma/orm-target-postgres": "^8.0.1",
     "@prisma/orm-toolchain": "^8.0.1",
+    "cookie": "^2.0.2",
     "pg": "^8.23.1",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",

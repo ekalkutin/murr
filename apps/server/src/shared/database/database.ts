@@ -27,22 +27,22 @@ export class Database {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  get reader(): PostgresQueryMembers<Contract> {
+  public get reader(): PostgresQueryMembers<Contract> {
     return this.#active?.context ?? this.prisma.client;
   }
 
-  get writer(): PostgresQueryMembers<Contract> {
+  public get writer(): PostgresQueryMembers<Contract> {
     const transaction = this.#active;
     if (!transaction) throw new Error('Write outside of UnitOfWork.run()');
 
     return transaction.context;
   }
 
-  ping(): Promise<void> {
+  public ping(): Promise<void> {
     return selectOne(this.prisma.client);
   }
 
-  async transaction<T>(work: () => Promise<T>): Promise<T> {
+  public async transaction<T>(work: () => Promise<T>): Promise<T> {
     const outer = this.#active;
     if (outer) return this.#join(outer, work);
 

@@ -33,7 +33,7 @@ export class PrismaService implements OnModuleDestroy {
     });
   }
 
-  async onModuleDestroy(): Promise<void> {
+  public async onModuleDestroy(): Promise<void> {
     await this.client.close();
   }
 }

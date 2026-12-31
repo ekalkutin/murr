@@ -1,8 +1,24 @@
 import { Navigate, type RouteObject } from 'react-router';
 
-import { LoginPage } from '../../pages/login';
+import { accountRoute } from '../../entities/account';
+import { AuthPage } from '../../pages/auth';
+import { HomePage } from '../../pages/home';
+import { UnavailablePage } from '../../pages/unavailable';
+
+import { PageLoader } from './page-loader';
 
 export const routes: RouteObject[] = [
-  { path: '/login', Component: LoginPage },
-  { path: '*', element: <Navigate to='/login' replace /> },
+  {
+    HydrateFallback: PageLoader,
+    ErrorBoundary: UnavailablePage,
+    children: [
+      { path: '/sign-in', Component: AuthPage },
+      { path: '/sign-up', Component: AuthPage },
+      {
+        ...accountRoute,
+        children: [{ path: '/', Component: HomePage }],
+      },
+      { path: '*', element: <Navigate to='/' replace /> },
+    ],
+  },
 ];

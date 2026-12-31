@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.1.0",
+    "@murr/contracts": "workspace:*",
     "@murr/platform": "workspace:*",
     "@murr/ui": "workspace:*",
     "i18next": "^27.2.17",

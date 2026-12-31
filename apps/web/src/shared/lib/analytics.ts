@@ -2,9 +2,10 @@ import { createPlatform, PlatformKind } from '@murr/platform';
 
 const website = 'bdd0dbdc-e761-4799-957a-15a34dd3bd0a';
 
-type LoginEvent = 'login_form_shown' | 'login_started' | 'login_submitted';
+type SignInEvent =
+  'sign_in_form_shown' | 'sign_in_started' | 'sign_in_submitted';
 
-export const trackLogin = async (name?: LoginEvent): Promise<void> => {
+export const trackSignIn = async (name?: SignInEvent): Promise<void> => {
   if (!import.meta.env.PROD || navigator.doNotTrack === '1') return;
 
   const client = createPlatform();
@@ -28,7 +29,7 @@ export const trackLogin = async (name?: LoginEvent): Promise<void> => {
       payload: {
         website,
         hostname: 'app.murr.run',
-        url: '/login',
+        url: '/sign-in',
         name,
         data: {
           platform: desktop ? 'desktop' : 'web',
