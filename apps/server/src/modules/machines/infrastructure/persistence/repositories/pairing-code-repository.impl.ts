@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { Database } from '../../../../../shared/database/index.js';
+import {
+  Database,
+  restoreAggregate,
+} from '../../../../../shared/database/index.js';
 import { PairingCodeRepository } from '../../../application/ports/index.js';
 import { PairingCode } from '../../../domain/entities/index.js';
 
@@ -25,7 +28,7 @@ export class PairingCodeRepositoryImpl extends PairingCodeRepository {
       value,
     }).deleteFirst();
 
-    return row ? PairingCode.reconstitute(row) : null;
+    return row ? restoreAggregate(() => PairingCode.reconstitute(row)) : null;
   }
 
   public override async deleteExpired(): Promise<void> {

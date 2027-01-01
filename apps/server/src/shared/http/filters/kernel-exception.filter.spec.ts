@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpStatus,
-  Param,
-  type INestApplication,
-} from '@nestjs/common';
+import { Controller, Get, Param, type INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -12,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   ConflictException,
   DomainException,
+  ExceptionKind,
   ForbiddenException,
   InfrastructureException,
   NotFoundException,
@@ -26,7 +21,7 @@ class MachineNotFound extends NotFoundException {}
 class EmailAlreadyTaken extends ConflictException {}
 class RunAlreadyCompleted extends DomainException {}
 class ChatArchived extends DomainException {
-  override readonly status = HttpStatus.FORBIDDEN;
+  override readonly kind = ExceptionKind.Forbidden;
 }
 class MachineLimitReached extends DomainException {}
 class MailServerUnavailable extends InfrastructureException {}
@@ -38,10 +33,7 @@ const errors: Record<string, Error> = {
   'not-found': new MachineNotFound('No machine', 'MACHINE_NOT_FOUND'),
   conflict: new EmailAlreadyTaken('Email is taken', 'EMAIL_ALREADY_TAKEN'),
   domain: new RunAlreadyCompleted('Run is completed', 'RUN_ALREADY_COMPLETED'),
-  'domain-with-own-status': new ChatArchived(
-    'Chat is archived',
-    'CHAT_ARCHIVED',
-  ),
+  'domain-with-own-kind': new ChatArchived('Chat is archived', 'CHAT_ARCHIVED'),
   infrastructure: new MailServerUnavailable(secret, 'MAIL_UNAVAILABLE', {
     params: { server: secret },
   }),
@@ -80,7 +72,7 @@ it.each([
   ['not-found', 404, 'MACHINE_NOT_FOUND'],
   ['conflict', 409, 'EMAIL_ALREADY_TAKEN'],
   ['domain', 422, 'RUN_ALREADY_COMPLETED'],
-  ['domain-with-own-status', 403, 'CHAT_ARCHIVED'],
+  ['domain-with-own-kind', 403, 'CHAT_ARCHIVED'],
   ['infrastructure', 503, 'MAIL_UNAVAILABLE'],
 ])('answers a %s exception with %i', async (name, statusCode, code) => {
   const response = await fetch(`${url}/${name}`);

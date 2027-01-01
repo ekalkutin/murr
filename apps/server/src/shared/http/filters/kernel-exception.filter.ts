@@ -9,15 +9,26 @@ import type { Response } from 'express';
 
 import type { ApiErrorDto } from '@murr/contracts/server/errors';
 
-import { BaseException } from '../../kernel/index.js';
+import { BaseException, ExceptionKind } from '../../kernel/index.js';
 import { ValidationFailed } from '../exceptions/index.js';
+
+const statusByKind: Record<ExceptionKind, HttpStatus> = {
+  [ExceptionKind.InvalidInput]: HttpStatus.BAD_REQUEST,
+  [ExceptionKind.Unauthenticated]: HttpStatus.UNAUTHORIZED,
+  [ExceptionKind.Forbidden]: HttpStatus.FORBIDDEN,
+  [ExceptionKind.NotFound]: HttpStatus.NOT_FOUND,
+  [ExceptionKind.Conflict]: HttpStatus.CONFLICT,
+  [ExceptionKind.RuleViolated]: HttpStatus.UNPROCESSABLE_ENTITY,
+  [ExceptionKind.Unavailable]: HttpStatus.SERVICE_UNAVAILABLE,
+};
 
 @Catch(BaseException)
 export class KernelExceptionFilter implements ExceptionFilter<BaseException> {
   readonly #logger = new Logger(KernelExceptionFilter.name);
 
   public catch(exception: BaseException, host: ArgumentsHost): void {
-    const { status, code, message, params } = exception;
+    const { kind, code, message, params } = exception;
+    const status = statusByKind[kind];
     const isServerFault = status >= HttpStatus.INTERNAL_SERVER_ERROR;
     if (isServerFault) this.#logger.error(exception);
 

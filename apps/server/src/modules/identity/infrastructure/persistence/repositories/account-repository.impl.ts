@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { Database } from '../../../../../shared/database/index.js';
+import {
+  Database,
+  restoreAggregate,
+} from '../../../../../shared/database/index.js';
 import type { AccountId } from '../../../../../shared/kernel/index.js';
 import { AccountRepository } from '../../../application/ports/index.js';
 import { Account } from '../../../domain/entities/index.js';
@@ -27,7 +30,7 @@ export class AccountRepositoryImpl extends AccountRepository {
       id: id.value,
     }).first();
 
-    return row ? Account.reconstitute(row) : null;
+    return row ? restoreAggregate(() => Account.reconstitute(row)) : null;
   }
 
   public override async findByEmail(email: Email): Promise<Account | null> {
@@ -35,6 +38,6 @@ export class AccountRepositoryImpl extends AccountRepository {
       email: email.value,
     }).first();
 
-    return row ? Account.reconstitute(row) : null;
+    return row ? restoreAggregate(() => Account.reconstitute(row)) : null;
   }
 }
