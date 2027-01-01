@@ -2,8 +2,8 @@ import { Navigate, type RouteObject } from 'react-router';
 
 import { AgentsPage } from '../../pages/agents';
 import { AuthMode, AuthPage } from '../../pages/auth';
-import { ComputersPage } from '../../pages/computers';
 import { ErrorPage } from '../../pages/error';
+import { MachinesPage } from '../../pages/machines';
 import {
   AccountSettings,
   GeneralSettings,
@@ -37,7 +37,7 @@ export const routes: RouteObject[] = [
             Component: WorkspaceShell,
             children: [
               { path: Routes.Agents, Component: AgentsPage },
-              { path: Routes.Computers, Component: ComputersPage },
+              { path: Routes.Machines, Component: MachinesPage },
               {
                 path: Routes.Settings,
                 Component: SettingsPage,

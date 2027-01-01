@@ -3,7 +3,7 @@ export default {
   back: 'Back',
   forward: 'Forward',
   agents: 'Agents',
-  computers: 'Computers',
+  machines: 'Machines',
   settings: 'Settings',
   account: 'Account and workspace',
   workspace: 'Workspace',

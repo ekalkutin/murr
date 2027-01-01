@@ -11,8 +11,8 @@ import {
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 
-export const ComputersPage: React.FC = () => {
-  const t = useMessages('computersPage');
+export const MachinesPage: React.FC = () => {
+  const t = useMessages('machinesPage');
 
   return (
     <Empty className='overflow-y-auto'>

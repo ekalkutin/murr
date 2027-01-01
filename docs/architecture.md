@@ -1,5 +1,7 @@
 # Архитектура Murr
 
+Имена сущностей, действий и статусов берём из [словаря](glossary.md).
+
 ## Web и Electron
 
 [Web](../apps/web/package.json) на React и Vite отвечает за интерфейс и клиентскую логику в браузере и главном окне Electron. [Desktop](../apps/desktop/package.json) отвечает за Main, preload, IPC, окна и интеграцию с ОС. Приложения не импортируют исходники друг друга.

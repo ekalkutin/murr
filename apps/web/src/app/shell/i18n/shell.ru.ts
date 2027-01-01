@@ -5,7 +5,7 @@ export default {
   back: 'Назад',
   forward: 'Вперёд',
   agents: 'Агенты',
-  computers: 'Компьютеры',
+  machines: 'Машины',
   settings: 'Настройки',
   account: 'Аккаунт и рабочее пространство',
   workspace: 'Рабочее пространство',
