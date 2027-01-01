@@ -6,6 +6,7 @@ import type {
 } from '../../domain/value-objects/index.js';
 
 export abstract class MachineRepository {
+  /** Не сохраняет `lastSeenAt`: его пишет только `markSeen()`. */
   public abstract save(machine: Machine): Promise<void>;
   /**
    * Не `save()`: запоздалая запись не должна вернуть отвязанную машину.

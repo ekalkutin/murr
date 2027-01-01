@@ -8,11 +8,11 @@ import type { Env } from '../../../../env.js';
 import { AccountId } from '../../../../shared/kernel/index.js';
 
 const cookieName = 'murr_session';
-const renewAfterSeconds = 24 * 60 * 60;
 
 type SessionToken = {
   sub: string;
   iat: number;
+  exp: number;
 };
 
 /** Сессия хранится в JWT внутри cookie, недоступной скриптам. */
@@ -37,7 +37,7 @@ export class SessionCookie {
     response.clearCookie(cookieName, this.cookieOptions);
   }
 
-  /** Находит аккаунт по cookie и продлевает сессию, если ей больше суток. */
+  /** Находит аккаунт по cookie и продлевает сессию, если прошла половина её срока. */
   public async authenticate(
     request: Request,
     response: Response,
@@ -45,22 +45,25 @@ export class SessionCookie {
     const session = await this.read(request);
     if (!session) return null;
 
-    const ageSeconds = Date.now() / 1000 - session.issuedAt;
-    if (ageSeconds > renewAfterSeconds)
-      await this.set(response, session.accountId.value);
+    const { accountId, renewAt } = session;
+    if (Date.now() > renewAt) await this.set(response, accountId.value);
 
-    return session.accountId;
+    return accountId;
   }
 
   private async read(
     request: Request,
-  ): Promise<{ accountId: AccountId; issuedAt: number } | null> {
+  ): Promise<{ accountId: AccountId; renewAt: number } | null> {
     const token = parseCookie(request.headers.cookie ?? '')[cookieName];
     if (!token) return null;
 
     try {
-      const { sub, iat } = await this.jwt.verifyAsync<SessionToken>(token);
-      return { accountId: new AccountId(sub), issuedAt: iat };
+      const { sub, iat, exp } = await this.jwt.verifyAsync<SessionToken>(token);
+      const middleSeconds = (iat + exp) / 2;
+      return {
+        accountId: new AccountId(sub),
+        renewAt: middleSeconds * 1000,
+      };
     } catch {
       return null;
     }

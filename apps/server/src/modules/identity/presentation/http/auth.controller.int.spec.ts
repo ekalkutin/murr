@@ -15,6 +15,7 @@ import { createApp } from '../../../../../test/create-app.js';
 const withCode = (code: IdentityErrorCode) => ({ code });
 
 const password = 'correct horse';
+const daySeconds = 24 * 60 * 60;
 let app: INestApplication;
 let url: string;
 
@@ -130,18 +131,23 @@ it('clears the cookie on sign-out', async () => {
 });
 
 it.each([
-  ['renews a session older than a day', 25, 1],
-  ['keeps a fresh session', 23, 0],
-])('%s', async (_, ageHours, renewedCookies) => {
+  ['renews a 30-day session in its second half', 30, 16, 1],
+  ['keeps a 30-day session in its first half', 30, 14, 0],
+  ['renews a one-day session in its second half', 1, 0.6, 1],
+  ['keeps a one-day session in its first half', 1, 0.4, 0],
+])('%s', async (_, lifetimeDays, ageDays, renewedCookies) => {
   const signedUp = await post('sign-up', {
-    email: `age-${ageHours}@example.com`,
+    email: `age-${ageDays}@example.com`,
     password,
   });
   const account = (await signedUp.json()) as AccountDto;
-  const issuedAt = Math.floor(Date.now() / 1000) - ageHours * 60 * 60;
+  const issuedAt = Math.floor(Date.now() / 1000 - ageDays * daySeconds);
   const token = await new JwtService({
     secret: process.env.JWT_SECRET!,
-  }).signAsync({ sub: account.id, iat: issuedAt }, { expiresIn: '30d' });
+  }).signAsync(
+    { sub: account.id, iat: issuedAt },
+    { expiresIn: lifetimeDays * daySeconds },
+  );
 
   const response = await me(`murr_session=${token}`);
 

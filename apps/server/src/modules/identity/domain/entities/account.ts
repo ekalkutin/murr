@@ -1,16 +1,21 @@
 import { AccountId, Aggregate } from '../../../../shared/kernel/index.js';
+import { Email } from '../value-objects/index.js';
 
 type CreateProps = Readonly<{
+  email: Email;
+  passwordHash: string;
+}>;
+
+type ReconstituteProps = Readonly<{
+  id: string;
   email: string;
   passwordHash: string;
 }>;
 
-type ReconstituteProps = CreateProps & Readonly<{ id: string }>;
-
 export class Account extends Aggregate<AccountId> {
   private constructor(
     id: AccountId,
-    readonly email: string,
+    readonly email: Email,
     readonly passwordHash: string,
   ) {
     super(id);
@@ -23,7 +28,7 @@ export class Account extends Aggregate<AccountId> {
   public static reconstitute(props: ReconstituteProps): Account {
     return new Account(
       new AccountId(props.id),
-      props.email,
+      new Email(props.email),
       props.passwordHash,
     );
   }

@@ -60,7 +60,7 @@ Murr рассчитан на одного человека: общих прос�
 
 ## Авторизация
 
-- Сессия — JWT в httpOnly-cookie. Если токену больше суток, `SessionGuard` при запросе выдаёт новый. Сервер сессию не хранит, поэтому после выхода выданный токен действует до истечения `JWT_EXPIRES_IN`.
+- Сессия — JWT в httpOnly-cookie. Когда проходит половина срока токена, `SessionGuard` при запросе выдаёт новый. Сервер сессию не хранит, поэтому выход только удаляет cookie.
 - Маршруты сервера, включая WebSocket, закрывает глобальный `SessionGuard`. Открытые помечаем `@Public()`.
 - В Web переходы после входа и выхода делают `AccountLayout` и `GuestLayout`, страницы сами не переходят. На `UNAUTHENTICATED` от любого запроса [session-expiry.ts](../apps/web/src/shared/session/session-expiry.ts) перепроверяет аккаунт.
 - Web обращается к `/api` на своём origin, поэтому CORS не нужен. Запросы передают Vite, nginx или обработчик `app://` в Electron.
@@ -83,7 +83,7 @@ Murr рассчитан на одного человека: общих прос�
 - Тексты хранит [shared/errors](../apps/web/src/shared/errors) в Web. Форма вызывает `setApiError()` и указывает, к какому полю относится код, остальное попадает в `errors.root`.
 - Значения для текста передаём в `params`: `{ limit: 5 }` подставится в `{{limit}}`. Их видит клиент, у ошибок 5xx они отбрасываются.
 - Ошибкам Nest, Express и непредвиденным код даёт `FallbackExceptionFilter` по HTTP-статусу, Web показывает для них общий текст.
-- Новый код добавляем в контракт, TypeScript потребует для него текст. Коды нового модуля сначала включаем в `ServerErrorCode` в [error-key.ts](../apps/web/src/shared/errors/error-key.ts).
+- Новый код добавляем в контракт, TypeScript потребует для него текст. Коды, которые получает только daemon, перечисляем в `DaemonErrorCode`. Коды нового модуля сначала включаем в `ServerErrorCode` в [error-key.ts](../apps/web/src/shared/errors/error-key.ts).
 
 ## Планы
 
