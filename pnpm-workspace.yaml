@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'libs/*'
+  - 'prototypes/*'
 
 allowBuilds:
   cpu-features: false

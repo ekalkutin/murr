@@ -1,0 +1,22 @@
+{
+  "name": "@murr/webrtc-prototype",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "signaling": "node src/signaling.ts",
+    "daemon": "node src/daemon.ts",
+    "build:desktop": "node desktop/build.ts",
+    "check": "node checks/browser.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "node-datachannel": "0.33.7",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2",
+    "electron": "45.8.3",
+    "playwright-core": "1.66.1"
+  }
+}
