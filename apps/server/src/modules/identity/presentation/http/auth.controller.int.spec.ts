@@ -6,6 +6,7 @@ import { API_PREFIX } from '@murr/contracts/server/address';
 import { CommonErrorCode } from '@murr/contracts/server/errors';
 import {
   IdentityValidation,
+  type AccountDto,
   type IdentityErrorCode,
 } from '@murr/contracts/server/identity';
 
@@ -126,6 +127,28 @@ it('clears the cookie on sign-out', async () => {
 
   expect(response.status).toBe(204);
   expect(sessionCookie(response)).toBe('murr_session=');
+});
+
+it.each([
+  ['renews a session older than a day', 25, 1],
+  ['keeps a fresh session', 23, 0],
+])('%s', async (_, ageHours, renewedCookies) => {
+  const signedUp = await post('sign-up', {
+    email: `age-${ageHours}@example.com`,
+    password,
+  });
+  const account = (await signedUp.json()) as AccountDto;
+  const issuedAt = Math.floor(Date.now() / 1000) - ageHours * 60 * 60;
+  const token = await new JwtService({
+    secret: process.env.JWT_SECRET!,
+  }).signAsync({ sub: account.id, iat: issuedAt }, { expiresIn: '30d' });
+
+  const response = await me(`murr_session=${token}`);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.getSetCookie()).toHaveLength(renewedCookies);
+  if (renewedCookies)
+    expect(await (await me(sessionCookie(response))).json()).toEqual(account);
 });
 
 const signToken = (secret: string, expiresIn: number): Promise<string> =>
