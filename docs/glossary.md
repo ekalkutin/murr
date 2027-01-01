@@ -24,7 +24,7 @@
 
 ## Похожие слова
 
-- `owner` — владелец записи (`ownerId`). Роли в workspace — `admin` и `member`.
+- `owner` — владелец записи (`ownerId`).
 - `daemon` — программа на машине, не сущность. Поэтому `machineId`, а не `daemonId`.
 - `client` — роль в протоколе: любая сторона, которая подключилась к daemon.
 - `Provider` — поставщик модели, например Anthropic. Claude Code — это `Runtime`.
@@ -32,4 +32,4 @@
 - `branch` — ветка чата, ветка git — `gitBranch`.
 - Автопилотом не называем режим работы без одобрений.
 
-Не используем `Computer`, `Thread`, `Turn`, `Task` и `Issue`. Чужие термины, например turn у Codex, переводит адаптер runtime.
+Не используем `Workspace`, `Computer`, `Thread`, `Turn`, `Task` и `Issue`. Чужие термины, например turn у Codex, переводит адаптер runtime.

@@ -5,7 +5,7 @@ import type { MachineDto } from '@murr/contracts/server/machines';
 import { useCreatePairingCodeMutation } from '../api/machines-api';
 
 /** Gives out a code and finds the machine that appears while it is open. */
-export const usePairing = (workspaceId: string, machines: MachineDto[]) => {
+export const usePairing = (machines: MachineDto[]) => {
   const [isOpen, setIsOpen] = useState(false);
   const [knownIds, setKnownIds] = useState<string[]>([]);
   const [expiredCode, setExpiredCode] = useState<string>();
@@ -21,7 +21,7 @@ export const usePairing = (workspaceId: string, machines: MachineDto[]) => {
     return () => clearTimeout(expiration);
   }, [data]);
 
-  const requestCode = () => void createCode({ workspaceId });
+  const requestCode = () => void createCode();
   const open = () => {
     setKnownIds(machines.map(({ id }) => id));
     setIsOpen(true);

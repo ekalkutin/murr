@@ -1,14 +1,9 @@
 import { machineAuthenticationText } from '@murr/contracts/server/machines';
 
-import {
-  AccountId,
-  Aggregate,
-  WorkspaceId,
-} from '../../../../shared/kernel/index.js';
+import { AccountId, Aggregate } from '../../../../shared/kernel/index.js';
 import { MachineId, MachinePublicKey } from '../value-objects/index.js';
 
 type CreateProps = Readonly<{
-  workspaceId: WorkspaceId;
   ownerId: AccountId;
   name: string;
   publicKey: string;
@@ -16,7 +11,6 @@ type CreateProps = Readonly<{
 
 type ReconstituteProps = Readonly<{
   id: string;
-  workspaceId: string;
   ownerId: string;
   name: string;
   publicKey: string;
@@ -26,7 +20,6 @@ type ReconstituteProps = Readonly<{
 export class Machine extends Aggregate<MachineId> {
   private constructor(
     id: MachineId,
-    readonly workspaceId: WorkspaceId,
     readonly ownerId: AccountId,
     readonly name: string,
     readonly publicKey: MachinePublicKey,
@@ -38,7 +31,6 @@ export class Machine extends Aggregate<MachineId> {
   public static create(props: CreateProps): Machine {
     return new Machine(
       new MachineId(),
-      props.workspaceId,
       props.ownerId,
       props.name,
       new MachinePublicKey(props.publicKey),
@@ -49,7 +41,6 @@ export class Machine extends Aggregate<MachineId> {
   public static reconstitute(props: ReconstituteProps): Machine {
     return new Machine(
       new MachineId(props.id),
-      new WorkspaceId(props.workspaceId),
       new AccountId(props.ownerId),
       props.name,
       new MachinePublicKey(props.publicKey),

@@ -22,11 +22,6 @@ import {
   type DaemonEventDto,
   type MachineDto,
 } from '@murr/contracts/server/machines';
-import {
-  WorkspacesApi,
-  workspaceSchema,
-  WorkspacesErrorCode,
-} from '@murr/contracts/server/workspaces';
 
 import { createApp } from '../../../../test/create-app.js';
 import { API_PREFIX } from '../../../shared/http/index.js';
@@ -37,7 +32,7 @@ import {
 } from '../application/ports/index.js';
 import { PairingCode } from '../domain/entities/index.js';
 
-type Owner = Readonly<{ cookie: string; id: string; workspaceId: string }>;
+type Owner = Readonly<{ cookie: string; id: string }>;
 
 let app: INestApplication;
 let url: string;
@@ -61,16 +56,13 @@ const signUp = async (email: string): Promise<Owner> => {
   });
   const cookie = response.headers.getSetCookie()[0]!.split(';')[0]!;
   const { id } = accountSchema.parse(await response.json());
-  const workspaces = await request('GET', WorkspacesApi.List, { cookie });
-  const [workspace] = z.array(workspaceSchema).parse(await workspaces.json());
 
-  return { cookie, id, workspaceId: workspace!.id };
+  return { cookie, id };
 };
 
-const createCode = async ({ cookie, workspaceId }: Owner): Promise<string> => {
+const createCode = async ({ cookie }: Owner): Promise<string> => {
   const response = await request('POST', MachinesApi.CreatePairingCode, {
     cookie,
-    body: { workspaceId },
   });
 
   return createdPairingCodeSchema.parse(await response.json()).code;
@@ -98,8 +90,8 @@ const pairMachine = async () => {
   return { id: machineId, privateKey };
 };
 
-const requestMachines = ({ cookie, workspaceId }: Owner): Promise<Response> =>
-  request('GET', `${MachinesApi.List}?workspaceId=${workspaceId}`, { cookie });
+const requestMachines = ({ cookie }: Owner): Promise<Response> =>
+  request('GET', MachinesApi.List, { cookie });
 
 const listMachines = async (account: Owner): Promise<MachineDto[]> =>
   z.array(machineSchema).parse(await (await requestMachines(account)).json());
@@ -164,9 +156,6 @@ it('pairs a machine with the account that created the code', async () => {
     lastSeenAt: null,
   });
   expect(await listMachines(stranger)).toEqual([]);
-  expect(
-    await listMachines({ ...stranger, workspaceId: owner.workspaceId }),
-  ).toEqual([]);
 });
 
 it('pairs only one machine with a code', async () => {
@@ -182,7 +171,6 @@ it('pairs only one machine with a code', async () => {
 it('rejects unknown and expired codes the same way', async () => {
   const expired = PairingCode.reconstitute({
     value: 'EXPR-2222',
-    workspaceId: owner.workspaceId,
     ownerId: owner.id,
     expiresAt: new Date(Date.now() - 1),
   });
@@ -211,18 +199,6 @@ it('accepts only Ed25519 keys and does not waste the code', async () => {
     code: MachinesErrorCode.MachineKeyInvalid,
   });
   expect((await pair(code)).status).toBe(201);
-});
-
-it('does not create codes for a foreign workspace', async () => {
-  const response = await request('POST', MachinesApi.CreatePairingCode, {
-    cookie: stranger.cookie,
-    body: { workspaceId: owner.workspaceId },
-  });
-
-  expect(response.status).toBe(404);
-  expect(await response.json()).toMatchObject({
-    code: WorkspacesErrorCode.WorkspaceNotFound,
-  });
 });
 
 it('requires a session from people', async () => {

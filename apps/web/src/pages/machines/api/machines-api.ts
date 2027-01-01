@@ -5,8 +5,6 @@ import {
   MachinesApi,
   machineSchema,
   type CreatedPairingCodeDto,
-  type CreatePairingCodeDto,
-  type ListMachinesDto,
   type MachineDto,
 } from '@murr/contracts/server/machines';
 
@@ -18,19 +16,15 @@ const machinesApi = baseApi
   .enhanceEndpoints({ addTagTypes: [MACHINES_TAG] })
   .injectEndpoints({
     endpoints: (build) => ({
-      getMachines: build.query<MachineDto[], ListMachinesDto>({
-        query: (params) => ({ url: MachinesApi.List, params }),
+      getMachines: build.query<MachineDto[], void>({
+        query: () => MachinesApi.List,
         responseSchema: z.array(machineSchema),
         providesTags: [MACHINES_TAG],
       }),
-      createPairingCode: build.mutation<
-        CreatedPairingCodeDto,
-        CreatePairingCodeDto
-      >({
-        query: (body) => ({
+      createPairingCode: build.mutation<CreatedPairingCodeDto, void>({
+        query: () => ({
           url: MachinesApi.CreatePairingCode,
           method: 'POST',
-          body,
         }),
         responseSchema: createdPairingCodeSchema,
       }),

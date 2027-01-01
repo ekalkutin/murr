@@ -10,7 +10,7 @@ import {
   SettingsPage,
 } from '../../pages/settings';
 import { Routes } from '../../shared/config';
-import { WorkspaceShell } from '../shell';
+import { AppShell } from '../shell';
 
 import { AccountLayout } from './account-layout';
 import { GuestLayout } from './guest-layout';
@@ -34,7 +34,7 @@ export const routes: RouteObject[] = [
             element: <Navigate to={Routes.Agents} replace />,
           },
           {
-            Component: WorkspaceShell,
+            Component: AppShell,
             children: [
               { path: Routes.Agents, Component: AgentsPage },
               { path: Routes.Machines, Component: MachinesPage },

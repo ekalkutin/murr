@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { Database } from '../../../../../shared/database/index.js';
-import type {
-  AccountId,
-  WorkspaceId,
-} from '../../../../../shared/kernel/index.js';
+import type { AccountId } from '../../../../../shared/kernel/index.js';
 import { MachineRepository } from '../../../application/ports/index.js';
 import { Machine } from '../../../domain/entities/index.js';
 import type { MachineId } from '../../../domain/value-objects/index.js';
@@ -16,9 +13,8 @@ export class MachineRepositoryImpl extends MachineRepository {
   }
 
   public override async save(machine: Machine): Promise<void> {
-    const { id, workspaceId, ownerId, name, publicKey } = machine;
+    const { id, ownerId, name, publicKey } = machine;
     const values = {
-      workspaceId: workspaceId.value,
       ownerId: ownerId.value,
       name,
       publicKey: publicKey.value,
@@ -50,13 +46,9 @@ export class MachineRepositoryImpl extends MachineRepository {
     return row ? Machine.reconstitute(row) : null;
   }
 
-  public override async findByOwner(
-    ownerId: AccountId,
-    workspaceId: WorkspaceId,
-  ): Promise<Machine[]> {
+  public override async findByOwner(ownerId: AccountId): Promise<Machine[]> {
     const rows = await this.database.reader.orm.machines.Machine.where({
       ownerId: ownerId.value,
-      workspaceId: workspaceId.value,
     })
       .orderBy((machine) => machine.id.asc())
       .all();

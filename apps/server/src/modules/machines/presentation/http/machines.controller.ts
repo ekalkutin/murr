@@ -7,17 +7,12 @@ import {
   HttpStatus,
   Param,
   Post,
-  Query,
 } from '@nestjs/common';
 
 import {
-  createPairingCodeSchema,
-  listMachinesSchema,
   MachinesApi,
   pairMachineSchema,
   type CreatedPairingCodeDto,
-  type CreatePairingCodeDto,
-  type ListMachinesDto,
   type MachineDto,
   type PairedMachineDto,
   type PairMachineDto,
@@ -45,17 +40,15 @@ export class MachinesController {
   @Get(MachinesApi.List)
   public async list(
     @CurrentAccountId() accountId: AccountId,
-    @Query({ schema: listMachinesSchema }) dto: ListMachinesDto,
   ): Promise<MachineDto[]> {
-    return this.listMachinesUseCase.execute(accountId, dto);
+    return this.listMachinesUseCase.execute(accountId);
   }
 
   @Post(MachinesApi.CreatePairingCode)
   public async createPairingCode(
     @CurrentAccountId() accountId: AccountId,
-    @Body({ schema: createPairingCodeSchema }) dto: CreatePairingCodeDto,
   ): Promise<CreatedPairingCodeDto> {
-    return this.createPairingCodeUseCase.execute(accountId, dto);
+    return this.createPairingCodeUseCase.execute(accountId);
   }
 
   /** Запрос шлёт daemon: вместо сессии у него код привязки. */

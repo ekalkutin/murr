@@ -5,9 +5,7 @@ export default {
   agents: 'Agents',
   machines: 'Machines',
   settings: 'Settings',
-  account: 'Account and workspace',
-  workspace: 'Workspace',
-  workspacesFailed: 'Couldn’t load the workspace.',
+  account: 'Account',
   signOut: 'Sign out',
   signOutFailed: 'Couldn’t sign out. Please try again.',
 };
