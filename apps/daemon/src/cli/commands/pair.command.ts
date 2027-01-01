@@ -32,7 +32,7 @@ export class PairCommand extends CommandRunner {
   ): Promise<void> {
     const { name, server, replace } = options;
 
-    const machine = await this.pairMachine.execute({
+    await this.pairMachine.execute({
       code: this.parseCode(args),
       name,
       serverUrl: server,
@@ -40,7 +40,7 @@ export class PairCommand extends CommandRunner {
     });
 
     process.stdout.write(
-      `Paired as "${machine.name}". Run "murr service install" to keep it online.\n`,
+      `Paired as "${name}". Run "murr service install" to keep it online.\n`,
     );
   }
 

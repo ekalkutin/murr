@@ -26,7 +26,7 @@ export class PairMachineUseCase {
     private readonly server: ServerConnection,
   ) {}
 
-  public async execute(params: PairMachineParams): Promise<Machine> {
+  public async execute(params: PairMachineParams): Promise<void> {
     const { code, name, serverUrl, replace } = params;
 
     const previous = replace
@@ -45,7 +45,6 @@ export class PairMachineUseCase {
     await this.saveOrUnpair(machine);
     // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
     if (previous) await this.unpairReplaced(previous);
-    return machine;
   }
 
   private async loadReplaced(): Promise<Machine | null> {

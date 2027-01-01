@@ -25,11 +25,11 @@ import {
 import { Public } from '../../../../shared/http/index.js';
 import {
   DisconnectReason,
-  MachineConnections,
   type MachineConnection,
 } from '../../application/ports/index.js';
 import {
   ConnectMachineUseCase,
+  DisconnectMachineUseCase,
   MarkMachineSeenUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -63,7 +63,7 @@ export class MachinesGateway
     private readonly connectMachine: ConnectMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
-    private readonly connections: MachineConnections,
+    private readonly disconnectMachine: DisconnectMachineUseCase,
   ) {}
 
   public handleConnection(socket: WebSocket): void {
@@ -107,7 +107,7 @@ export class MachinesGateway
       isOpen: () => socket.readyState === WebSocket.OPEN,
       close: (reason) => socket.close(closeCodes[reason]),
     };
-    socket.once('close', () => this.connections.remove(id, connection));
+    socket.once('close', () => this.disconnectMachine.execute(id, connection));
 
     const isConnected = await this.connectMachine.execute({
       id,

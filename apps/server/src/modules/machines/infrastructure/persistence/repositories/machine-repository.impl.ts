@@ -4,7 +4,10 @@ import { Database } from '../../../../../shared/database/index.js';
 import type { AccountId } from '../../../../../shared/kernel/index.js';
 import { MachineRepository } from '../../../application/ports/index.js';
 import { Machine } from '../../../domain/entities/index.js';
-import type { MachineId } from '../../../domain/value-objects/index.js';
+import type {
+  MachineId,
+  MachinePublicKey,
+} from '../../../domain/value-objects/index.js';
 
 @Injectable()
 export class MachineRepositoryImpl extends MachineRepository {
@@ -46,6 +49,16 @@ export class MachineRepositoryImpl extends MachineRepository {
   public override async findById(id: MachineId): Promise<Machine | null> {
     const row = await this.database.reader.orm.machines.Machine.where({
       id: id.value,
+    }).first();
+
+    return row ? Machine.reconstitute(row) : null;
+  }
+
+  public override async findByPublicKey(
+    publicKey: MachinePublicKey,
+  ): Promise<Machine | null> {
+    const row = await this.database.reader.orm.machines.Machine.where({
+      publicKey: publicKey.value,
     }).first();
 
     return row ? Machine.reconstitute(row) : null;

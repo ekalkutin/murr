@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { ServiceNotSupported } from '../application/exceptions/index.js';
-import { SystemService } from '../application/ports/index.js';
+import { ServiceNotSupported } from '../../application/exceptions/index.js';
+import { SystemService } from '../../application/ports/index.js';
 
 @Injectable()
 export class UnsupportedService extends SystemService {

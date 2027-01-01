@@ -44,6 +44,11 @@ const pair = (replace: boolean) =>
     replace,
   });
 
+const expectSaved = () =>
+  expect(pairingStore.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: machineId, name: 'new-pc' }),
+  );
+
 beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
@@ -75,15 +80,18 @@ it('does not unpair the previous machine when pairing fails', async () => {
 it('pairs even if the previous machine cannot be unpaired', async () => {
   server.unpair.mockRejectedValue(new Error('offline'));
 
-  expect((await pair(true)).id).toBe(machineId);
+  await pair(true);
+
+  expectSaved();
 });
 
 it('replaces a damaged pairing only when asked', async () => {
   pairingStore.load.mockRejectedValue(new PairingUnreadable('machine.json'));
 
   await expect(pair(false)).rejects.toThrow(PairingUnreadable);
-  expect((await pair(true)).id).toBe(machineId);
-  expect(pairingStore.save).toHaveBeenCalledOnce();
+  await pair(true);
+
+  expectSaved();
 });
 
 it('unpairs the new machine when its key cannot be saved', async () => {

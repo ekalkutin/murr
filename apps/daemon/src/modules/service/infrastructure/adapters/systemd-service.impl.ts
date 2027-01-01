@@ -6,10 +6,10 @@ import { promisify } from 'node:util';
 
 import { Injectable, Logger } from '@nestjs/common';
 
-import { ServiceFailed } from '../application/exceptions/index.js';
-import { SystemService } from '../application/ports/index.js';
-
-import { systemdUnit } from './systemd-unit.js';
+import { murrHome } from '../../../../shared/murr-home.js';
+import { ServiceFailed } from '../../application/exceptions/index.js';
+import { SystemService } from '../../application/ports/index.js';
+import { systemdUnit } from '../systemd/systemd-unit.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -45,11 +45,10 @@ export class SystemdService extends SystemService {
 
   private createUnit(): string {
     const [node = '', murr = ''] = process.argv;
-    const { MURR_HOME } = process.env;
 
     return systemdUnit({
       command: [node, murr, 'start'],
-      environment: { NO_COLOR: '1', ...(MURR_HOME && { MURR_HOME }) },
+      environment: { NO_COLOR: '1', MURR_HOME: murrHome() },
     });
   }
 

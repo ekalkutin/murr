@@ -11,7 +11,7 @@ import {
 import { DaemonLockImpl } from './adapters/daemon-lock.impl.js';
 import { PairingApiImpl } from './adapters/pairing-api.impl.js';
 import { PairingStoreImpl } from './adapters/pairing-store.impl.js';
-import { ServerConnectionImpl } from './connection/server-connection.impl.js';
+import { ServerConnectionImpl } from './adapters/server-connection.impl.js';
 
 export const INFRASTRUCTURE_PROVIDERS: Provider[] = [
   {

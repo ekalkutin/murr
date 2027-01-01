@@ -1,6 +1,9 @@
 import type { AccountId } from '../../../../shared/kernel/index.js';
 import type { Machine } from '../../domain/entities/index.js';
-import type { MachineId } from '../../domain/value-objects/index.js';
+import type {
+  MachineId,
+  MachinePublicKey,
+} from '../../domain/value-objects/index.js';
 
 export abstract class MachineRepository {
   public abstract save(machine: Machine): Promise<void>;
@@ -11,5 +14,8 @@ export abstract class MachineRepository {
   public abstract markSeen(id: MachineId, seenAt: Date): Promise<boolean>;
   public abstract delete(id: MachineId): Promise<void>;
   public abstract findById(id: MachineId): Promise<Machine | null>;
+  public abstract findByPublicKey(
+    publicKey: MachinePublicKey,
+  ): Promise<Machine | null>;
   public abstract findByOwner(ownerId: AccountId): Promise<Machine[]>;
 }

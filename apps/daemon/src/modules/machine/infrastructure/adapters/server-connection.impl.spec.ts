@@ -22,8 +22,8 @@ import {
 } from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
+import { ConnectionLost } from '../connection/connection-lost.exception.js';
 
-import { ConnectionLost } from './connection-lost.exception.js';
 import { ServerConnectionImpl } from './server-connection.impl.js';
 
 let server: WebSocketServer;

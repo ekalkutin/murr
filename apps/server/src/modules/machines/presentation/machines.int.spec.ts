@@ -175,6 +175,24 @@ it('pairs only one machine with a code', async () => {
   ]);
 });
 
+it('pairs a machine once when its daemon repeats the request', async () => {
+  const code = await createCode(owner);
+  const { publicKey } = generateKeyPairSync('ed25519');
+
+  const responses = await Promise.all([
+    pair(code, publicKey),
+    pair(code, publicKey),
+    pair(code, publicKey),
+  ]);
+  const machines = await Promise.all(
+    responses.map(async (response) =>
+      pairedMachineSchema.parse(await response.json()),
+    ),
+  );
+
+  expect(new Set(machines.map(({ machineId }) => machineId)).size).toBe(1);
+});
+
 it('rejects unknown and expired codes the same way', async () => {
   const expired = PairingCode.reconstitute({
     value: 'EXPR-2222',

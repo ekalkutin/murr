@@ -3,6 +3,7 @@ import type { Provider } from '@nestjs/common';
 import {
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,
+  DisconnectMachineUseCase,
   ListMachinesUseCase,
   MarkMachineSeenUseCase,
   PairMachineUseCase,
@@ -13,6 +14,7 @@ import {
 export const APPLICATION_PROVIDERS: Provider[] = [
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,
+  DisconnectMachineUseCase,
   ListMachinesUseCase,
   MarkMachineSeenUseCase,
   PairMachineUseCase,

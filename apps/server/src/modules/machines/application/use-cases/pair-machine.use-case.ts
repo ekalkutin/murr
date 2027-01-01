@@ -7,6 +7,7 @@ import type {
 
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import { Machine } from '../../domain/entities/index.js';
+import { MachinePublicKey } from '../../domain/value-objects/index.js';
 import { PairingCodeInvalid } from '../exceptions/index.js';
 import { MachineRepository, PairingCodeRepository } from '../ports/index.js';
 
@@ -23,7 +24,8 @@ export class PairMachineUseCase {
 
     return this.unitOfWork.run(async () => {
       const pairingCode = await this.pairingCodes.take(code);
-      if (!pairingCode || pairingCode.isExpired) throw new PairingCodeInvalid();
+      if (!pairingCode) return this.findPaired(publicKey);
+      if (pairingCode.isExpired) throw new PairingCodeInvalid();
 
       const { ownerId } = pairingCode;
       const machine = Machine.create({ ownerId, name, publicKey });
@@ -31,5 +33,15 @@ export class PairMachineUseCase {
 
       return { machineId: machine.id.value };
     });
+  }
+
+  /** Daemon повторяет запрос, если не дождался ответа, а код уже потрачен. */
+  private async findPaired(publicKey: string): Promise<PairedMachineDto> {
+    const machine = await this.machines.findByPublicKey(
+      new MachinePublicKey(publicKey),
+    );
+    if (!machine) throw new PairingCodeInvalid();
+
+    return { machineId: machine.id.value };
   }
 }

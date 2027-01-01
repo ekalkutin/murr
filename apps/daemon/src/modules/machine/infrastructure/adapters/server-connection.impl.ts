@@ -26,11 +26,10 @@ import {
 import { MachineUnpaired } from '../../application/exceptions/index.js';
 import { ServerConnection } from '../../application/ports/index.js';
 import type { Machine } from '../../domain/entities/index.js';
-import { webSocketUrl } from '../server-url.js';
-
-import { ConnectionLost } from './connection-lost.exception.js';
-import { reconnect } from './reconnect.js';
-import { ServerSocket } from './server-socket.js';
+import { ConnectionLost } from '../connection/connection-lost.exception.js';
+import { reconnect } from '../connection/reconnect.js';
+import { ServerSocket } from '../connection/server-socket.js';
+import { webSocketUrl } from '../connection/server-url.js';
 
 const UNPAIR_TIMEOUT_MS = 15_000;
 

@@ -7,9 +7,9 @@ import {
   MachineHeartbeat,
 } from '@murr/contracts/server/machines';
 
-import type { MachineConnections } from '../../application/ports/index.js';
 import type {
   ConnectMachineUseCase,
+  DisconnectMachineUseCase,
   MarkMachineSeenUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -23,7 +23,7 @@ const connect = () => {
     { execute: async () => true } as unknown as ConnectMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
-    { remove: () => {} } as unknown as MachineConnections,
+    { execute: () => {} } as unknown as DisconnectMachineUseCase,
   );
   const terminate = vi.fn<() => void>();
   const socket = {
