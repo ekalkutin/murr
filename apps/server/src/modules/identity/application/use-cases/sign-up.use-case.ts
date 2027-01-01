@@ -4,6 +4,7 @@ import type { AccountDto, SignUpDto } from '@murr/contracts/server/identity';
 
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import { Account } from '../../domain/entities/index.js';
+import { Email } from '../../domain/value-objects/index.js';
 import { EmailAlreadyTaken } from '../exceptions/index.js';
 import { toAccountDto } from '../mappers/index.js';
 import { AccountRepository, PasswordHasher } from '../ports/index.js';
@@ -17,7 +18,8 @@ export class SignUpUseCase {
   ) {}
 
   public async execute(dto: SignUpDto): Promise<AccountDto> {
-    const { email, password } = dto;
+    const { password } = dto;
+    const email = new Email(dto.email);
 
     const existing = await this.accounts.findByEmail(email);
     if (existing) throw new EmailAlreadyTaken();

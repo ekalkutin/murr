@@ -27,8 +27,6 @@ export default {
     emailAlreadyTaken: 'This email already has an account.',
   },
   machines: {
-    pairingCodeInvalid: 'The code is wrong, expired or already used.',
-    machineKeyInvalid: 'The machine sent an invalid key.',
     machineNotFound: 'This machine is already unpaired.',
   },
 } satisfies Texts;

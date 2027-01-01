@@ -1,4 +1,4 @@
-import type { HttpStatus } from '@nestjs/common';
+import type { ExceptionKind } from './exception-kind.js';
 
 export type ErrorParams = Readonly<Record<string, string | number>>;
 
@@ -10,7 +10,7 @@ export interface ExceptionOptions extends ErrorOptions {
 export abstract class BaseException<
   Code extends string = string,
 > extends Error {
-  abstract readonly status: HttpStatus;
+  abstract readonly kind: ExceptionKind;
   readonly params?: ErrorParams;
 
   constructor(

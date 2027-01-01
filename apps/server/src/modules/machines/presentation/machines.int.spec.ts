@@ -27,6 +27,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { createApp } from '../../../../test/create-app.js';
+import { Database } from '../../../shared/database/index.js';
 import { UnitOfWork } from '../../../shared/kernel/index.js';
 import {
   MachineRepository,
@@ -224,6 +225,24 @@ it('accepts only Ed25519 keys and does not waste the code', async () => {
     code: MachinesErrorCode.MachineKeyInvalid,
   });
   expect((await pair(code)).status).toBe(201);
+});
+
+it('reports a corrupted stored key as a server fault', async () => {
+  const victim = await signUp('corrupted@example.com');
+  await app.get(UnitOfWork).run(async () => {
+    await app.get(Database).writer.orm.machines.Machine.create({
+      ownerId: victim.id,
+      name: 'Corrupted',
+      publicKey: 'not a key',
+    });
+  });
+
+  const response = await requestMachines(victim);
+
+  expect(response.status).toBe(500);
+  expect(await response.json()).toMatchObject({
+    code: 'INTERNAL_SERVER_ERROR',
+  });
 });
 
 it('requires a session from people', async () => {

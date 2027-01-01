@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { Database } from '../../../../../shared/database/index.js';
+import {
+  Database,
+  restoreAggregate,
+} from '../../../../../shared/database/index.js';
 import type { AccountId } from '../../../../../shared/kernel/index.js';
 import { MachineRepository } from '../../../application/ports/index.js';
 import { Machine } from '../../../domain/entities/index.js';
@@ -51,7 +54,7 @@ export class MachineRepositoryImpl extends MachineRepository {
       id: id.value,
     }).first();
 
-    return row ? Machine.reconstitute(row) : null;
+    return row ? restoreAggregate(() => Machine.reconstitute(row)) : null;
   }
 
   public override async findByPublicKey(
@@ -61,7 +64,7 @@ export class MachineRepositoryImpl extends MachineRepository {
       publicKey: publicKey.value,
     }).first();
 
-    return row ? Machine.reconstitute(row) : null;
+    return row ? restoreAggregate(() => Machine.reconstitute(row)) : null;
   }
 
   public override async findByOwner(ownerId: AccountId): Promise<Machine[]> {
@@ -71,6 +74,6 @@ export class MachineRepositoryImpl extends MachineRepository {
       .orderBy((machine) => machine.id.asc())
       .all();
 
-    return rows.map((row) => Machine.reconstitute(row));
+    return rows.map((row) => restoreAggregate(() => Machine.reconstitute(row)));
   }
 }

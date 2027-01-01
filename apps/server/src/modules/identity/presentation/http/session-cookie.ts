@@ -9,6 +9,12 @@ import { AccountId } from '../../../../shared/kernel/index.js';
 
 const cookieName = 'murr_session';
 
+type SessionToken = {
+  sub: string;
+  iat: number;
+  exp: number;
+};
+
 /** Сессия хранится в JWT внутри cookie, недоступной скриптам. */
 @Injectable()
 export class SessionCookie {
@@ -31,13 +37,33 @@ export class SessionCookie {
     response.clearCookie(cookieName, this.cookieOptions);
   }
 
-  public async findAccountId(request: Request): Promise<AccountId | null> {
+  /** Находит аккаунт по cookie и продлевает сессию, если прошла половина её срока. */
+  public async authenticate(
+    request: Request,
+    response: Response,
+  ): Promise<AccountId | null> {
+    const session = await this.read(request);
+    if (!session) return null;
+
+    const { accountId, renewAt } = session;
+    if (Date.now() > renewAt) await this.set(response, accountId.value);
+
+    return accountId;
+  }
+
+  private async read(
+    request: Request,
+  ): Promise<{ accountId: AccountId; renewAt: number } | null> {
     const token = parseCookie(request.headers.cookie ?? '')[cookieName];
     if (!token) return null;
 
     try {
-      const { sub } = await this.jwt.verifyAsync<{ sub: string }>(token);
-      return new AccountId(sub);
+      const { sub, iat, exp } = await this.jwt.verifyAsync<SessionToken>(token);
+      const middleSeconds = (iat + exp) / 2;
+      return {
+        accountId: new AccountId(sub),
+        renewAt: middleSeconds * 1000,
+      };
     } catch {
       return null;
     }

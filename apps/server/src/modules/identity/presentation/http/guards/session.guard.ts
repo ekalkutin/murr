@@ -4,6 +4,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Response } from 'express';
 
 import {
   IS_PUBLIC_KEY,
@@ -26,8 +27,12 @@ export class SessionGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const accountId = await this.sessionCookie.findAccountId(request);
+    const http = context.switchToHttp();
+    const request = http.getRequest<AuthenticatedRequest>();
+    const accountId = await this.sessionCookie.authenticate(
+      request,
+      http.getResponse<Response>(),
+    );
     if (!accountId) throw new Unauthenticated();
 
     request.accountId = accountId;
