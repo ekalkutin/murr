@@ -26,8 +26,10 @@ const NotificationCard: React.FC<Props> = (props) => {
       <CardContent className='grid gap-4'>
         <CardTitle>{t('ready', { version })}</CardTitle>
         <div className='flex flex-wrap gap-2'>
-          <Button onClick={onInstall}>{t('install')}</Button>
-          <Button variant='ghost' onClick={onDismiss}>
+          <Button size='lg' onClick={onInstall}>
+            {t('install')}
+          </Button>
+          <Button size='lg' variant='ghost' onClick={onDismiss}>
             {t('later')}
           </Button>
         </div>

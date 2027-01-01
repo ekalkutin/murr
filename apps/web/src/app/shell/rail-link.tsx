@@ -26,13 +26,15 @@ export const RailLink: React.FC<Props> = (props) => {
           <NavLink
             to={to}
             aria-label={label}
-            className='grid size-11 place-items-center rounded-md text-muted-foreground transition-colors md:size-9 pointer-coarse:size-11 hover:bg-sidebar-accent hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground'
+            className='grid size-11 place-items-center rounded-md text-navigation transition-colors duration-120 ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-description'
           />
         }
       >
-        <Icon className='size-5' strokeWidth={1.65} />
+        <Icon className='size-5' />
       </TooltipTrigger>
-      <TooltipContent side='right'>{label}</TooltipContent>
+      <TooltipContent side='right' sideOffset={10}>
+        {label}
+      </TooltipContent>
     </Tooltip>
   );
 };

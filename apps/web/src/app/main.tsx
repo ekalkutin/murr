@@ -36,7 +36,7 @@ createRoot(document.getElementById('root')!).render(
       defaultTheme={Theme.Dark}
       storageKey='murr-theme'
     >
-      <TooltipProvider>
+      <TooltipProvider delay={150}>
         <PlatformProvider value={platform}>
           <StoreProvider store={store}>
             <LanguageProvider>

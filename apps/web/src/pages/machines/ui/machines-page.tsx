@@ -1,33 +1,39 @@
-import { MonitorIcon } from 'lucide-react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import type React from 'react';
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-} from '@murr/ui/primitives/empty';
+import { Spinner } from '@murr/ui/primitives/spinner';
 
+import { useGetWorkspacesQuery } from '../../../shared/api';
 import { useMessages } from '../../../shared/i18n';
-import { pageTitle } from '../../../shared/lib';
+import { Page } from '../../../shared/ui';
+import { useGetMachinesQuery } from '../api/machines-api';
+
+import { WorkspaceMachines } from './workspace-machines';
+
+const POLLING_INTERVAL_MS = 3000;
 
 export const MachinesPage: React.FC = () => {
   const t = useMessages('machinesPage');
+  const { data: workspaces, isError: workspacesFailed } =
+    useGetWorkspacesQuery();
+  const workspaceId = workspaces?.[0]?.id;
+  const { data: machines, isError: machinesFailed } = useGetMachinesQuery(
+    workspaceId ? { workspaceId } : skipToken,
+    { pollingInterval: POLLING_INTERVAL_MS, refetchOnMountOrArgChange: true },
+  );
+
+  if (workspaceId && machines)
+    return <WorkspaceMachines workspaceId={workspaceId} machines={machines} />;
 
   return (
-    <Empty className='overflow-y-auto'>
-      <title>{pageTitle(t('title'))}</title>
-      <EmptyMedia className='text-muted-foreground'>
-        <MonitorIcon className='size-10' strokeWidth={1.5} />
-      </EmptyMedia>
-      <EmptyHeader>
-        <h1 className='text-2xl font-semibold tracking-[-0.03em]'>
-          {t('emptyTitle')}
-        </h1>
-        <EmptyDescription className='text-[15px]'>
-          {t('emptyDescription')}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <Page title={t('title')}>
+      {workspacesFailed || machinesFailed ? (
+        <p role='alert' className='m-auto p-6 text-sm text-destructive'>
+          {t('loadFailed')}
+        </p>
+      ) : (
+        <Spinner className='m-auto' />
+      )}
+    </Page>
   );
 };

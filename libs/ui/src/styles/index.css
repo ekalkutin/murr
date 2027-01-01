@@ -3,5 +3,9 @@
 @import './palette.css';
 @import './tokens.css';
 @import './base.css';
+@import './popups.css';
+@import './dialogs.css';
+@import './fields.css';
+@import './items.css';
 
 @source '../';

@@ -15,7 +15,7 @@ export const Rail: React.FC = () => {
   return (
     <nav
       aria-label={t('sections')}
-      className='order-last flex items-center justify-around gap-1 py-1.5 md:order-none md:flex-col md:justify-start md:pt-1 md:pb-3'
+      className='col-span-full row-start-3 flex items-center justify-around gap-1 py-1.5 md:col-span-1 md:row-start-2 md:flex-col md:justify-start md:pt-1 md:pb-2'
     >
       <RailLink to={Routes.Agents} label={t('agents')} icon={BotIcon} />
       <RailLink to={Routes.Machines} label={t('machines')} icon={MonitorIcon} />

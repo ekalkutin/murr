@@ -8,15 +8,15 @@ import { useMessages } from '../../../shared/i18n';
 
 export const ThemeSelect: React.FC = () => {
   const { theme = Theme.System, setTheme } = useTheme();
-  const t = useMessages('themeSwitch');
+  const t = useMessages('settingsPage');
 
   return (
     <SettingSelect
       label={t('theme')}
       options={{
-        [Theme.Light]: t('light'),
-        [Theme.Dark]: t('dark'),
-        [Theme.System]: t('system'),
+        [Theme.Light]: t('lightTheme'),
+        [Theme.Dark]: t('darkTheme'),
+        [Theme.System]: t('systemSetting'),
       }}
       value={theme}
       onValueChange={setTheme}

@@ -5,15 +5,15 @@ import { ThemeToggle } from '@murr/ui/components/theme-toggle';
 import { useMessages } from '../../../shared/i18n';
 
 export const ThemeSwitch: React.FC = () => {
-  const t = useMessages('themeSwitch');
+  const t = useMessages('authPage');
 
   return (
     <ThemeToggle
       labels={{
         theme: t('theme'),
-        light: t('light'),
-        dark: t('dark'),
-        system: t('system'),
+        light: t('lightTheme'),
+        dark: t('darkTheme'),
+        system: t('systemTheme'),
       }}
     />
   );

@@ -30,7 +30,7 @@ export const LanguageWheelItem: React.FC<Props> = (props) => {
       disabled={hidden}
       tabIndex={selected ? 0 : -1}
       lang={system ? undefined : value}
-      className='absolute inset-x-0 top-2/5 h-11 w-full rounded-control border-0 text-2xl font-semibold tracking-[-0.03em] transition-[transform,opacity] duration-240 ease-wheel hover:bg-transparent focus-visible:-outline-offset-2! dark:hover:bg-transparent'
+      className='absolute inset-x-0 top-2/5 h-11 w-full text-foreground rounded-control border-0 text-2xl font-semibold tracking-[-0.03em] transition-[transform,opacity] duration-240 ease-wheel hover:bg-transparent focus-visible:-outline-offset-1! dark:hover:bg-transparent'
       style={{
         transform: `translateY(${offset * 100}%)`,
         opacity: selected ? 1 : hidden ? 0 : 0.65,

@@ -1,0 +1,64 @@
+[data-slot='dialog-overlay'],
+[data-slot='alert-dialog-overlay'] {
+  background: var(--dialog-overlay);
+  backdrop-filter: blur(4px);
+}
+
+[data-slot='dialog-content'],
+[data-slot='alert-dialog-content'] {
+  width: min(460px, calc(100% - 2rem));
+  max-width: none;
+  gap: 16px;
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-2xl);
+  background: var(--background);
+  padding: 24px;
+  box-shadow: none;
+}
+
+[data-slot='dialog-title'],
+[data-slot='alert-dialog-title'] {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+[data-slot='dialog-description'],
+[data-slot='alert-dialog-description'] {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+[data-slot='alert-dialog-header']:has([data-slot='alert-dialog-media']) {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  place-items: start;
+  gap: 8px 16px;
+  text-align: start;
+}
+
+[data-slot='alert-dialog-media'] {
+  grid-row: span 2;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--destructive-surface);
+  color: var(--destructive);
+}
+
+[data-slot='alert-dialog-media'] + [data-slot='alert-dialog-title'] {
+  grid-column: 2;
+  padding-top: 6px;
+}
+
+[data-slot='dialog-footer'],
+[data-slot='alert-dialog-footer'] {
+  flex-direction: row;
+  justify-content: flex-end;
+  margin: 8px -24px -24px;
+  border-color: var(--dialog-border);
+  border-radius: 0;
+  background: none;
+  padding: 16px 24px;
+}

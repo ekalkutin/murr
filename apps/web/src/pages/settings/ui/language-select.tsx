@@ -17,7 +17,7 @@ export const LanguageSelect: React.FC = () => {
   return (
     <SettingSelect
       label={t('language')}
-      options={{ ...languageNames, [systemLanguage]: t('systemLanguage') }}
+      options={{ ...languageNames, [systemLanguage]: t('systemSetting') }}
       value={preference ?? systemLanguage}
       onValueChange={(value) => startTransition(() => setLanguage(value))}
     />
