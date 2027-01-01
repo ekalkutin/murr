@@ -41,7 +41,10 @@ export class UninstallServiceCommand extends CommandRunner {
   subCommands: [InstallServiceCommand, UninstallServiceCommand],
 })
 export class ServiceCommand extends CommandRunner {
-  public override async run(): Promise<void> {
+  public override async run([unknownCommand]: string[]): Promise<void> {
+    if (unknownCommand)
+      this.command.error(`error: unknown command '${unknownCommand}'`);
+
     this.command.help();
   }
 }

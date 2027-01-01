@@ -1,0 +1,17 @@
+// use prisma-8
+
+namespace machines {
+  model Machine {
+    id          Uuid                 @id @onCreate(uuid(7))
+    workspaceId Uuid
+    ownerId     Uuid
+    name        String
+    publicKey   String
+    lastSeenAt  DateTime?
+    createdAt   DateTime             @default(now())
+    workspace   workspaces.Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+    owner       identity.Account     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+    @@map("machine")
+  }
+}

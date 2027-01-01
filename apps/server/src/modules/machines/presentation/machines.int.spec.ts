@@ -1,0 +1,293 @@
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { once } from 'node:events';
+
+import type { INestApplication } from '@nestjs/common';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { z } from 'zod';
+
+import { accountSchema, IdentityApi } from '@murr/contracts/server/identity';
+import {
+  createdPairingCodeSchema,
+  DaemonEvent,
+  machineAuthenticationText,
+  MachineCloseCode,
+  MachinesApi,
+  machineSchema,
+  MachinesErrorCode,
+  MachineStatus,
+  pairedMachineSchema,
+  ServerEvent,
+  serverEventSchema,
+  type DaemonEventDto,
+  type MachineDto,
+} from '@murr/contracts/server/machines';
+import {
+  WorkspacesApi,
+  workspaceSchema,
+  WorkspacesErrorCode,
+} from '@murr/contracts/server/workspaces';
+
+import { createApp } from '../../../../test/create-app.js';
+import { API_PREFIX } from '../../../shared/http/index.js';
+import { UnitOfWork } from '../../../shared/kernel/index.js';
+import {
+  MachineRepository,
+  PairingCodeRepository,
+} from '../application/ports/index.js';
+import { PairingCode } from '../domain/entities/index.js';
+
+type Owner = Readonly<{ cookie: string; id: string; workspaceId: string }>;
+
+let app: INestApplication;
+let url: string;
+let owner: Owner;
+let stranger: Owner;
+
+const request = (
+  method: string,
+  path: string,
+  { cookie = '', body }: { cookie?: string; body?: object } = {},
+): Promise<Response> =>
+  fetch(`${url}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', cookie },
+    body: body && JSON.stringify(body),
+  });
+
+const signUp = async (email: string): Promise<Owner> => {
+  const response = await request('POST', IdentityApi.SignUp, {
+    body: { email, password: 'correct horse' },
+  });
+  const cookie = response.headers.getSetCookie()[0]!.split(';')[0]!;
+  const { id } = accountSchema.parse(await response.json());
+  const workspaces = await request('GET', WorkspacesApi.List, { cookie });
+  const [workspace] = z.array(workspaceSchema).parse(await workspaces.json());
+
+  return { cookie, id, workspaceId: workspace!.id };
+};
+
+const createCode = async ({ cookie, workspaceId }: Owner): Promise<string> => {
+  const response = await request('POST', MachinesApi.CreatePairingCode, {
+    cookie,
+    body: { workspaceId },
+  });
+
+  return createdPairingCodeSchema.parse(await response.json()).code;
+};
+
+const pair = (
+  code: string,
+  publicKey: KeyObject = generateKeyPairSync('ed25519').publicKey,
+): Promise<Response> =>
+  request('POST', MachinesApi.Pair, {
+    body: {
+      code,
+      name: 'home-pc',
+      publicKey: publicKey
+        .export({ type: 'spki', format: 'der' })
+        .toString('base64'),
+    },
+  });
+
+const pairMachine = async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const response = await pair(await createCode(owner), publicKey);
+  const { machineId } = pairedMachineSchema.parse(await response.json());
+
+  return { id: machineId, privateKey };
+};
+
+const requestMachines = ({ cookie, workspaceId }: Owner): Promise<Response> =>
+  request('GET', `${MachinesApi.List}?workspaceId=${workspaceId}`, { cookie });
+
+const listMachines = async (account: Owner): Promise<MachineDto[]> =>
+  z.array(machineSchema).parse(await (await requestMachines(account)).json());
+
+const statusOf = async (id: string) =>
+  (await listMachines(owner)).find((machine) => machine.id === id)?.status;
+
+const unpair = (id: string, { cookie }: Owner): Promise<Response> =>
+  request('DELETE', MachinesApi.Unpair.replace(':machineId', id), { cookie });
+
+const receive = async (socket: WebSocket) => {
+  const [data] = await once(socket, 'message');
+  return serverEventSchema.parse(JSON.parse(String(data)));
+};
+
+const send = (socket: WebSocket, event: DaemonEventDto) =>
+  socket.send(JSON.stringify(event));
+
+/** Отвечает на вызов сервера ключом `privateKey`. */
+const connect = async (
+  machineId: string,
+  privateKey: KeyObject,
+): Promise<WebSocket> => {
+  const socket = new WebSocket(
+    `${url.replace('http', 'ws')}/${API_PREFIX}${MachinesApi.Connect}`,
+  );
+  const challenge = await receive(socket);
+  if (challenge.event !== ServerEvent.Challenge)
+    throw new Error(`Unexpected ${challenge.event}`);
+
+  const text = machineAuthenticationText(machineId, challenge.data.nonce);
+  const signature = sign(null, Buffer.from(text), privateKey);
+  send(socket, {
+    event: DaemonEvent.Authenticate,
+    data: { machineId, signature: signature.toString('base64') },
+  });
+
+  return socket;
+};
+
+const closeCode = async (socket: WebSocket): Promise<number> => {
+  const [code] = await once(socket, 'close');
+  return code;
+};
+
+beforeAll(async () => {
+  app = await createApp();
+  url = await app.getUrl();
+  owner = await signUp('owner@example.com');
+  stranger = await signUp('stranger@example.com');
+});
+
+afterAll(() => app?.close());
+
+it('pairs a machine with the account that created the code', async () => {
+  const { id } = await pairMachine();
+
+  expect(await listMachines(owner)).toContainEqual({
+    id,
+    name: 'home-pc',
+    status: MachineStatus.Offline,
+    lastSeenAt: null,
+  });
+  expect(await listMachines(stranger)).toEqual([]);
+  expect(
+    await listMachines({ ...stranger, workspaceId: owner.workspaceId }),
+  ).toEqual([]);
+});
+
+it('pairs only one machine with a code', async () => {
+  const code = await createCode(owner);
+
+  const responses = await Promise.all([pair(code), pair(code), pair(code)]);
+
+  expect(responses.map(({ status }) => status).toSorted()).toEqual([
+    201, 404, 404,
+  ]);
+});
+
+it('rejects unknown and expired codes the same way', async () => {
+  const expired = PairingCode.reconstitute({
+    value: 'EXPR-2222',
+    workspaceId: owner.workspaceId,
+    ownerId: owner.id,
+    expiresAt: new Date(Date.now() - 1),
+  });
+  await app
+    .get(UnitOfWork)
+    .run(() => app.get(PairingCodeRepository).save(expired));
+
+  for (const code of [expired.value, 'NNNN-2222']) {
+    const response = await pair(code);
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      code: MachinesErrorCode.PairingCodeInvalid,
+    });
+  }
+});
+
+it('accepts only Ed25519 keys and does not waste the code', async () => {
+  const code = await createCode(owner);
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+
+  const response = await pair(code, publicKey);
+
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({
+    code: MachinesErrorCode.MachineKeyInvalid,
+  });
+  expect((await pair(code)).status).toBe(201);
+});
+
+it('does not create codes for a foreign workspace', async () => {
+  const response = await request('POST', MachinesApi.CreatePairingCode, {
+    cookie: stranger.cookie,
+    body: { workspaceId: owner.workspaceId },
+  });
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toMatchObject({
+    code: WorkspacesErrorCode.WorkspaceNotFound,
+  });
+});
+
+it('requires a session from people', async () => {
+  const anonymous = { ...owner, cookie: '' };
+
+  expect((await unpair(crypto.randomUUID(), anonymous)).status).toBe(401);
+  expect((await requestMachines(anonymous)).status).toBe(401);
+});
+
+it('shows a machine online while its daemon is connected', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  expect(await receive(socket)).toEqual({ event: ServerEvent.Authenticated });
+  expect(await statusOf(id)).toBe(MachineStatus.Online);
+
+  const pong = receive(socket);
+  send(socket, { event: DaemonEvent.Ping });
+  expect(await pong).toEqual({ event: ServerEvent.Pong });
+
+  socket.close();
+  await vi.waitFor(async () =>
+    expect(await listMachines(owner)).toContainEqual({
+      id,
+      name: 'home-pc',
+      status: MachineStatus.Offline,
+      lastSeenAt: expect.any(String),
+    }),
+  );
+});
+
+it('does not let in a machine with a wrong key', async () => {
+  const { id } = await pairMachine();
+  const { privateKey } = generateKeyPairSync('ed25519');
+
+  const socket = await connect(id, privateKey);
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await statusOf(id)).toBe(MachineStatus.Offline);
+});
+
+it('disconnects an unpaired machine and does not let it back', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+
+  expect((await unpair(id, stranger)).status).toBe(404);
+  expect(await statusOf(id)).toBe(MachineStatus.Online);
+
+  const closed = closeCode(socket);
+  expect((await unpair(id, owner)).status).toBe(204);
+
+  expect(await closed).toBe(MachineCloseCode.Unpaired);
+  expect(await statusOf(id)).toBeUndefined();
+  expect(await closeCode(await connect(id, privateKey))).toBe(
+    MachineCloseCode.Unpaired,
+  );
+});
+
+it('does not tell a machine it is unpaired when the check itself fails', async () => {
+  const { id, privateKey } = await pairMachine();
+  vi.spyOn(app.get(MachineRepository), 'findById').mockRejectedValueOnce(
+    new Error('database is down'),
+  );
+
+  const socket = await connect(id, privateKey);
+
+  expect(await closeCode(socket)).not.toBe(MachineCloseCode.Unpaired);
+});

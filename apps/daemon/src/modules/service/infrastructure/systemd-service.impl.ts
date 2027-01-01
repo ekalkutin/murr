@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -72,12 +72,33 @@ export class SystemdService extends SystemService {
 
   /** Без linger служба ждёт входа пользователя и останавливается после выхода. */
   private async allowRunningWithoutLogin(): Promise<void> {
+    // Без имени loginctl ищет сессию systemd, а у терминала WSL её нет.
+    const { username } = userInfo();
+
     try {
-      await execFileAsync('loginctl', ['--no-ask-password', 'enable-linger']);
+      await execFileAsync('loginctl', [
+        '--no-ask-password',
+        'enable-linger',
+        username,
+      ]);
     } catch {
+      if (await this.canRunWithoutLogin(username)) return;
+
       this.logger.warn(
-        'The machine will be online only while you are logged in. To change that, run: sudo loginctl enable-linger "$USER"',
+        `The machine will be online only while you are logged in. To change that, run: sudo loginctl enable-linger ${username}`,
       );
     }
+  }
+
+  private async canRunWithoutLogin(username: string): Promise<boolean> {
+    return execFileAsync('loginctl', [
+      'show-user',
+      username,
+      '--property=Linger',
+      '--value',
+    ]).then(
+      ({ stdout }) => stdout.trim() === 'yes',
+      () => false,
+    );
   }
 }

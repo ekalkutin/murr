@@ -1,3 +1,4 @@
+export { API_PREFIX } from './api-prefix.js';
 export type { AuthenticatedRequest } from './authenticated-request.js';
 export * from './decorators/index.js';
 export * from './exceptions/index.js';

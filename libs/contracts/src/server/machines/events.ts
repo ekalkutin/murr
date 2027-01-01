@@ -21,10 +21,15 @@ export const DaemonEvent = {
   Ping: 'ping',
 } as const;
 
+export const authenticateMachineSchema = z.object({
+  machineId: z.uuid(),
+  signature: z.base64(),
+});
+
 export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.Authenticate),
-    data: z.object({ machineId: z.uuid(), signature: z.base64() }),
+    data: authenticateMachineSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Ping) }),
 ]);

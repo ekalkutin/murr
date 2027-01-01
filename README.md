@@ -22,7 +22,7 @@ pnpm --filter @murr/daemon daemon start
 
 `service install` вместо `start` включает автозапуск в Linux, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`.
 
-Сервер пока не выдаёт коды и не принимает подключения daemon.
+Команду `pair` с готовым кодом показывает страница «Машины», кнопка «Добавить машину».
 
 ## Сервер
 

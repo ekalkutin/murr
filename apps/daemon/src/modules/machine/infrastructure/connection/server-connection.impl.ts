@@ -14,6 +14,7 @@ import {
 
 import {
   DaemonEvent,
+  MachineHeartbeat,
   MachinesApi,
   ServerEvent,
   type ServerEventDto,
@@ -26,9 +27,6 @@ import { webSocketUrl } from '../server-url.js';
 import { ConnectionLost } from './connection-lost.exception.js';
 import { reconnect } from './reconnect.js';
 import { ServerSocket } from './server-socket.js';
-
-const PING_INTERVAL_MS = 30_000;
-const SILENCE_LIMIT_MS = 45_000;
 
 @Injectable()
 export class ServerConnectionImpl extends ServerConnection {
@@ -57,7 +55,7 @@ export class ServerConnectionImpl extends ServerConnection {
       socket.events
         .pipe(
           timeout({
-            each: SILENCE_LIMIT_MS,
+            each: MachineHeartbeat.silenceLimitMs,
             with: () => throwError(() => new ConnectionLost()),
           }),
           mergeMap((event) => this.handle(event, socket, machine)),
@@ -89,7 +87,7 @@ export class ServerConnectionImpl extends ServerConnection {
   }
 
   private sendPings(socket: ServerSocket): Observable<never> {
-    return interval(PING_INTERVAL_MS).pipe(
+    return interval(MachineHeartbeat.pingIntervalMs).pipe(
       tap(() => socket.send({ event: DaemonEvent.Ping })),
       ignoreElements(),
     );

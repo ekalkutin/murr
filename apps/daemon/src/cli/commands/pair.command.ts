@@ -2,11 +2,12 @@ import { hostname } from 'node:os';
 
 import { Command, CommandRunner, Option } from 'nest-commander';
 
-import { pairMachineSchema } from '@murr/contracts/server/machines';
+import {
+  DEFAULT_SERVER_URL,
+  pairMachineSchema,
+} from '@murr/contracts/server/machines';
 
 import { PairMachineUseCase } from '../../modules/machine/index.js';
-
-const DEFAULT_SERVER_URL = 'https://app.murr.run';
 
 const { code: codeSchema, name: nameSchema } = pairMachineSchema.shape;
 

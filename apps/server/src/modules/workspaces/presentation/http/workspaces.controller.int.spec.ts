@@ -1,11 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { IdentityApi } from '@murr/contracts/server/identity';
 import { WorkspacesApi } from '@murr/contracts/server/workspaces';
 
-import { AppModule } from '../../../../app.module.js';
+import { createApp } from '../../../../../test/create-app.js';
 import { WorkspaceRepository } from '../../application/ports/index.js';
 
 const password = 'correct horse';
@@ -13,11 +12,7 @@ let app: INestApplication;
 let url: string;
 
 beforeEach(async () => {
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
-  app = module.createNestApplication({ logger: false });
-  await app.listen(0, '127.0.0.1');
+  app = await createApp();
   url = await app.getUrl();
 });
 
