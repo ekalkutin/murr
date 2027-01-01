@@ -12,6 +12,18 @@
 
 Сборки Desktop лежат в `apps/desktop/build`. Кеш `make:win` хранится в `%TEMP%\MurrBuild`, его можно удалить.
 
+## Daemon
+
+```sh
+pnpm nx build @murr/daemon
+pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
+pnpm --filter @murr/daemon daemon start
+```
+
+`service install` вместо `start` включает автозапуск в Linux, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`.
+
+Сервер пока не выдаёт коды и не принимает подключения daemon.
+
 ## Сервер
 
 Перед первым запуском скопируйте `.env.example` в `.env` и заполните `JWT_SECRET`.

@@ -1,0 +1,165 @@
+import { createPublicKey, verify } from 'node:crypto';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+
+import { Logger } from '@nestjs/common';
+import type { Subscription } from 'rxjs';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
+
+import {
+  DaemonEvent,
+  daemonEventSchema,
+  machineAuthenticationText,
+  MachineCloseCode,
+  ServerEvent,
+  type ServerEventDto,
+} from '@murr/contracts/server/machines';
+
+import { MachineUnpaired } from '../../application/exceptions/index.js';
+import { Machine } from '../../domain/entities/index.js';
+import { MachineKey } from '../../domain/value-objects/index.js';
+
+import { ServerConnectionImpl } from './server-connection.impl.js';
+
+let server: WebSocketServer;
+let machine: Machine;
+let subscription: Subscription | undefined;
+
+beforeEach(async () => {
+  Logger.overrideLogger(false);
+  server = new WebSocketServer({ port: 0, path: '/api/machines/connect' });
+  await once(server, 'listening');
+
+  const { port } = server.address() as AddressInfo;
+  machine = new Machine({
+    id: crypto.randomUUID(),
+    name: 'home-pc',
+    serverUrl: `http://localhost:${port}`,
+    key: MachineKey.generate(),
+  });
+});
+
+afterEach(() => {
+  subscription?.unsubscribe();
+  vi.useRealTimers();
+  for (const client of server.clients) client.terminate();
+  server.close();
+});
+
+const connect = async () => {
+  const onOnline = vi.fn<() => void>();
+  const onError = vi.fn<(error: unknown) => void>();
+  subscription = new ServerConnectionImpl()
+    .connect(machine)
+    .subscribe({ next: onOnline, error: onError });
+  const [socket] = (await once(server, 'connection')) as [ServerSideSocket];
+
+  return { onError, onOnline, socket };
+};
+
+const send = (socket: ServerSideSocket, event: ServerEventDto) =>
+  socket.send(JSON.stringify(event));
+
+const receive = async (socket: ServerSideSocket) => {
+  const [data] = await once(socket, 'message');
+  return daemonEventSchema.parse(JSON.parse(String(data)));
+};
+
+it('signs the challenge with the machine key', async () => {
+  const { socket } = await connect();
+  const answer = receive(socket);
+  send(socket, { event: ServerEvent.Challenge, data: { nonce: 'nonce' } });
+
+  const event = await answer;
+  if (event.event !== DaemonEvent.Authenticate) throw new Error(event.event);
+
+  expect(event.data.machineId).toBe(machine.id);
+  const publicKey = createPublicKey({
+    key: Buffer.from(machine.key.publicKey, 'base64'),
+    format: 'der',
+    type: 'spki',
+  });
+  expect(
+    verify(
+      null,
+      Buffer.from(machineAuthenticationText(machine.id, 'nonce')),
+      publicKey,
+      Buffer.from(event.data.signature, 'base64'),
+    ),
+  ).toBe(true);
+});
+
+it('is online only after the server accepts the machine', async () => {
+  const { onOnline, socket } = await connect();
+  expect(onOnline).not.toHaveBeenCalled();
+
+  send(socket, { event: ServerEvent.Authenticated });
+
+  await vi.waitFor(() => expect(onOnline).toHaveBeenCalledOnce());
+});
+
+it('ignores events it does not know', async () => {
+  const { onOnline, socket } = await connect();
+  socket.send('{"event":"from-the-future"}');
+  socket.send('not json');
+  send(socket, { event: ServerEvent.Authenticated });
+
+  await vi.waitFor(() => expect(onOnline).toHaveBeenCalledOnce());
+});
+
+it('reports that the machine was unpaired', async () => {
+  const { onError, socket } = await connect();
+  socket.close(MachineCloseCode.Unpaired);
+
+  await vi.waitFor(() =>
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(MachineUnpaired),
+    ),
+  );
+});
+
+it('connects again after the server went away', async () => {
+  const { onError, socket } = await connect();
+  const reconnected = once(server, 'connection');
+  socket.close(1001);
+
+  await reconnected;
+  expect(onError).not.toHaveBeenCalled();
+});
+
+it('keeps trying while the server is unreachable', async () => {
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  subscription = new ServerConnectionImpl().connect(machine).subscribe();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  server = new WebSocketServer({ port, path: '/api/machines/connect' });
+  await once(server, 'connection');
+});
+
+it('closes the connection when unsubscribed', async () => {
+  const { onError, socket } = await connect();
+  const closed = once(socket, 'close');
+  subscription?.unsubscribe();
+
+  await closed;
+  expect(onError).not.toHaveBeenCalled();
+});
+
+it('pings the server and reconnects when it stays silent', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+  const { onOnline, socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  while (!onOnline.mock.calls.length) await new Promise(setImmediate);
+
+  const ping = receive(socket);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(await ping).toEqual({ event: DaemonEvent.Ping });
+
+  const reconnected = once(server, 'connection');
+  await vi.advanceTimersByTimeAsync(15_000 + 1000);
+  await reconnected;
+});
