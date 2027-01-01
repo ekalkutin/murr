@@ -1,29 +1,27 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import { CommonErrorCode } from '@murr/contracts/server/errors';
 import {
   IdentityValidation,
+  type AccountDto,
   type IdentityErrorCode,
 } from '@murr/contracts/server/identity';
 
-import { AppModule } from '../../../../app.module.js';
+import { createApp } from '../../../../../test/create-app.js';
 
 const withCode = (code: IdentityErrorCode) => ({ code });
 
 const password = 'correct horse';
+const daySeconds = 24 * 60 * 60;
 let app: INestApplication;
 let url: string;
 
 beforeAll(async () => {
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
-  app = module.createNestApplication({ logger: false });
-  await app.listen(0, '127.0.0.1');
-  url = await app.getUrl();
+  app = await createApp();
+  url = `${await app.getUrl()}${API_PREFIX}`;
 });
 
 afterAll(() => app?.close());
@@ -130,6 +128,33 @@ it('clears the cookie on sign-out', async () => {
 
   expect(response.status).toBe(204);
   expect(sessionCookie(response)).toBe('murr_session=');
+});
+
+it.each([
+  ['renews a 30-day session in its second half', 30, 16, 1],
+  ['keeps a 30-day session in its first half', 30, 14, 0],
+  ['renews a one-day session in its second half', 1, 0.6, 1],
+  ['keeps a one-day session in its first half', 1, 0.4, 0],
+])('%s', async (_, lifetimeDays, ageDays, renewedCookies) => {
+  const signedUp = await post('sign-up', {
+    email: `age-${ageDays}@example.com`,
+    password,
+  });
+  const account = (await signedUp.json()) as AccountDto;
+  const issuedAt = Math.floor(Date.now() / 1000 - ageDays * daySeconds);
+  const token = await new JwtService({
+    secret: process.env.JWT_SECRET!,
+  }).signAsync(
+    { sub: account.id, iat: issuedAt },
+    { expiresIn: lifetimeDays * daySeconds },
+  );
+
+  const response = await me(`murr_session=${token}`);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.getSetCookie()).toHaveLength(renewedCookies);
+  if (renewedCookies)
+    expect(await (await me(sessionCookie(response))).json()).toEqual(account);
 });
 
 const signToken = (secret: string, expiresIn: number): Promise<string> =>

@@ -16,20 +16,18 @@ export const AccountSettings: React.FC = () => {
   return (
     <SettingsSection title={t('account')}>
       <SettingRow title={t('email')} description={email} />
-      <SettingRow title={t('session')} description={t('sessionDescription')}>
+      <SettingRow
+        title={t('session')}
+        description={t('sessionDescription')}
+        error={isError ? t('signOutFailed') : undefined}
+      >
         <Button
-          variant='outline'
-          className='rounded-md px-3 pointer-coarse:h-11'
+          variant='secondary'
           disabled={isLoading}
           onClick={() => void signOut()}
         >
           {t('signOut')}
         </Button>
-        {isError && (
-          <p role='alert' className='w-full text-sm text-destructive'>
-            {t('signOutFailed')}
-          </p>
-        )}
       </SettingRow>
     </SettingsSection>
   );

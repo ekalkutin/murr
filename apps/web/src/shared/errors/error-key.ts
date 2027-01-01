@@ -2,15 +2,23 @@ import {
   IdentityErrorCode,
   type IdentityValidation,
 } from '@murr/contracts/server/identity';
+import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
 import { apiErrorOf, errorKind, type ErrorKind } from '../api';
 
-export type ServerErrorCode = IdentityErrorCode;
+/** Answers to the pairing request, which only the daemon sends. */
+type DaemonErrorCode =
+  | typeof MachinesErrorCode.PairingCodeInvalid
+  | typeof MachinesErrorCode.MachineKeyInvalid;
+
+export type ServerErrorCode =
+  IdentityErrorCode | Exclude<MachinesErrorCode, DaemonErrorCode>;
 
 const keyByCode = {
   [IdentityErrorCode.Unauthenticated]: 'identity.unauthenticated',
   [IdentityErrorCode.InvalidCredentials]: 'identity.invalidCredentials',
   [IdentityErrorCode.EmailAlreadyTaken]: 'identity.emailAlreadyTaken',
+  [MachinesErrorCode.MachineNotFound]: 'machines.machineNotFound',
 } as const satisfies Record<ServerErrorCode, string>;
 
 export type ErrorKey =

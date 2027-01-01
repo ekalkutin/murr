@@ -73,7 +73,7 @@ export const AuthPage: React.FC<Props> = (props) => {
   const [passwordActive, setPasswordActive] = useState(false);
 
   return (
-    <main className='grid h-svh grid-rows-[min(32svh,70vw)_1fr] font-reading tracking-[0.01rem] split:h-dvh split:grid-cols-[minmax(0,1fr)_minmax(420px,49%)] split:grid-rows-1 short:grid-rows-[0_1fr]'>
+    <main className='grid h-svh grid-rows-[min(32svh,70vw)_1fr] split:h-dvh split:grid-cols-[minmax(0,1fr)_minmax(420px,49%)] split:grid-rows-1 short:grid-rows-[0_1fr]'>
       <NightScene
         className='isolate after:absolute after:inset-0 after:bg-(--murr-ink)/34 short:invisible'
         label={t('scene')}

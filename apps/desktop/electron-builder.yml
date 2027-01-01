@@ -28,7 +28,7 @@ nsis:
   allowToChangeInstallationDirectory: true
 linux:
   syncDesktopName: true
-  executableName: murr
+  executableName: murr-desktop
   category: Network
   target: [AppImage, deb]
 deb:

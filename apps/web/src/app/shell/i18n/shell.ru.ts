@@ -5,11 +5,9 @@ export default {
   back: 'Назад',
   forward: 'Вперёд',
   agents: 'Агенты',
-  computers: 'Компьютеры',
+  machines: 'Машины',
   settings: 'Настройки',
-  account: 'Аккаунт и рабочее пространство',
-  workspace: 'Рабочее пространство',
-  workspacesFailed: 'Не удалось загрузить рабочее пространство.',
+  account: 'Аккаунт',
   signOut: 'Выйти',
   signOutFailed: 'Не удалось выйти. Попробуйте ещё раз.',
 } satisfies typeof en;

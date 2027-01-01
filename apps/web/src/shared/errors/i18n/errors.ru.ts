@@ -17,4 +17,7 @@ export default {
     invalidCredentials: 'Неверная почта или пароль.',
     emailAlreadyTaken: 'Аккаунт с этой почтой уже есть.',
   },
+  machines: {
+    machineNotFound: 'Эта машина уже отвязана.',
+  },
 } satisfies typeof en;

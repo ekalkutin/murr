@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpStatus,
-  Param,
-  type INestApplication,
-} from '@nestjs/common';
+import { Controller, Get, Param, type INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -12,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   ConflictException,
   DomainException,
+  ExceptionKind,
   ForbiddenException,
   InfrastructureException,
   NotFoundException,
@@ -21,31 +16,28 @@ import {
 import { KernelExceptionFilter } from './kernel-exception.filter.js';
 
 class SessionExpired extends UnauthenticatedException {}
-class NotWorkspaceMember extends ForbiddenException {}
-class WorkspaceNotFound extends NotFoundException {}
+class NotMachineOwner extends ForbiddenException {}
+class MachineNotFound extends NotFoundException {}
 class EmailAlreadyTaken extends ConflictException {}
-class LastOwnerCannotLeave extends DomainException {}
-class WorkspaceArchived extends DomainException {
-  override readonly status = HttpStatus.FORBIDDEN;
+class RunAlreadyCompleted extends DomainException {}
+class ChatArchived extends DomainException {
+  override readonly kind = ExceptionKind.Forbidden;
 }
-class MemberLimitReached extends DomainException {}
+class MachineLimitReached extends DomainException {}
 class MailServerUnavailable extends InfrastructureException {}
 
 const secret = 'smtp://user:password@mail';
 const errors: Record<string, Error> = {
   unauthenticated: new SessionExpired('Sign in again', 'SESSION_EXPIRED'),
-  forbidden: new NotWorkspaceMember('Not a member', 'NOT_WORKSPACE_MEMBER'),
-  'not-found': new WorkspaceNotFound('No workspace', 'WORKSPACE_NOT_FOUND'),
+  forbidden: new NotMachineOwner('Not an owner', 'NOT_MACHINE_OWNER'),
+  'not-found': new MachineNotFound('No machine', 'MACHINE_NOT_FOUND'),
   conflict: new EmailAlreadyTaken('Email is taken', 'EMAIL_ALREADY_TAKEN'),
-  domain: new LastOwnerCannotLeave('Last owner', 'LAST_OWNER_CANNOT_LEAVE'),
-  'domain-with-own-status': new WorkspaceArchived(
-    'Workspace is archived',
-    'WORKSPACE_ARCHIVED',
-  ),
+  domain: new RunAlreadyCompleted('Run is completed', 'RUN_ALREADY_COMPLETED'),
+  'domain-with-own-kind': new ChatArchived('Chat is archived', 'CHAT_ARCHIVED'),
   infrastructure: new MailServerUnavailable(secret, 'MAIL_UNAVAILABLE', {
     params: { server: secret },
   }),
-  'with-params': new MemberLimitReached('Too many', 'MEMBER_LIMIT_REACHED', {
+  'with-params': new MachineLimitReached('Too many', 'MACHINE_LIMIT_REACHED', {
     params: { limit: 5 },
   }),
   unknown: new Error(secret),
@@ -76,11 +68,11 @@ afterAll(() => app?.close());
 
 it.each([
   ['unauthenticated', 401, 'SESSION_EXPIRED'],
-  ['forbidden', 403, 'NOT_WORKSPACE_MEMBER'],
-  ['not-found', 404, 'WORKSPACE_NOT_FOUND'],
+  ['forbidden', 403, 'NOT_MACHINE_OWNER'],
+  ['not-found', 404, 'MACHINE_NOT_FOUND'],
   ['conflict', 409, 'EMAIL_ALREADY_TAKEN'],
-  ['domain', 422, 'LAST_OWNER_CANNOT_LEAVE'],
-  ['domain-with-own-status', 403, 'WORKSPACE_ARCHIVED'],
+  ['domain', 422, 'RUN_ALREADY_COMPLETED'],
+  ['domain-with-own-kind', 403, 'CHAT_ARCHIVED'],
   ['infrastructure', 503, 'MAIL_UNAVAILABLE'],
 ])('answers a %s exception with %i', async (name, statusCode, code) => {
   const response = await fetch(`${url}/${name}`);
@@ -93,7 +85,7 @@ it('passes the params of an exception to the client', async () => {
   const response = await fetch(`${url}/with-params`);
 
   expect(await response.json()).toMatchObject({
-    code: 'MEMBER_LIMIT_REACHED',
+    code: 'MACHINE_LIMIT_REACHED',
     params: { limit: 5 },
   });
 });

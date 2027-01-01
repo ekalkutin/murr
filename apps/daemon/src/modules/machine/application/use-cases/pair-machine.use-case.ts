@@ -1,0 +1,96 @@
+import { Injectable, Logger } from '@nestjs/common';
+
+import { Machine } from '../../domain/entities/index.js';
+import { MachineKey } from '../../domain/value-objects/index.js';
+import {
+  MachineAlreadyPaired,
+  PairingFailed,
+  PairingUnreadable,
+} from '../exceptions/index.js';
+import { PairingApi, PairingStore, ServerConnection } from '../ports/index.js';
+
+type PairMachineParams = Readonly<{
+  code: string;
+  name: string;
+  serverUrl: string;
+  replace: boolean;
+}>;
+
+@Injectable()
+export class PairMachineUseCase {
+  private readonly logger = new Logger('Pairing');
+
+  constructor(
+    private readonly pairingStore: PairingStore,
+    private readonly pairingApi: PairingApi,
+    private readonly server: ServerConnection,
+  ) {}
+
+  public async execute(params: PairMachineParams): Promise<void> {
+    const { code, name, serverUrl, replace } = params;
+
+    const previous = replace
+      ? await this.loadReplaced()
+      : await this.pairingStore.load();
+    if (previous && !replace) throw new MachineAlreadyPaired(previous.name);
+
+    const key = MachineKey.generate();
+    const { machineId } = await this.pairingApi.pair(serverUrl, {
+      code,
+      name,
+      publicKey: key.publicKey,
+    });
+
+    const machine = new Machine({ id: machineId, name, serverUrl, key });
+    await this.saveOrUnpair(machine);
+    // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
+    if (previous) await this.unpairReplaced(previous);
+  }
+
+  private async loadReplaced(): Promise<Machine | null> {
+    try {
+      return await this.pairingStore.load();
+    } catch (error) {
+      if (!(error instanceof PairingUnreadable)) throw error;
+
+      this.logger.warn(
+        'The previous pairing is damaged. If the old machine is still on the Machines page, unpair it there.',
+      );
+      return null;
+    }
+  }
+
+  /** Без сохранённого ключа машина осталась бы на сервере навсегда. */
+  private async saveOrUnpair(machine: Machine): Promise<void> {
+    try {
+      await this.pairingStore.save(machine);
+    } catch (error) {
+      await this.unpairUnsaved(machine);
+
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new PairingFailed(`the pairing was not saved, ${reason}`, {
+        cause: error,
+      });
+    }
+  }
+
+  private async unpairUnsaved(machine: Machine): Promise<void> {
+    try {
+      await this.server.unpair(machine);
+    } catch {
+      this.logger.warn(
+        `Could not undo the pairing. Unpair "${machine.name}" on the Machines page.`,
+      );
+    }
+  }
+
+  private async unpairReplaced(machine: Machine): Promise<void> {
+    try {
+      await this.server.unpair(machine);
+    } catch {
+      this.logger.warn(
+        `Could not unpair the previous machine "${machine.name}". Unpair it on the Machines page. If Murr is running, restart it.`,
+      );
+    }
+  }
+}

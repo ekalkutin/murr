@@ -1,11 +1,21 @@
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
-  --radius-control: 12px;
   --font-weight-reading: 425;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-control: 12px;
   --ease-wheel: cubic-bezier(0.23, 1, 0.32, 1);
   --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
+  --color-control-active: var(--control-active);
+  --color-raised: var(--raised);
   --color-description: var(--description);
+  --color-navigation: var(--navigation);
+  --color-success: var(--success);
 }
 
 :root,
@@ -13,28 +23,68 @@
   color-scheme: light;
   --background: #f5f5f6;
   --foreground: #141414;
+  --description: #3a3a3c;
+  --muted-foreground: #6b6b70;
+  --card: #fff;
+  --popover: #fff;
   --sidebar: #e8e8eb;
-  --sidebar-accent: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --control: #fff;
+  --control-hover: #f0f0f2;
+  --control-active: #e8e8eb;
+  --raised: #fcfcfc;
   --primary: #1c1c1e;
   --primary-foreground: #fff;
-  --control: #fff;
-  --description: #3a3a3c;
-  --muted-foreground: #626266;
-  --input: color-mix(in srgb, var(--ring) 74%, var(--control));
-  --ring: color-mix(in srgb, var(--murr-lilac) 50%, black);
+  --destructive: #c0141d;
+  --destructive-surface: rgb(230 33 41 / 12%);
+  --success: #1fa85a;
+  --border: rgb(20 20 20 / 7%);
+  --input: rgb(20 20 20 / 10%);
+  --field: #e3e3e6;
+  --dialog-border: rgb(20 20 20 / 10%);
+  --dialog-overlay: rgb(20 20 20 / 12%);
+  --popup-shadow: transparent;
 }
 
 :root.dark {
   color-scheme: dark;
   --background: #141414;
-  --sidebar: #0d0d0d;
-  --border: rgb(255 255 255 / 6%);
   --foreground: #fff;
-  --primary: #f0f0f0;
-  --primary-foreground: #141414;
-  --control: #212121;
   --description: #dcdcdc;
   --muted-foreground: #979797;
-  --input: color-mix(in srgb, var(--ring) 46%, var(--control));
-  --ring: var(--murr-lilac);
+  --card: #212121;
+  --popover: #141414;
+  --sidebar: #0d0d0d;
+  --control: #212121;
+  --control-hover: #242424;
+  --control-active: #2a2a2a;
+  --raised: #242424;
+  --primary: #f0f0f0;
+  --primary-foreground: #141414;
+  --destructive: #ff6069;
+  --destructive-surface: rgb(253 47 59 / 16%);
+  --success: #31cf76;
+  --border: rgb(255 255 255 / 3.5%);
+  --input: rgb(255 255 255 / 4.5%);
+  --field: #333335;
+  --dialog-border: rgb(255 255 255 / 10%);
+  --dialog-overlay: rgb(0 0 0 / 10%);
+  --popup-shadow: rgb(0 0 0 / 45%);
+}
+
+:root:is(.light, .dark) {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --sidebar-foreground: var(--foreground);
+  --secondary: var(--control);
+  --muted: var(--control-hover);
+  --accent: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --ring: var(--muted-foreground);
+  --navigation: color-mix(
+    in srgb,
+    var(--description) 55%,
+    var(--muted-foreground)
+  );
 }

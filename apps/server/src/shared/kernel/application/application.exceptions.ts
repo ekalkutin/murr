@@ -1,6 +1,5 @@
-import { HttpStatus } from '@nestjs/common';
-
 import { BaseException } from '../base.exception.js';
+import { ExceptionKind } from '../exception-kind.js';
 
 export abstract class ApplicationException<
   Code extends string = string,
@@ -9,23 +8,23 @@ export abstract class ApplicationException<
 export abstract class UnauthenticatedException<
   Code extends string = string,
 > extends ApplicationException<Code> {
-  readonly status = HttpStatus.UNAUTHORIZED;
+  readonly kind = ExceptionKind.Unauthenticated;
 }
 
 export abstract class ForbiddenException<
   Code extends string = string,
 > extends ApplicationException<Code> {
-  readonly status = HttpStatus.FORBIDDEN;
+  readonly kind = ExceptionKind.Forbidden;
 }
 
 export abstract class NotFoundException<
   Code extends string = string,
 > extends ApplicationException<Code> {
-  readonly status = HttpStatus.NOT_FOUND;
+  readonly kind = ExceptionKind.NotFound;
 }
 
 export abstract class ConflictException<
   Code extends string = string,
 > extends ApplicationException<Code> {
-  readonly status = HttpStatus.CONFLICT;
+  readonly kind = ExceptionKind.Conflict;
 }

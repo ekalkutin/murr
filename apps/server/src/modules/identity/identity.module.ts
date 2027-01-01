@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 
 import type { Env } from '../../env.js';
-import { WorkspacesModule } from '../workspaces/index.js';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
@@ -14,7 +13,6 @@ import {
 
 @Module({
   imports: [
-    WorkspacesModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({

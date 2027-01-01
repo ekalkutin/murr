@@ -1,0 +1,127 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  catchError,
+  EMPTY,
+  ignoreElements,
+  interval,
+  lastValueFrom,
+  merge,
+  mergeMap,
+  Observable,
+  of,
+  tap,
+  throwError,
+  timeout,
+} from 'rxjs';
+
+import {
+  DaemonEvent,
+  MACHINE_PROTOCOL_VERSION,
+  MachineHeartbeat,
+  MachinesApi,
+  ServerEvent,
+  type ServerEventDto,
+} from '@murr/contracts/server/machines';
+
+import { MachineUnpaired } from '../../application/exceptions/index.js';
+import { ServerConnection } from '../../application/ports/index.js';
+import type { Machine } from '../../domain/entities/index.js';
+import { ConnectionLost } from '../connection/connection-lost.exception.js';
+import { reconnect } from '../connection/reconnect.js';
+import { ServerSocket } from '../connection/server-socket.js';
+import { webSocketUrl } from '../connection/server-url.js';
+
+const UNPAIR_TIMEOUT_MS = 15_000;
+
+/** Что делать, когда сервер подтвердил машину. */
+type OnAuthenticated = (socket: ServerSocket) => Observable<void>;
+
+@Injectable()
+export class ServerConnectionImpl extends ServerConnection {
+  private readonly logger = new Logger('Connection');
+
+  public override connect(machine: Machine): Observable<void> {
+    return this.connectOnce(machine, (socket) =>
+      merge(of(undefined), this.sendPings(socket)),
+    ).pipe(
+      tap(() =>
+        this.logger.log(`"${machine.name}" is online at ${machine.serverUrl}`),
+      ),
+      reconnect((delayMs, reason) =>
+        this.logger.warn(
+          `${reason}, retrying in ${(delayMs / 1000).toFixed(1)} s`,
+        ),
+      ),
+    );
+  }
+
+  public override async unpair(machine: Machine): Promise<void> {
+    const unpairing = this.connectOnce(machine, (socket) => {
+      socket.send({ event: DaemonEvent.Unpair });
+      return EMPTY;
+    }).pipe(
+      timeout(UNPAIR_TIMEOUT_MS),
+      catchError((error: unknown) => {
+        if (error instanceof MachineUnpaired) return EMPTY;
+        throw error;
+      }),
+    );
+
+    await lastValueFrom(unpairing, { defaultValue: undefined });
+  }
+
+  private connectOnce(
+    machine: Machine,
+    onAuthenticated: OnAuthenticated,
+  ): Observable<void> {
+    return new Observable((subscriber) => {
+      const socket = new ServerSocket(
+        webSocketUrl(machine.serverUrl, MachinesApi.Connect),
+      );
+      subscriber.add(() => socket.close());
+
+      socket.events
+        .pipe(
+          timeout({
+            each: MachineHeartbeat.silenceLimitMs,
+            with: () => throwError(() => new ConnectionLost()),
+          }),
+          mergeMap((event) =>
+            this.handle(event, socket, machine, onAuthenticated),
+          ),
+        )
+        .subscribe(subscriber);
+    });
+  }
+
+  private handle(
+    event: ServerEventDto,
+    socket: ServerSocket,
+    machine: Machine,
+    onAuthenticated: OnAuthenticated,
+  ): Observable<void> {
+    switch (event.event) {
+      case ServerEvent.Challenge:
+        socket.send({
+          event: DaemonEvent.Authenticate,
+          data: {
+            protocolVersion: MACHINE_PROTOCOL_VERSION,
+            machineId: machine.id,
+            signature: machine.answerChallenge(event.data.nonce),
+          },
+        });
+        return EMPTY;
+      case ServerEvent.Authenticated:
+        return onAuthenticated(socket);
+      case ServerEvent.Pong:
+        return EMPTY;
+    }
+  }
+
+  private sendPings(socket: ServerSocket): Observable<never> {
+    return interval(MachineHeartbeat.pingIntervalMs).pipe(
+      tap(() => socket.send({ event: DaemonEvent.Ping })),
+      ignoreElements(),
+    );
+  }
+}

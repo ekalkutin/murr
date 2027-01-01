@@ -31,7 +31,7 @@ export const SettingSelect = <Value extends string>(
     >
       <SelectTrigger
         aria-label={label}
-        className='min-w-42 rounded-md text-[13px] [&>svg:last-child]:hidden border-border bg-control hover:bg-muted dark:bg-control dark:hover:bg-muted pointer-coarse:data-[size=default]:h-11'
+        className='w-42 [&>svg:last-child]:hidden border-input bg-raised text-[13px]/5 text-description transition-none hover:bg-accent aria-expanded:bg-accent dark:bg-raised dark:hover:bg-accent pointer-coarse:data-[size=default]:h-11'
       >
         <SelectValue />
         <ChevronsUpDownIcon aria-hidden className='text-muted-foreground' />
@@ -39,11 +39,7 @@ export const SettingSelect = <Value extends string>(
       <SelectContent align='end' alignItemWithTrigger={false}>
         <SelectGroup>
           {values.map((option) => (
-            <SelectItem
-              key={option}
-              value={option}
-              className='min-h-7 text-[13px]'
-            >
+            <SelectItem key={option} value={option}>
               {options[option]}
             </SelectItem>
           ))}

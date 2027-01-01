@@ -1,0 +1,521 @@
+[
+  {
+    "id": "schema.machines",
+    "label": "Create schema \"machines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"machines\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"machines\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.machine",
+    "label": "Create table \"machine\"",
+    "summary": "Creates table \"machine\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "table",
+        "name": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"machine\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"machine\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"machine\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"machine\"",
+        "sql": "CREATE TABLE \"machines\".\"machine\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"lastSeenAt\" timestamptz(3),\n  \"name\" text NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"publicKey\" text NOT NULL,\n  \"workspaceId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"machine\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"machines\".\"machine\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"machine\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pairing_code",
+    "label": "Create table \"pairing_code\"",
+    "summary": "Creates table \"pairing_code\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "table",
+        "name": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pairing_code\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pairing_code\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pairing_code\"",
+        "sql": "CREATE TABLE \"machines\".\"pairing_code\" (\n  \"expiresAt\" timestamptz(3) NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"value\" text NOT NULL,\n  \"workspaceId\" uuid NOT NULL,\n  PRIMARY KEY (\"value\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pairing_code\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pairing_code\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.machine.machine_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"machine_ownerId_idx_e2d0c1ef\" on \"machine\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "machine_ownerId_idx_e2d0c1ef",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"machine_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"machine_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"machine_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"machine_ownerId_idx_e2d0c1ef\" ON \"machines\".\"machine\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"machine_ownerId_idx_e2d0c1ef\" exists on \"machine\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"machines\".\"machine\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.machine.machine_workspaceId_idx_ba65f874",
+    "label": "Create index \"machine_workspaceId_idx_ba65f874\" on \"machine\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "machine_workspaceId_idx_ba65f874",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"machine_workspaceId_idx_ba65f874\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"machine_workspaceId_idx_ba65f874\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"machine_workspaceId_idx_ba65f874\"",
+        "sql": "CREATE INDEX \"machine_workspaceId_idx_ba65f874\" ON \"machines\".\"machine\" (\"workspaceId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"machine_workspaceId_idx_ba65f874\" exists on \"machine\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_workspaceId_idx_ba65f874\"",
+          "i",
+          "I",
+          "\"machines\".\"machine\"",
+          "btree",
+          "[\"workspaceId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pairing_code.pairing_code_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"pairing_code_ownerId_idx_e2d0c1ef\" on \"pairing_code\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "pairing_code_ownerId_idx_e2d0c1ef",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pairing_code_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pairing_code_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pairing_code_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"pairing_code_ownerId_idx_e2d0c1ef\" ON \"machines\".\"pairing_code\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pairing_code_ownerId_idx_e2d0c1ef\" exists on \"pairing_code\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"machines\".\"pairing_code\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pairing_code.pairing_code_workspaceId_idx_ba65f874",
+    "label": "Create index \"pairing_code_workspaceId_idx_ba65f874\" on \"pairing_code\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "pairing_code_workspaceId_idx_ba65f874",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pairing_code_workspaceId_idx_ba65f874\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pairing_code_workspaceId_idx_ba65f874\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pairing_code_workspaceId_idx_ba65f874\"",
+        "sql": "CREATE INDEX \"pairing_code_workspaceId_idx_ba65f874\" ON \"machines\".\"pairing_code\" (\"workspaceId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pairing_code_workspaceId_idx_ba65f874\" exists on \"pairing_code\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_workspaceId_idx_ba65f874\"",
+          "i",
+          "I",
+          "\"machines\".\"pairing_code\"",
+          "btree",
+          "[\"workspaceId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.machine.machine_ownerId_fkey",
+    "label": "Add foreign key \"machine_ownerId_fkey\" on \"machine\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "machine_ownerId_fkey",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"machine_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "machine_ownerId_fkey",
+          "machines",
+          "\"machines\".\"machine\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"machine_ownerId_fkey\" on \"machine\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"machine_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"machine\"\nADD CONSTRAINT \"machine_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"identity\".\"account\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"machine_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "machine_ownerId_fkey",
+          "machines",
+          "\"machines\".\"machine\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"identity\".\"account\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.machine.machine_workspaceId_fkey",
+    "label": "Add foreign key \"machine_workspaceId_fkey\" on \"machine\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "machine_workspaceId_fkey",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"machine_workspaceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "machine_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"machine\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"machine_workspaceId_fkey\" on \"machine\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"machine_workspaceId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"machine\"\nADD CONSTRAINT \"machine_workspaceId_fkey\"\nFOREIGN KEY (\"workspaceId\")\nREFERENCES \"workspaces\".\"workspace\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"machine_workspaceId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "machine_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"machine\"",
+          "f",
+          "[\"workspaceId\"]",
+          "\"workspaces\".\"workspace\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pairing_code.pairing_code_ownerId_fkey",
+    "label": "Add foreign key \"pairing_code_ownerId_fkey\" on \"pairing_code\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "pairing_code_ownerId_fkey",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pairing_code_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pairing_code_ownerId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pairing_code_ownerId_fkey\" on \"pairing_code\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pairing_code_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"pairing_code\"\nADD CONSTRAINT \"pairing_code_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"identity\".\"account\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pairing_code_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pairing_code_ownerId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"identity\".\"account\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pairing_code.pairing_code_workspaceId_fkey",
+    "label": "Add foreign key \"pairing_code_workspaceId_fkey\" on \"pairing_code\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "pairing_code_workspaceId_fkey",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pairing_code_workspaceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pairing_code_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pairing_code_workspaceId_fkey\" on \"pairing_code\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pairing_code_workspaceId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"pairing_code\"\nADD CONSTRAINT \"pairing_code_workspaceId_fkey\"\nFOREIGN KEY (\"workspaceId\")\nREFERENCES \"workspaces\".\"workspace\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pairing_code_workspaceId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pairing_code_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\"",
+          "f",
+          "[\"workspaceId\"]",
+          "\"workspaces\".\"workspace\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

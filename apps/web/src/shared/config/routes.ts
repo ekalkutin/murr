@@ -3,7 +3,7 @@ export const Routes = {
   SignIn: '/sign-in',
   SignUp: '/sign-up',
   Agents: '/agents',
-  Computers: '/computers',
+  Machines: '/machines',
   Settings: '/settings',
   GeneralSettings: '/settings/general',
   AccountSettings: '/settings/account',

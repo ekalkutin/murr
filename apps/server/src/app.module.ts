@@ -3,8 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 
 import { envSchema } from './env.js';
-import { IdentityModule } from './modules/identity/identity.module.js';
-import { WorkspacesModule } from './modules/workspaces/index.js';
+import { IdentityModule } from './modules/identity/index.js';
+import { MachinesModule } from './modules/machines/index.js';
 import { PrismaModule } from './shared/database/index.js';
 import {
   FallbackExceptionFilter,
@@ -22,7 +22,7 @@ import {
     }),
     PrismaModule,
     IdentityModule,
-    WorkspacesModule,
+    MachinesModule,
   ],
   controllers: [HealthController],
   providers: [

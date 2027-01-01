@@ -1,0 +1,43 @@
+{
+  "name": "@murr/daemon",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "bin": {
+    "murr": "./build/murr.js"
+  },
+  "scripts": {
+    "build": "rolldown -c",
+    "daemon": "node build/murr.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@murr/contracts": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "nest-commander": "^3.21.0",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "rolldown": "^1.6.0",
+    "vitest": "^5.1.2",
+    "ws": "^8.18.3"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": [
+          "default",
+          "^default",
+          {
+            "env": "MURR_VERSION"
+          }
+        ]
+      }
+    }
+  }
+}

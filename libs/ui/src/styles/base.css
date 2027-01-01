@@ -5,54 +5,76 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: R, collapse the scene on short phones */
 /* Hallmark · waive 80 · Murr's existing night scene · The cat closes its eyes when the password field gains focus. */
 @layer base {
-  button:enabled {
-    cursor: pointer;
+  button {
+    letter-spacing: normal;
   }
 
-  button:enabled:active {
-    opacity: 0.85;
+  button:enabled {
+    cursor: pointer;
   }
 }
 
 html,
 body {
   overflow-x: clip;
-  scrollbar-color: var(--muted-foreground) var(--background);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent)
+    transparent;
+}
+
+body {
+  font-weight: var(--font-weight-reading);
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(code, pre, kbd) {
+  letter-spacing: 0;
+}
+
+:where(.lucide) {
+  stroke-width: 1.5px;
+}
+
+:where(.lucide > *) {
+  vector-effect: non-scaling-stroke;
 }
 
 .murr-control {
-  background-color: var(--control);
+  border-color: var(--field);
   border-radius: var(--radius-control);
-  transition-duration: 160ms;
-  transition-timing-function: ease-out;
+  background-color: var(--control);
+  box-shadow: none;
 }
 
 input.murr-control,
 .murr-control [data-slot='input-group-control'] {
   padding-inline: 1rem;
   font-size: 1rem;
-  font-weight: var(--font-weight-reading);
-  caret-color: var(--ring);
 }
 
-.murr-control:hover:not(
-    :focus-within,
-    [aria-invalid='true'],
-    :has([aria-invalid='true'])
-  ) {
-  border-color: color-mix(in srgb, var(--ring) 80%, transparent);
+.murr-control:where(
+  :focus-visible,
+  :has([data-slot='input-group-control']:focus-visible)
+) {
+  border-color: color-mix(in srgb, var(--field), var(--foreground) 10%);
+  box-shadow: none;
 }
 
-.murr-control:is(
-    :focus-visible,
-    :has([data-slot='input-group-control']:focus-visible)
-  ):not([aria-invalid='true'], :has([aria-invalid='true'])) {
-  box-shadow: 0 0 0 1px var(--ring);
+.murr-control:is([aria-invalid='true'], :has([aria-invalid='true'])) {
+  border-color: var(--destructive);
 }
 
-:focus-visible:not([data-slot='input'], [data-slot='input-group-control']) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+:is(a, button, [role='button'], [role='switch']):focus-visible {
+  outline: 1px solid var(--ring);
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  [class~='group/button']:not([data-slot='input-group'] *) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

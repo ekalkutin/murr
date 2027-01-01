@@ -26,4 +26,7 @@ export default {
     invalidCredentials: 'Incorrect email or password.',
     emailAlreadyTaken: 'This email already has an account.',
   },
+  machines: {
+    machineNotFound: 'This machine is already unpaired.',
+  },
 } satisfies Texts;

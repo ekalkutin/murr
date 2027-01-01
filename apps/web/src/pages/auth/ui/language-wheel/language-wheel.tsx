@@ -51,8 +51,7 @@ export const LanguageWheel: React.FC<Props> = (props) => {
           <Button
             key={step}
             variant='ghost'
-            size='icon'
-            className='transition-colors pointer-coarse:size-11'
+            size='icon-lg'
             aria-label={label}
             onClick={() => onMove(step)}
           >
