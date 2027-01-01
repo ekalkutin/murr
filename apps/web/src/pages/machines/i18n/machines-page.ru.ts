@@ -23,7 +23,8 @@ export default {
   unknownStatus: 'Статус неизвестен',
   offlineSince:
     'Не в сети с {{moment}}. Проверьте, что компьютер включён и Murr запущен.',
-  neverSeen: 'Ещё не подключалась. Выполните на ней murr service install.',
+  neverSeen:
+    'Ещё не подключалась. Выполните на ней ~/.local/bin/murr service install.',
   unpair: 'Отвязать',
   unpairMachine: 'Отвязать {{name}}',
   unpairTitle: 'Отвязать «{{name}}»?',

@@ -20,7 +20,7 @@ import type { Pairing } from '../model/use-pairing';
 
 import { CommandBlock } from './command-block';
 
-const START_COMMAND = 'murr service install';
+const START_COMMAND = '~/.local/bin/murr service install';
 
 type Props = {
   pairing: Pairing;

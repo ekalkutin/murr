@@ -56,13 +56,14 @@ install_packages() {
   as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libatomic1 xz-utils > /dev/null
 }
 
-# Without it the service runs only while the user is logged in.
+# Without it the service runs only while the user is logged in. That is still useful when sudo is
+# not available: "murr service install" warns about it.
 enable_linger() {
   user=$(id -un)
   [ "$(loginctl show-user "$user" --property=Linger --value 2> /dev/null)" != yes ] || return 0
 
   echo 'Letting Murr run without login'
-  as_root loginctl enable-linger "$user"
+  as_root loginctl enable-linger "$user" || true
 }
 
 download() {
@@ -102,6 +103,14 @@ EOF
   mv -f "$tmp/murr" "$bin/murr"
 }
 
+is_paired() {
+  [ -f "${MURR_HOME:-$HOME/.murr}/machine.json" ]
+}
+
+has_service() {
+  systemctl --user cat murr.service > /dev/null 2>&1
+}
+
 remove_old_versions() {
   for directory in "$root"/node/* "$root"/daemon/*; do
     case $directory in
@@ -132,15 +141,18 @@ main() {
   install_command
   echo "Murr $DAEMON_VERSION is installed."
 
-  if [ $# -gt 0 ]; then "$bin/murr" pair "$@" > /dev/null; fi
+  # An already paired machine still needs its service installed or updated.
+  if [ $# -gt 0 ]; then "$bin/murr" pair "$@" > /dev/null || is_paired || exit 1; fi
 
   # The service runs the exact version it was installed with.
-  if [ $# -gt 0 ] || systemctl --user cat murr.service > /dev/null 2>&1; then
+  if is_paired && { [ $# -gt 0 ] || has_service; }; then
     "$bin/murr" service install
+    remove_old_versions
   else
     echo 'To connect this machine, run "murr pair <code>" and then "murr service install".'
+    # The service of an unpaired machine still refers to the old version.
+    has_service || remove_old_versions
   fi
-  remove_old_versions
 
   case ":$PATH:" in
     *":$bin:"*) ;;

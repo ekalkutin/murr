@@ -21,7 +21,8 @@ export default {
   unknownStatus: 'Status unknown',
   offlineSince:
     'Offline since {{moment}}. Check that the computer is on and Murr is running.',
-  neverSeen: 'Has not connected yet. Run murr service install on it.',
+  neverSeen:
+    'Has not connected yet. Run ~/.local/bin/murr service install on it.',
   unpair: 'Unpair',
   unpairMachine: 'Unpair {{name}}',
   unpairTitle: 'Unpair “{{name}}”?',
