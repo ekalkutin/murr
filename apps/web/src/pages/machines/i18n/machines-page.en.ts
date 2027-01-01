@@ -5,13 +5,14 @@ export default {
   refreshFailed: 'Couldn’t update the statuses. Murr keeps trying.',
   add: 'Add machine',
   pairDescription:
-    'Run this command on the computer where your agents will work.',
+    'Run this command in Ubuntu or WSL on the computer where your agents will work. It installs Murr and pairs the machine.',
   waiting: 'Waiting for the machine. The code works for 10 minutes.',
   codeExpired: 'This code has expired.',
   codeFailed: 'Couldn’t get a code.',
   newCode: 'Get a new code',
   pairedTitle: '“{{name}}” is paired',
-  pairedOffline: 'Start Murr on it to bring the machine online.',
+  pairedOffline:
+    'Murr is starting. If the machine is not online in a minute, run this command on it.',
   pairedOnline: 'The machine is online.',
   copy: 'Copy command',
   done: 'Done',
@@ -20,7 +21,7 @@ export default {
   unknownStatus: 'Status unknown',
   offlineSince:
     'Offline since {{moment}}. Check that the computer is on and Murr is running.',
-  neverSeen: 'Has not connected yet. Run murr start on it.',
+  neverSeen: 'Has not connected yet. Run murr service install on it.',
   unpair: 'Unpair',
   unpairMachine: 'Unpair {{name}}',
   unpairTitle: 'Unpair “{{name}}”?',

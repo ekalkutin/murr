@@ -15,12 +15,12 @@ import {
 import { Spinner } from '@murr/ui/primitives/spinner';
 
 import { useMessages } from '../../../shared/i18n';
-import { pairCommand } from '../lib/pair-command';
+import { installCommand } from '../lib/install-command';
 import type { Pairing } from '../model/use-pairing';
 
 import { CommandBlock } from './command-block';
 
-const START_COMMAND = 'murr start';
+const START_COMMAND = 'murr service install';
 
 type Props = {
   pairing: Pairing;
@@ -48,7 +48,7 @@ const CodeStep: React.FC<Props> = (props) => {
 
   return (
     <>
-      <CommandBlock command={pairCommand(code)} />
+      <CommandBlock command={installCommand(code)} />
       <p
         role='status'
         className='flex items-center gap-2 text-muted-foreground'
