@@ -1,8 +1,8 @@
 import type { INestApplication, Type } from '@nestjs/common';
-import { WsAdapter } from '@nestjs/platform-ws';
 import { Test } from '@nestjs/testing';
 
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
 
 export const createApp = async (
   controllers: Type[] = [],
@@ -12,7 +12,7 @@ export const createApp = async (
     controllers,
   }).compile();
   const app = module.createNestApplication({ logger: false });
-  app.useWebSocketAdapter(new WsAdapter(app));
+  configureApp(app);
   await app.listen(0, '127.0.0.1');
 
   return app;

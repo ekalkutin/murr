@@ -1,13 +1,17 @@
 import { expect, it, vi } from 'vitest';
 
-import { MachineCloseCode } from '@murr/contracts/server/machines';
-
-import type { MachineConnection } from '../../application/ports/index.js';
+import {
+  DisconnectReason,
+  type MachineConnection,
+} from '../../application/ports/index.js';
 import { MachineId } from '../../domain/value-objects/index.js';
 
 import { MachineConnectionsImpl } from './machine-connections.impl.js';
 
-const createConnection = () => ({ close: vi.fn<MachineConnection['close']>() });
+const createConnection = () => ({
+  isOpen: () => true,
+  close: vi.fn<MachineConnection['close']>(),
+});
 
 it('replaces a connection the machine has lost', () => {
   const connections = new MachineConnectionsImpl();
@@ -19,7 +23,9 @@ it('replaces a connection the machine has lost', () => {
   connections.add(id, current);
   connections.remove(id, lost);
 
-  expect(lost.close).toHaveBeenCalledOnce();
+  expect(lost.close).toHaveBeenCalledExactlyOnceWith(
+    DisconnectReason.ConnectedElsewhere,
+  );
   expect(connections.has(id)).toBe(true);
 
   connections.remove(id, current);
@@ -34,6 +40,6 @@ it('tells an unpaired machine why it is disconnected', () => {
 
   connections.closeUnpaired(id);
 
-  expect(connection.close).toHaveBeenCalledWith(MachineCloseCode.Unpaired);
+  expect(connection.close).toHaveBeenCalledWith(DisconnectReason.Unpaired);
   expect(connections.has(id)).toBe(false);
 });

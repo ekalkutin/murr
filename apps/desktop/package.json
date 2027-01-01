@@ -50,6 +50,7 @@
     "electron-updater": "6.8.11"
   },
   "devDependencies": {
+    "@murr/contracts": "workspace:*",
     "@murr/platform": "workspace:*",
     "electron": "45.8.3",
     "electron-builder": "26.18.0",

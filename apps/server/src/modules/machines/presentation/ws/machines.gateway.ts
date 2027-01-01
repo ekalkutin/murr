@@ -11,6 +11,7 @@ import {
 } from '@nestjs/websockets';
 import { WebSocket } from 'ws';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import {
   authenticateMachineSchema,
   DaemonEvent,
@@ -21,10 +22,14 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
-import { API_PREFIX, Public } from '../../../../shared/http/index.js';
-import { MachineConnections } from '../../application/ports/index.js';
+import { Public } from '../../../../shared/http/index.js';
 import {
-  AuthenticateMachineUseCase,
+  DisconnectReason,
+  MachineConnections,
+  type MachineConnection,
+} from '../../application/ports/index.js';
+import {
+  ConnectMachineUseCase,
   MarkMachineSeenUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -32,7 +37,12 @@ import { MachineId } from '../../domain/value-objects/index.js';
 
 import { CloseOnErrorFilter } from './filters/index.js';
 
-type Session = {
+const closeCodes: Record<DisconnectReason, number> = {
+  [DisconnectReason.Unpaired]: MachineCloseCode.Unpaired,
+  [DisconnectReason.ConnectedElsewhere]: MachineCloseCode.ConnectedElsewhere,
+};
+
+type SocketState = {
   readonly nonce: string;
   readonly silenceTimer: NodeJS.Timeout;
   /** Есть только у подтверждённого соединения. */
@@ -42,15 +52,15 @@ type Session = {
 /** Машина в сети, пока её daemon держит здесь подтверждённое соединение. */
 @Public()
 @UseFilters(CloseOnErrorFilter)
-@WebSocketGateway({ path: `/${API_PREFIX}${MachinesApi.Connect}` })
+@WebSocketGateway({ path: `${API_PREFIX}${MachinesApi.Connect}` })
 export class MachinesGateway
   implements OnGatewayConnection<WebSocket>, OnGatewayDisconnect<WebSocket>
 {
   private readonly logger = new Logger(MachinesGateway.name);
-  private readonly sessions = new WeakMap<WebSocket, Session>();
+  private readonly states = new WeakMap<WebSocket, SocketState>();
 
   constructor(
-    private readonly authenticateMachine: AuthenticateMachineUseCase,
+    private readonly connectMachine: ConnectMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly connections: MachineConnections,
@@ -62,7 +72,7 @@ export class MachinesGateway
       () => socket.terminate(),
       MachineHeartbeat.silenceLimitMs,
     );
-    this.sessions.set(socket, { nonce, silenceTimer });
+    this.states.set(socket, { nonce, silenceTimer });
 
     const challenge: ServerEventDto = {
       event: ServerEvent.Challenge,
@@ -72,7 +82,7 @@ export class MachinesGateway
   }
 
   public handleDisconnect(socket: WebSocket): void {
-    clearTimeout(this.sessions.get(socket)?.silenceTimer);
+    clearTimeout(this.states.get(socket)?.silenceTimer);
   }
 
   @SubscribeMessage(DaemonEvent.Authenticate)
@@ -80,44 +90,52 @@ export class MachinesGateway
     @ConnectedSocket() socket: WebSocket,
     @MessageBody() body: unknown,
   ): Promise<ServerEventDto | undefined> {
-    const session = this.sessions.get(socket);
-    const credentials = authenticateMachineSchema.safeParse(body);
-    if (!session || !credentials.success) {
+    const state = this.states.get(socket);
+    if (!state) {
       socket.close();
       return;
     }
 
+    const credentials = authenticateMachineSchema.safeParse(body);
+    if (!credentials.success) {
+      socket.close(MachineCloseCode.UnsupportedProtocol);
+      return;
+    }
+
     const id = new MachineId(credentials.data.machineId);
-    const isAuthentic = await this.authenticateMachine.execute({
+    const connection: MachineConnection = {
+      isOpen: () => socket.readyState === WebSocket.OPEN,
+      close: (reason) => socket.close(closeCodes[reason]),
+    };
+    socket.once('close', () => this.connections.remove(id, connection));
+
+    const isConnected = await this.connectMachine.execute({
       id,
-      nonce: session.nonce,
+      nonce: state.nonce,
       signature: credentials.data.signature,
+      connection,
     });
-    if (!isAuthentic) {
+    if (!isConnected) {
       socket.close(MachineCloseCode.Unpaired);
       return;
     }
-    // Пока шла проверка, соединение могло закрыться.
-    if (socket.readyState !== WebSocket.OPEN) return;
 
-    this.connections.add(id, socket);
-    socket.once('close', () => this.connections.remove(id, socket));
-    session.machineId = id;
-    this.keepAlive(session);
+    state.machineId = id;
+    state.silenceTimer.refresh();
     return { event: ServerEvent.Authenticated };
   }
 
   @SubscribeMessage(DaemonEvent.Ping)
   public ping(@ConnectedSocket() socket: WebSocket): ServerEventDto {
-    const session = this.sessions.get(socket);
-    if (session) this.keepAlive(session);
+    const state = this.states.get(socket);
+    if (state) this.keepAlive(state);
 
     return { event: ServerEvent.Pong };
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)
   public async unpair(@ConnectedSocket() socket: WebSocket): Promise<void> {
-    const machineId = this.sessions.get(socket)?.machineId;
+    const machineId = this.states.get(socket)?.machineId;
     if (!machineId) {
       socket.close();
       return;
@@ -126,7 +144,7 @@ export class MachinesGateway
     await this.unpairCurrentMachine.execute(machineId);
   }
 
-  private keepAlive({ machineId, silenceTimer }: Session): void {
+  private keepAlive({ machineId, silenceTimer }: SocketState): void {
     if (!machineId) return;
 
     silenceTimer.refresh();

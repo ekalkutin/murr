@@ -7,14 +7,14 @@ const MAX_DELAY_MS = 60_000;
 
 /** Подключается снова после каждого обрыва. Остальные ошибки пропускает дальше. */
 export const reconnect = <T>(
-  onDelay: (delayMs: number) => void,
+  onDelay: (delayMs: number, reason: string) => void,
 ): MonoTypeOperatorFunction<T> =>
   retry({
     delay: (error, attempt) => {
       if (!(error instanceof ConnectionLost)) return throwError(() => error);
 
       const delayMs = reconnectDelayMs(attempt);
-      onDelay(delayMs);
+      onDelay(delayMs, error.message);
       return timer(delayMs);
     },
     resetOnSuccess: true,

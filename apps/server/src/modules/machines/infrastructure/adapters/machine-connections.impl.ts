@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { MachineCloseCode } from '@murr/contracts/server/machines';
-
 import {
+  DisconnectReason,
   MachineConnections,
   type MachineConnection,
 } from '../../application/ports/index.js';
@@ -16,7 +15,7 @@ export class MachineConnectionsImpl extends MachineConnections {
   public override add(id: MachineId, connection: MachineConnection): void {
     const previous = this.connections.get(id.value);
     this.connections.set(id.value, connection);
-    previous?.close();
+    previous?.close(DisconnectReason.ConnectedElsewhere);
   }
 
   public override remove(id: MachineId, connection: MachineConnection): void {
@@ -29,7 +28,7 @@ export class MachineConnectionsImpl extends MachineConnections {
   }
 
   public override closeUnpaired(id: MachineId): void {
-    this.connections.get(id.value)?.close(MachineCloseCode.Unpaired);
+    this.connections.get(id.value)?.close(DisconnectReason.Unpaired);
     this.connections.delete(id.value);
   }
 }

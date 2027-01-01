@@ -6,6 +6,7 @@ import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   DaemonAlreadyRunning,
+  MachineConnectedElsewhere,
   MachineNotPaired,
   MachineUnpaired,
 } from '../exceptions/index.js';
@@ -97,6 +98,36 @@ it('switches to the machine that replaced the unpaired one', async () => {
 
   expect(server.connect).toHaveBeenLastCalledWith(replacement);
   expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('gives way to a copy of this machine and keeps the pairing', async () => {
+  server.connect.mockReturnValue(
+    throwError(() => new MachineConnectedElsewhere()),
+  );
+
+  await start().finished;
+
+  expect(server.connect).toHaveBeenCalledOnce();
+  expect(pairingStore.delete).not.toHaveBeenCalled();
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('switches to the new pairing while the old machine is being unpaired', async () => {
+  const replacement = createMachine();
+  const connection = new Subject<void>();
+  pairingStore.load
+    .mockResolvedValueOnce(machine)
+    .mockResolvedValue(replacement);
+  server.connect
+    .mockReturnValueOnce(throwError(() => new MachineConnectedElsewhere()))
+    .mockReturnValue(connection);
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(connection.observed).toBe(true));
+  stop.abort();
+  await finished;
+
+  expect(server.connect).toHaveBeenLastCalledWith(replacement);
 });
 
 it('does not hide unexpected errors', async () => {

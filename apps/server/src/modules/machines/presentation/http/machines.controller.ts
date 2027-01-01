@@ -11,6 +11,7 @@ import {
 
 import {
   MachinesApi,
+  machineSchema,
   pairMachineSchema,
   type CreatedPairingCodeDto,
   type MachineDto,
@@ -64,7 +65,7 @@ export class MachinesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   public async unpair(
     @CurrentAccountId() accountId: AccountId,
-    @Param('machineId') machineId: string,
+    @Param('machineId', { schema: machineSchema.shape.id }) machineId: string,
   ): Promise<void> {
     await this.unpairMachineUseCase.execute(
       accountId,

@@ -4,6 +4,7 @@ import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   MachineAlreadyPaired,
+  PairingFailed,
   PairingUnreadable,
 } from '../exceptions/index.js';
 import { PairingApi, PairingStore, ServerConnection } from '../ports/index.js';
@@ -41,7 +42,7 @@ export class PairMachineUseCase {
     });
 
     const machine = new Machine({ id: machineId, name, serverUrl, key });
-    await this.pairingStore.save(machine);
+    await this.saveOrUnpair(machine);
     // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
     if (previous) await this.unpairReplaced(previous);
     return machine;
@@ -57,6 +58,30 @@ export class PairMachineUseCase {
         'The previous pairing is damaged. If the old machine is still on the Machines page, unpair it there.',
       );
       return null;
+    }
+  }
+
+  /** Без сохранённого ключа машина осталась бы на сервере навсегда. */
+  private async saveOrUnpair(machine: Machine): Promise<void> {
+    try {
+      await this.pairingStore.save(machine);
+    } catch (error) {
+      await this.unpairUnsaved(machine);
+
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new PairingFailed(`the pairing was not saved, ${reason}`, {
+        cause: error,
+      });
+    }
+  }
+
+  private async unpairUnsaved(machine: Machine): Promise<void> {
+    try {
+      await this.server.unpair(machine);
+    } catch {
+      this.logger.warn(
+        `Could not undo the pairing. Unpair "${machine.name}" on the Machines page.`,
+      );
     }
   }
 

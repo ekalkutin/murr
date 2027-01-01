@@ -1,7 +1,7 @@
 import type { Provider } from '@nestjs/common';
 
 import {
-  AuthenticateMachineUseCase,
+  ConnectMachineUseCase,
   CreatePairingCodeUseCase,
   ListMachinesUseCase,
   MarkMachineSeenUseCase,
@@ -11,7 +11,7 @@ import {
 } from './use-cases/index.js';
 
 export const APPLICATION_PROVIDERS: Provider[] = [
-  AuthenticateMachineUseCase,
+  ConnectMachineUseCase,
   CreatePairingCodeUseCase,
   ListMachinesUseCase,
   MarkMachineSeenUseCase,

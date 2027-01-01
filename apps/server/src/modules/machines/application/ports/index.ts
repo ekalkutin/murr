@@ -1,4 +1,5 @@
 export {
+  DisconnectReason,
   MachineConnections,
   type MachineConnection,
 } from './machine-connections.js';

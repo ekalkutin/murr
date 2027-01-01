@@ -6,10 +6,13 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { z } from 'zod';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
+import { CommonErrorCode } from '@murr/contracts/server/errors';
 import { accountSchema, IdentityApi } from '@murr/contracts/server/identity';
 import {
   createdPairingCodeSchema,
   DaemonEvent,
+  MACHINE_PROTOCOL_VERSION,
   machineAuthenticationText,
   MachineCloseCode,
   MachinesApi,
@@ -24,13 +27,13 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { createApp } from '../../../../test/create-app.js';
-import { API_PREFIX } from '../../../shared/http/index.js';
 import { UnitOfWork } from '../../../shared/kernel/index.js';
 import {
   MachineRepository,
   PairingCodeRepository,
 } from '../application/ports/index.js';
 import { PairingCode } from '../domain/entities/index.js';
+import { MachineId } from '../domain/value-objects/index.js';
 
 type Owner = Readonly<{ cookie: string; id: string }>;
 
@@ -116,7 +119,7 @@ const connect = async (
   privateKey: KeyObject,
 ): Promise<WebSocket> => {
   const socket = new WebSocket(
-    `${url.replace('http', 'ws')}/${API_PREFIX}${MachinesApi.Connect}`,
+    `${url.replace('http', 'ws')}${MachinesApi.Connect}`,
   );
   const challenge = await receive(socket);
   if (challenge.event !== ServerEvent.Challenge)
@@ -126,7 +129,11 @@ const connect = async (
   const signature = sign(null, Buffer.from(text), privateKey);
   send(socket, {
     event: DaemonEvent.Authenticate,
-    data: { machineId, signature: signature.toString('base64') },
+    data: {
+      protocolVersion: MACHINE_PROTOCOL_VERSION,
+      machineId,
+      signature: signature.toString('base64'),
+    },
   });
 
   return socket;
@@ -139,7 +146,7 @@ const closeCode = async (socket: WebSocket): Promise<number> => {
 
 beforeAll(async () => {
   app = await createApp();
-  url = await app.getUrl();
+  url = `${await app.getUrl()}${API_PREFIX}`;
   owner = await signUp('owner@example.com');
   stranger = await signUp('stranger@example.com');
 });
@@ -271,7 +278,7 @@ it('lets a machine unpair itself', async () => {
 it('does not unpair a machine that has not proved its identity', async () => {
   const { id } = await pairMachine();
   const socket = new WebSocket(
-    `${url.replace('http', 'ws')}/${API_PREFIX}${MachinesApi.Connect}`,
+    `${url.replace('http', 'ws')}${MachinesApi.Connect}`,
   );
   await receive(socket);
 
@@ -290,4 +297,72 @@ it('does not tell a machine it is unpaired when the check itself fails', async (
   const socket = await connect(id, privateKey);
 
   expect(await closeCode(socket)).not.toBe(MachineCloseCode.Unpaired);
+});
+
+it('does not keep a machine unpaired while it was connecting', async () => {
+  const { id, privateKey } = await pairMachine();
+  const machines = app.get(MachineRepository);
+  const findById = machines.findById.bind(machines);
+  vi.spyOn(machines, 'findById').mockImplementationOnce(async (machineId) => {
+    const machine = await findById(machineId);
+    expect((await unpair(id, owner)).status).toBe(204);
+    return machine;
+  });
+
+  const socket = await connect(id, privateKey);
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+});
+
+it('disconnects a machine that disappeared without being unpaired', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  await app
+    .get(UnitOfWork)
+    .run(() => app.get(MachineRepository).delete(new MachineId(id)));
+
+  send(socket, { event: DaemonEvent.Ping });
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+});
+
+it('tells a machine that its key is used by another connection', async () => {
+  const { id, privateKey } = await pairMachine();
+  const first = await connect(id, privateKey);
+  await receive(first);
+  const closed = closeCode(first);
+
+  const second = await connect(id, privateKey);
+  await receive(second);
+
+  expect(await closed).toBe(MachineCloseCode.ConnectedElsewhere);
+  expect(await statusOf(id)).toBe(MachineStatus.Online);
+  second.close();
+});
+
+it('tells a daemon that it speaks another protocol version', async () => {
+  const { id } = await pairMachine();
+  const socket = new WebSocket(
+    `${url.replace('http', 'ws')}${MachinesApi.Connect}`,
+  );
+  await receive(socket);
+
+  socket.send(
+    JSON.stringify({
+      event: DaemonEvent.Authenticate,
+      data: { protocolVersion: 0, machineId: id, signature: '' },
+    }),
+  );
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.UnsupportedProtocol);
+});
+
+it('rejects a malformed machine id', async () => {
+  const response = await unpair('nope', owner);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    code: CommonErrorCode.ValidationFailed,
+  });
 });

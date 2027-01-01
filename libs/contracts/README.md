@@ -18,4 +18,5 @@ src/<приложение>/<модуль>/    server/identity
 - Тип DTO выводите из схемы: `accountSchema` → `AccountDto`.
 - В схемах только ключи ошибок. Тексты хранит Web в [shared/errors](../../apps/web/src/shared/errors).
 - Формат ответа с ошибкой, общий для всех модулей, лежит в `@murr/contracts/server/errors`.
+- Префикс API и адрес сервера по умолчанию лежат в `@murr/contracts/server/address`.
 - Node.js запускает файлы без сборки: пишите относительные импорты с `.ts`, не используйте `enum` и `namespace`.

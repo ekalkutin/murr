@@ -3,11 +3,11 @@ import { pathToFileURL } from 'node:url';
 
 import { app, net, protocol } from 'electron';
 
-const apiOrigin = 'https://app.murr.run';
+import { API_PREFIX, DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 
 // Chromium keeps the session cookie in this app's profile.
 const forwardToApi = (request: Request, { pathname, search }: URL) =>
-  net.fetch(new Request(`${apiOrigin}${pathname}${search}`, request), {
+  net.fetch(new Request(`${DEFAULT_SERVER_URL}${pathname}${search}`, request), {
     credentials: 'include',
   });
 
@@ -16,7 +16,8 @@ export const serveWeb = () => {
   protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     if (url.host !== 'murr') return new Response(null, { status: 404 });
-    if (url.pathname.startsWith('/api/')) return forwardToApi(request, url);
+    if (url.pathname.startsWith(`${API_PREFIX}/`))
+      return forwardToApi(request, url);
 
     const file = join(
       root,

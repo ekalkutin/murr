@@ -26,10 +26,15 @@ export class MachineRepositoryImpl extends MachineRepository {
     });
   }
 
-  public override async markSeen(id: MachineId, seenAt: Date): Promise<void> {
-    await this.database.writer.orm.machines.Machine.where({
+  public override async markSeen(
+    id: MachineId,
+    seenAt: Date,
+  ): Promise<boolean> {
+    const row = await this.database.writer.orm.machines.Machine.where({
       id: id.value,
     }).updateFirst({ lastSeenAt: seenAt });
+
+    return row !== null;
   }
 
   public override async delete(id: MachineId): Promise<void> {

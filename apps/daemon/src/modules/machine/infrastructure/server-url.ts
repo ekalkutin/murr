@@ -1,4 +1,4 @@
-const API_PREFIX = '/api';
+import { API_PREFIX } from '@murr/contracts/server/address';
 
 export const apiUrl = (serverUrl: string, path: string): URL =>
   new URL(`${API_PREFIX}${path}`, serverUrl);

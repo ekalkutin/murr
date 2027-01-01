@@ -16,6 +16,7 @@ import {
 
 import {
   DaemonEvent,
+  MACHINE_PROTOCOL_VERSION,
   MachineHeartbeat,
   MachinesApi,
   ServerEvent,
@@ -47,9 +48,9 @@ export class ServerConnectionImpl extends ServerConnection {
       tap(() =>
         this.logger.log(`"${machine.name}" is online at ${machine.serverUrl}`),
       ),
-      reconnect((delayMs) =>
+      reconnect((delayMs, reason) =>
         this.logger.warn(
-          `No connection, retrying in ${(delayMs / 1000).toFixed(1)} s`,
+          `${reason}, retrying in ${(delayMs / 1000).toFixed(1)} s`,
         ),
       ),
     );
@@ -105,6 +106,7 @@ export class ServerConnectionImpl extends ServerConnection {
         socket.send({
           event: DaemonEvent.Authenticate,
           data: {
+            protocolVersion: MACHINE_PROTOCOL_VERSION,
             machineId: machine.id,
             signature: machine.answerChallenge(event.data.nonce),
           },

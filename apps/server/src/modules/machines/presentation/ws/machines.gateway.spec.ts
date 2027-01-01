@@ -2,11 +2,14 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { MachineHeartbeat } from '@murr/contracts/server/machines';
+import {
+  MACHINE_PROTOCOL_VERSION,
+  MachineHeartbeat,
+} from '@murr/contracts/server/machines';
 
 import type { MachineConnections } from '../../application/ports/index.js';
 import type {
-  AuthenticateMachineUseCase,
+  ConnectMachineUseCase,
   MarkMachineSeenUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -17,10 +20,10 @@ const markSeen = vi.fn<MarkMachineSeenUseCase['execute']>();
 
 const connect = () => {
   const gateway = new MachinesGateway(
-    { execute: async () => true } as unknown as AuthenticateMachineUseCase,
+    { execute: async () => true } as unknown as ConnectMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
-    { add: () => {} } as unknown as MachineConnections,
+    { remove: () => {} } as unknown as MachineConnections,
   );
   const terminate = vi.fn<() => void>();
   const socket = {
@@ -33,6 +36,7 @@ const connect = () => {
 
   const authenticate = () =>
     gateway.authenticate(socket, {
+      protocolVersion: MACHINE_PROTOCOL_VERSION,
       machineId: crypto.randomUUID(),
       signature: '',
     });
@@ -70,7 +74,7 @@ it('keeps a machine that pings and remembers when it was seen', async () => {
   sendPings(5);
 
   expect(terminate).not.toHaveBeenCalled();
-  expect(markSeen).toHaveBeenCalledTimes(6);
+  expect(markSeen).toHaveBeenCalledTimes(5);
 });
 
 it('does not keep a connection that only pings', () => {

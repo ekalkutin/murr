@@ -4,8 +4,11 @@ import type { MachineId } from '../../domain/value-objects/index.js';
 
 export abstract class MachineRepository {
   public abstract save(machine: Machine): Promise<void>;
-  /** Не `save()`: запоздалая запись не должна вернуть отвязанную машину. */
-  public abstract markSeen(id: MachineId, seenAt: Date): Promise<void>;
+  /**
+   * Не `save()`: запоздалая запись не должна вернуть отвязанную машину.
+   * Возвращает `false`, если машины уже нет.
+   */
+  public abstract markSeen(id: MachineId, seenAt: Date): Promise<boolean>;
   public abstract delete(id: MachineId): Promise<void>;
   public abstract findById(id: MachineId): Promise<Machine | null>;
   public abstract findByOwner(ownerId: AccountId): Promise<Machine[]>;

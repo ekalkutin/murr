@@ -2,10 +2,8 @@ import { hostname } from 'node:os';
 
 import { Command, CommandRunner, Option } from 'nest-commander';
 
-import {
-  DEFAULT_SERVER_URL,
-  pairMachineSchema,
-} from '@murr/contracts/server/machines';
+import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
+import { pairMachineSchema } from '@murr/contracts/server/machines';
 
 import { PairMachineUseCase } from '../../modules/machine/index.js';
 

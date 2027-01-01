@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MACHINE_PROTOCOL_VERSION } from './protocol-version.ts';
+
 export const ServerEvent = {
   Challenge: 'challenge',
   Authenticated: 'authenticated',
@@ -24,6 +26,7 @@ export const DaemonEvent = {
 } as const;
 
 export const authenticateMachineSchema = z.object({
+  protocolVersion: z.literal(MACHINE_PROTOCOL_VERSION),
   machineId: z.uuid(),
   signature: z.base64(),
 });
@@ -41,4 +44,8 @@ export type DaemonEventDto = z.infer<typeof daemonEventSchema>;
 export const MachineCloseCode = {
   /** The server does not know this machine or its key. */
   Unpaired: 4001,
+  /** Another connection with the same key took over. */
+  ConnectedElsewhere: 4002,
+  /** The server cannot read how this daemon authenticates. */
+  UnsupportedProtocol: 4003,
 } as const;

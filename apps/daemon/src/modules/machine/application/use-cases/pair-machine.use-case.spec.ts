@@ -5,6 +5,7 @@ import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   MachineAlreadyPaired,
+  PairingFailed,
   PairingUnreadable,
 } from '../exceptions/index.js';
 import type {
@@ -83,4 +84,14 @@ it('replaces a damaged pairing only when asked', async () => {
   await expect(pair(false)).rejects.toThrow(PairingUnreadable);
   expect((await pair(true)).id).toBe(machineId);
   expect(pairingStore.save).toHaveBeenCalledOnce();
+});
+
+it('unpairs the new machine when its key cannot be saved', async () => {
+  pairingStore.save.mockRejectedValue(new Error('disk is full'));
+
+  await expect(pair(true)).rejects.toThrow(PairingFailed);
+
+  expect(server.unpair).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: machineId }),
+  );
 });

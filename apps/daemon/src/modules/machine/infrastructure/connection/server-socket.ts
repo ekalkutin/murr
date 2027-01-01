@@ -7,7 +7,10 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
-import { MachineUnpaired } from '../../application/exceptions/index.js';
+import {
+  MachineConnectedElsewhere,
+  MachineUnpaired,
+} from '../../application/exceptions/index.js';
 
 import { ConnectionLost } from './connection-lost.exception.js';
 
@@ -49,8 +52,17 @@ export class ServerSocket {
   }
 
   private closeError(code: number): Error {
-    return code === MachineCloseCode.Unpaired
-      ? new MachineUnpaired()
-      : new ConnectionLost();
+    switch (code) {
+      case MachineCloseCode.Unpaired:
+        return new MachineUnpaired();
+      case MachineCloseCode.ConnectedElsewhere:
+        return new MachineConnectedElsewhere();
+      case MachineCloseCode.UnsupportedProtocol:
+        return new ConnectionLost(
+          'This version of Murr does not match the server, update it',
+        );
+      default:
+        return new ConnectionLost();
+    }
   }
 }

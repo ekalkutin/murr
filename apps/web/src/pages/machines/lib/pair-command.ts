@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_URL } from '@murr/contracts/server/machines';
+import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 
 /** The packaged desktop app has its own origin and uses the default server. */
 const usesDefaultServer = ({ origin, protocol }: Location) =>

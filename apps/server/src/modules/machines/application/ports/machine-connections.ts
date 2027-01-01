@@ -1,7 +1,15 @@
 import type { MachineId } from '../../domain/value-objects/index.js';
 
+export const DisconnectReason = {
+  Unpaired: 'unpaired',
+  ConnectedElsewhere: 'connected-elsewhere',
+} as const;
+export type DisconnectReason =
+  (typeof DisconnectReason)[keyof typeof DisconnectReason];
+
 export type MachineConnection = Readonly<{
-  close: (code?: number) => void;
+  isOpen: () => boolean;
+  close: (reason: DisconnectReason) => void;
 }>;
 
 /** Открытые соединения машин. Машина в сети, пока её соединение здесь. */

@@ -16,7 +16,10 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
-import { MachineUnpaired } from '../../application/exceptions/index.js';
+import {
+  MachineConnectedElsewhere,
+  MachineUnpaired,
+} from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 
@@ -109,21 +112,25 @@ it('ignores events it does not know', async () => {
   await vi.waitFor(() => expect(onOnline).toHaveBeenCalledOnce());
 });
 
-it('reports that the machine was unpaired', async () => {
+it.each([
+  [MachineCloseCode.Unpaired, MachineUnpaired],
+  [MachineCloseCode.ConnectedElsewhere, MachineConnectedElsewhere],
+])('does not reconnect after close code %i', async (code, exception) => {
   const { onError, socket } = await connect();
-  socket.close(MachineCloseCode.Unpaired);
+  socket.close(code);
 
   await vi.waitFor(() =>
-    expect(onError).toHaveBeenCalledExactlyOnceWith(
-      expect.any(MachineUnpaired),
-    ),
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(exception)),
   );
 });
 
-it('connects again after the server went away', async () => {
+it.each([
+  ['the server went away', 1001],
+  ['a protocol mismatch', MachineCloseCode.UnsupportedProtocol],
+])('connects again after %s', async (_, code) => {
   const { onError, socket } = await connect();
   const reconnected = once(server, 'connection');
-  socket.close(1001);
+  socket.close(code);
 
   await reconnected;
   expect(onError).not.toHaveBeenCalled();

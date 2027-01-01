@@ -1,6 +1,5 @@
-export { MachineNotPaired } from './application/exceptions/index.js';
-export { PairingStore } from './application/ports/index.js';
 export {
+  EnsureMachinePairedUseCase,
   KeepMachineOnlineUseCase,
   PairMachineUseCase,
 } from './application/use-cases/index.js';

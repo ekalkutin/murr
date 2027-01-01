@@ -1,3 +1,4 @@
+import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 import { createPlatform, PlatformKind } from '@murr/platform';
 
 import type { Route } from '../config';
@@ -18,7 +19,7 @@ const send = async (url: Route, name?: AnalyticsEvent): Promise<void> => {
   if (
     desktop
       ? location.protocol !== 'app:' || location.host !== 'murr'
-      : location.origin !== 'https://app.murr.run'
+      : location.origin !== DEFAULT_SERVER_URL
   )
     return;
 
@@ -33,7 +34,7 @@ const send = async (url: Route, name?: AnalyticsEvent): Promise<void> => {
       type: 'event',
       payload: {
         website,
-        hostname: 'app.murr.run',
+        hostname: new URL(DEFAULT_SERVER_URL).hostname,
         url,
         name,
         data: {

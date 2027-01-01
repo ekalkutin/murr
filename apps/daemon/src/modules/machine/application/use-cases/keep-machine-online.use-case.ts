@@ -2,7 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { fromEvent, lastValueFrom, takeUntil } from 'rxjs';
 
 import type { Machine } from '../../domain/entities/index.js';
-import { MachineNotPaired, MachineUnpaired } from '../exceptions/index.js';
+import {
+  MachineConnectedElsewhere,
+  MachineNotPaired,
+  MachineUnpaired,
+} from '../exceptions/index.js';
 import { DaemonLock, PairingStore, ServerConnection } from '../ports/index.js';
 
 @Injectable()
@@ -22,14 +26,14 @@ export class KeepMachineOnlineUseCase {
     await this.lock.acquire();
     try {
       while (machine && !stop.aborted)
-        machine = await this.runUntilUnpaired(machine, stop);
+        machine = await this.runUntilReplaced(machine, stop);
     } finally {
       await this.lock.release();
     }
   }
 
-  /** Возвращает машину, которой заменили отвязанную, если она есть. */
-  private async runUntilUnpaired(
+  /** Возвращает машину, которую привязали вместо этой, если она есть. */
+  private async runUntilReplaced(
     machine: Machine,
     stop: AbortSignal,
   ): Promise<Machine | null> {
@@ -37,14 +41,24 @@ export class KeepMachineOnlineUseCase {
       await this.stayConnected(machine, stop);
       return null;
     } catch (error) {
-      if (!(error instanceof MachineUnpaired)) throw error;
+      if (error instanceof MachineUnpaired)
+        await this.pairingStore.delete(machine);
+      else if (!(error instanceof MachineConnectedElsewhere)) throw error;
     }
 
-    await this.pairingStore.delete(machine);
-    const replacement = await this.pairingStore.load();
-    if (!replacement)
+    const current = await this.pairingStore.load();
+    if (!current) {
       this.logger.warn('This machine was unpaired. Pair it again to use.');
-    return replacement;
+      return null;
+    }
+    // Не подключаемся снова: две копии вытесняли бы друг друга без конца.
+    if (current.id === machine.id) {
+      this.logger.warn(
+        'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.',
+      );
+      return null;
+    }
+    return current;
   }
 
   private async stayConnected(

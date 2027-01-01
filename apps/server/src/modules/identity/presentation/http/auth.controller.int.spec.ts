@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import { CommonErrorCode } from '@murr/contracts/server/errors';
 import {
   IdentityValidation,
@@ -18,7 +19,7 @@ let url: string;
 
 beforeAll(async () => {
   app = await createApp();
-  url = await app.getUrl();
+  url = `${await app.getUrl()}${API_PREFIX}`;
 });
 
 afterAll(() => app?.close());

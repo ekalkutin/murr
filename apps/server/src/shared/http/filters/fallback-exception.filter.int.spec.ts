@@ -1,6 +1,7 @@
 import { Controller, Get, type INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import { apiErrorSchema } from '@murr/contracts/server/errors';
 
 import { createApp } from '../../../../test/create-app.js';
@@ -22,7 +23,7 @@ let url: string;
 
 beforeAll(async () => {
   app = await createApp([BrokenController]);
-  url = await app.getUrl();
+  url = `${await app.getUrl()}${API_PREFIX}`;
 });
 
 afterAll(() => app?.close());
