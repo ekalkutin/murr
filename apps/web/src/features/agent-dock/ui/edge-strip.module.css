@@ -1,0 +1,80 @@
+/* Ported from OpenBot, see ../NOTICE.md */
+
+.strip {
+  --near: 0;
+  --rest: 0.35;
+
+  position: absolute;
+  right: 0;
+  width: calc(6px + 22px * var(--near));
+  height: calc(
+    var(--strip-height, 240px) * (var(--rest) + (1 - var(--rest)) * var(--near))
+  );
+  overflow: hidden;
+  border-radius: 999px 0 0 999px;
+  background: var(--dock-fill);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    width 120ms var(--dock-ease-out),
+    height 120ms var(--dock-ease-out),
+    opacity 120ms var(--dock-ease-out) 120ms;
+}
+
+.strip[data-edge='left'] {
+  right: auto;
+  left: 0;
+  border-radius: 0 999px 999px 0;
+}
+
+.strip[data-shown] {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0ms, 0ms, 160ms;
+}
+
+.strip:enabled:active {
+  opacity: 1;
+}
+
+.strip[data-shown]:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.strip::after {
+  position: absolute;
+  inset: 0 -4px;
+  background: var(--dock-wash);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 110%;
+  transition: opacity 160ms var(--dock-ease-out);
+}
+
+.strip[data-asks]::after {
+  opacity: 1;
+}
+
+.strip[data-asks][data-wave]::after {
+  animation: wave 2.24s cubic-bezier(0.45, 0, 0.25, 1) 2;
+}
+
+@keyframes wave {
+  from {
+    translate: 0 105%;
+  }
+
+  to {
+    translate: 0 -105%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip[data-asks]::after {
+    animation: none;
+    translate: none;
+  }
+}

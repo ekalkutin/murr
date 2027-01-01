@@ -1,12 +1,28 @@
 export default {
   title: 'Settings',
   general: 'General',
+  dock: 'Agent dock',
   account: 'Account',
   theme: 'Theme',
   themeDescription: 'How Murr looks on this device.',
   language: 'Language',
   languageDescription: 'The language of the interface on this device.',
   systemLanguage: 'Use system setting',
+  dockShow: 'Show the agent dock',
+  dockShowDescription: 'Your agents at the edge, ready for a quick chat.',
+  dockPlace: 'Position',
+  dockPlaceDescription:
+    'Above other apps, the dock stays visible while Murr is minimized.',
+  dockPlaceScreen: 'Above other apps',
+  dockPlaceWindow: 'In the Murr window',
+  dockEdge: 'Edge',
+  dockEdgeDescription:
+    'Drag the grip under the dock to move it along the edge.',
+  dockEdgeLeft: 'Left',
+  dockEdgeRight: 'Right',
+  dockAutoHide: 'Hide when not in use',
+  dockAutoHideDescription:
+    'The dock slides into the edge. Move the pointer to the edge to show it.',
   email: 'Email',
   session: 'Session',
   sessionDescription: 'Sign out of Murr on this device.',

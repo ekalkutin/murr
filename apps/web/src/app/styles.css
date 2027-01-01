@@ -6,3 +6,16 @@
 @custom-variant split (@media (width >= 781px));
 /* Stacked phones too short to fit the scene. */
 @custom-variant short (@media (width <= 780px) and (height <= 660px));
+
+/* The dock window is transparent, the desktop shows through it. */
+:root[data-surface='dock'],
+:root[data-surface='dock'] body {
+  overflow: hidden;
+  background: transparent;
+}
+
+/* Backdrop filters cannot blur the desktop, glass becomes solid. */
+:root[data-surface='dock'] {
+  --dock-frost: 100%;
+  --dock-frost-filter: none;
+}

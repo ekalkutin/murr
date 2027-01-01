@@ -6,6 +6,7 @@ import { ComputersPage } from '../../pages/computers';
 import { ErrorPage } from '../../pages/error';
 import {
   AccountSettings,
+  DockSettings,
   GeneralSettings,
   SettingsPage,
 } from '../../pages/settings';
@@ -47,6 +48,7 @@ export const routes: RouteObject[] = [
                     element: <Navigate to={Routes.GeneralSettings} replace />,
                   },
                   { path: Routes.GeneralSettings, Component: GeneralSettings },
+                  { path: Routes.DockSettings, Component: DockSettings },
                   { path: Routes.AccountSettings, Component: AccountSettings },
                 ],
               },

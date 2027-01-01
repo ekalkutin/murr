@@ -1,0 +1,204 @@
+/* Ported from OpenBot, see /apps/web/src/features/agent-dock/NOTICE.md */
+
+.badge {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.badge[data-kind='working'] {
+  inset-inline-end: -5px;
+  bottom: -3px;
+  width: 30px;
+  height: 16px;
+  border: 2px solid var(--agent-badge-ring, var(--sidebar));
+  background: var(--control);
+}
+
+.balls {
+  display: inline-flex;
+  height: 7px;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.balls i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: url('./plush/ball-lilac.webp') center / contain no-repeat;
+  transform-origin: 50% 100%;
+  animation: ball-hop 960ms step-end infinite;
+  animation-play-state: var(--ambient-motion, running);
+}
+
+.balls i:nth-child(2) {
+  background-image: url('./plush/ball-mint.webp');
+  animation-delay: 120ms;
+}
+
+.balls i:nth-child(3) {
+  background-image: url('./plush/ball-pink.webp');
+  animation-delay: 240ms;
+}
+
+.badge[data-still] .balls i {
+  animation: none;
+}
+
+.badge:is([data-kind='unread'], [data-kind='waiting']) {
+  --ring: var(--agent-badge-ring, var(--sidebar));
+  --ring-width: 2.5px;
+  --ring-border: 2px;
+  --box: 18px;
+
+  inset-inline-end: -6px;
+  bottom: -4px;
+  box-sizing: border-box;
+  min-width: calc(var(--box) + 2 * var(--ring-border));
+  height: calc(var(--box) + 2 * var(--ring-border));
+  isolation: isolate;
+  border: var(--ring-border) solid var(--ring);
+  box-shadow: 0 0 0 calc(var(--ring-width) - var(--ring-border)) var(--ring);
+  color: var(--dock-cream);
+  transform-origin: 50% 100%;
+}
+
+.badge[data-kind='unread'] {
+  overflow: clip;
+  background: var(--dock-plum) padding-box;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--box);
+}
+
+.badge[data-kind='waiting'] {
+  --ring-width: 3.5px;
+  --ring-border: 3px;
+
+  width: calc(var(--box) + 2 * var(--ring-border));
+  background: var(--dock-amber) padding-box;
+}
+
+.count {
+  position: relative;
+}
+
+.count[data-old] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.badge[data-phase='in'] {
+  animation: badge-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.badge[data-phase='bump'] {
+  animation: badge-bump 360ms ease-out;
+}
+
+/* The same bump under another name starts again while the first one plays. */
+.badge[data-phase='bump-again'] {
+  animation: badge-bump-again 360ms ease-out;
+}
+
+.badge[data-phase='out'] {
+  animation: badge-out 240ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.badge:is([data-phase='bump'], [data-phase='bump-again']) .count {
+  animation: count-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.badge:is([data-phase='bump'], [data-phase='bump-again']) .count[data-old] {
+  animation: count-out 200ms ease-in both;
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+@keyframes badge-bump {
+  35% {
+    scale: 1.12 0.88;
+  }
+
+  65% {
+    scale: 0.97 1.04;
+  }
+}
+
+@keyframes badge-bump-again {
+  35% {
+    scale: 1.12 0.88;
+  }
+
+  65% {
+    scale: 0.97 1.04;
+  }
+}
+
+@keyframes badge-out {
+  30% {
+    scale: 1.1 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+
+@keyframes count-in {
+  from {
+    opacity: 0;
+    translate: 0 65%;
+  }
+}
+
+@keyframes count-out {
+  to {
+    opacity: 0;
+    translate: 0 -65%;
+  }
+}
+
+@keyframes ball-hop {
+  0%,
+  62.5%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+
+  12.5% {
+    translate: 0 -0.81px;
+    scale: 1.08 0.92;
+  }
+
+  25% {
+    translate: 0 -1.75px;
+    scale: 0.94 1.06;
+  }
+
+  37.5% {
+    translate: 0 -0.43px;
+    scale: 1.05 0.95;
+  }
+
+  50% {
+    translate: 0 0;
+    scale: 1.01 0.99;
+  }
+}

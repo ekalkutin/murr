@@ -2,6 +2,7 @@
 @import '@fontsource-variable/inter';
 @import './palette.css';
 @import './tokens.css';
+@import './dock.css';
 @import './base.css';
 
 @source '../';

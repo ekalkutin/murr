@@ -1,0 +1,55 @@
+:root,
+:root.light {
+  --dock-fill: var(--sidebar);
+  --dock-raised: #fcfcfc;
+  --dock-control-hover: #f0f0f2;
+  --dock-control-active: #e8e8eb;
+  --dock-hover: rgb(20 20 20 / 5%);
+  --dock-border: rgb(20 20 20 / 7%);
+  --dock-border-strong: rgb(20 20 20 / 10%);
+  --dock-muted: #6b6b70;
+  --dock-dim: #8e8e93;
+  --dock-canvas: #f5f5f6;
+  --dock-menu: #fff;
+  --dock-menu-shadow: transparent;
+  --dock-ambient-shadow: transparent;
+  --dock-accent: #007cf7;
+  --dock-accent-soft: rgb(0 124 247 / 12%);
+  --dock-on-accent: #fff;
+  --dock-glass: rgb(255 255 255 / 96%);
+  --dock-scrim: #000;
+  --dock-plum: linear-gradient(to bottom, rgb(112 80 131), rgb(74 40 92));
+  --dock-amber: linear-gradient(to bottom, rgb(255 149 17), rgb(203 104 12));
+  --dock-cream: #f6efe2;
+  --dock-wash: linear-gradient(
+    to top,
+    rgb(111 255 196 / 0%),
+    #6fffc4 20%,
+    #6db8ff 38%,
+    #bb66ff 56%,
+    #ff66c0 74%,
+    #ffb875 88%,
+    rgb(255 184 117 / 0%)
+  );
+  --dock-frost: 65%;
+  --dock-frost-filter: blur(32px);
+  --dock-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dock-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root.dark {
+  --dock-raised: #242424;
+  --dock-control-hover: #242424;
+  --dock-control-active: #2a2a2a;
+  --dock-hover: rgb(255 255 255 / 6%);
+  --dock-border: rgb(255 255 255 / 3.5%);
+  --dock-border-strong: rgb(255 255 255 / 4.5%);
+  --dock-muted: #979797;
+  --dock-dim: #6a6a6a;
+  --dock-canvas: #1a1a1a;
+  --dock-menu: #141414;
+  --dock-menu-shadow: rgb(0 0 0 / 45%);
+  --dock-ambient-shadow: rgb(0 0 0 / 10%);
+  --dock-accent-soft: rgb(0 124 247 / 16%);
+  --dock-glass: rgb(38 38 40 / 96%);
+}
