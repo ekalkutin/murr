@@ -1,4 +1,6 @@
 export {
+  DockEdge,
+  type DockWindowApi,
   type Platform,
   PlatformKind,
   UpdateStatusKind,

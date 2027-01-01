@@ -1,4 +1,4 @@
-import { SettingsIcon, UserIcon } from 'lucide-react';
+import { PanelRightIcon, SettingsIcon, UserIcon } from 'lucide-react';
 import type React from 'react';
 import { NavLink, Outlet } from 'react-router';
 
@@ -7,6 +7,7 @@ import { useMessages } from '../../../shared/i18n';
 
 const sections = [
   { to: Routes.GeneralSettings, label: 'general', icon: SettingsIcon },
+  { to: Routes.DockSettings, label: 'dock', icon: PanelRightIcon },
   { to: Routes.AccountSettings, label: 'account', icon: UserIcon },
 ] as const;
 

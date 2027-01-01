@@ -1,0 +1,247 @@
+/* Ported from OpenBot, see ../../NOTICE.md */
+
+.cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: translate;
+}
+
+.surface:not(:hover) .cursor {
+  visibility: hidden;
+}
+
+.arrow {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+  transform-origin: 6px 6px;
+}
+
+.name {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: max-content;
+  max-width: min(40vw, 12em);
+  overflow: hidden;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: #141414;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cursor[data-flip-x] .arrow {
+  scale: -1 1;
+}
+
+.cursor[data-flip-y] .arrow {
+  scale: 1 -1;
+}
+
+.cursor[data-flip-x][data-flip-y] .arrow {
+  scale: -1 -1;
+}
+
+.cursor[data-flip-x] .name {
+  right: 18px;
+  left: auto;
+}
+
+.cursor[data-flip-y] .name {
+  top: auto;
+  bottom: 18px;
+}
+
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 8px;
+  outline: 2px solid var(--dock-accent);
+  background: var(--dock-accent-soft);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--dock-on-accent) 60%, transparent);
+  pointer-events: none;
+  transition:
+    transform 120ms var(--dock-ease-out),
+    width 120ms var(--dock-ease-out),
+    height 120ms var(--dock-ease-out),
+    background-color 120ms ease;
+}
+
+.frame[data-locked] {
+  border-radius: 4px;
+  background: transparent;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--dock-on-accent) 65%, transparent),
+    0 0 0 100vmax color-mix(in srgb, var(--dock-scrim) 28%, transparent);
+  transition: none;
+}
+
+.frame > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--dock-accent);
+  border-radius: 999px;
+  background: var(--dock-on-accent);
+}
+
+.frame > i:nth-child(-n + 2) {
+  top: -6px;
+}
+
+.frame > i:nth-child(n + 3) {
+  bottom: -6px;
+}
+
+.frame > i:nth-child(odd) {
+  left: -6px;
+}
+
+.frame > i:nth-child(even) {
+  right: -6px;
+}
+
+.hint {
+  animation: enter 200ms var(--dock-ease-out);
+  transition: opacity 120ms ease;
+}
+
+.hint[data-near]:not(:hover) {
+  opacity: 0.18;
+}
+
+.panel {
+  position: absolute;
+  display: flex;
+  max-height: calc(100% - 24px);
+  flex-direction: column;
+  border: 1px solid var(--dock-border-strong);
+  border-radius: 20px;
+  background: var(--dock-raised);
+  box-shadow:
+    0 12px 32px var(--dock-ambient-shadow),
+    0 4px 12px var(--dock-ambient-shadow);
+  animation: enter 200ms var(--dock-ease-out);
+}
+
+.panel:focus-within {
+  border-color: var(--dock-dim);
+}
+
+.panel[data-editing] {
+  translate: 0 -50%;
+}
+
+.panel[data-hidden] {
+  visibility: hidden;
+  animation: none;
+}
+
+.panel .composer {
+  min-width: 0;
+  flex: 1;
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 4px;
+}
+
+.panel .composer textarea {
+  max-height: min(144px, 30vh);
+}
+
+.panel .composer > :last-child {
+  align-self: end;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--dock-scrim) 62%, transparent);
+  animation: fade 120ms var(--dock-ease-out);
+}
+
+.editor {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 4px;
+  animation: fade 120ms var(--dock-ease-out);
+}
+
+.image {
+  display: block;
+  width: min(
+    100%,
+    var(--crop-width),
+    calc(min(60vh, max(80px, 100vh - 300px)) * var(--crop-ratio))
+  );
+  height: auto;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.editor .image:focus-visible {
+  outline: 2px solid var(--dock-accent);
+  outline-offset: 2px;
+}
+
+.agent > svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 160ms ease;
+}
+
+.agent[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.face[data-entering] {
+  animation: face-in 420ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes face-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame,
+  .hint,
+  .panel,
+  .scrim,
+  .editor,
+  .face {
+    transition: none;
+    animation: none;
+  }
+}

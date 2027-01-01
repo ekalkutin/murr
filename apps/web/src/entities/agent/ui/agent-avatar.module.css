@@ -1,0 +1,25 @@
+.avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: visible;
+}
+
+.avatar svg,
+.dots {
+  display: block;
+  grid-area: 1 / 1;
+  width: 128%;
+  height: 128%;
+  overflow: visible;
+  translate: 0 var(--avatar-offset, 0);
+  pointer-events: none;
+}
+
+.dots {
+  position: relative;
+}
+
+.dots:empty {
+  display: none;
+}

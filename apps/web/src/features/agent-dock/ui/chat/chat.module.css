@@ -1,0 +1,165 @@
+/* Ported from OpenBot, see ../../NOTICE.md */
+
+.chat {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  animation: chat-in 340ms var(--dock-ease-out);
+}
+
+.messages {
+  --fade: 32px;
+
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 16px 12px;
+  scrollbar-width: none;
+}
+
+.thumb {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--dock-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--dock-ease-out);
+}
+
+.thumb[data-scrollable][data-shown] {
+  opacity: 0.5;
+}
+
+.typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dock-muted);
+  animation: typing 1s var(--dock-ease-in-out) infinite;
+  animation-play-state: var(--ambient-motion, running);
+}
+
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.composer {
+  --resize-ease: linear(
+    0,
+    0.01588 2%,
+    0.05618 4%,
+    0.11201 6%,
+    0.1768 8%,
+    0.2458 10%,
+    0.31562 12%,
+    0.38392 14%,
+    0.44914 16%,
+    0.51029 18%,
+    0.56683 20%,
+    0.61852 22%,
+    0.66534 24%,
+    0.70743 26%,
+    0.74501 28%,
+    0.77838 30%,
+    0.80788 32%,
+    0.83383 34%,
+    0.85658 36%,
+    0.87645 38%,
+    0.89376 40%,
+    0.92183 44%,
+    0.94282 48%,
+    0.95838 52%,
+    0.96984 56%,
+    0.97823 60%,
+    0.98435 64%,
+    0.98878 68%,
+    0.99198 72%,
+    0.99594 80%,
+    0.99829 90%,
+    1
+  );
+
+  display: grid;
+  min-height: 40px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--dock-border-strong);
+  border-radius: 24px;
+  background: var(--control);
+  padding: 5px 5px 5px 12px;
+  transition: border-radius 300ms var(--resize-ease);
+}
+
+.composer[data-multiline] {
+  border-radius: 14px;
+}
+
+.composer[data-resizing] {
+  overflow: clip;
+  align-content: stretch;
+}
+
+.composer[data-resizing] textarea {
+  align-self: start;
+}
+
+.composer:focus-within {
+  border-color: var(--dock-dim);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  max-height: max(48px, min(130px, 33dvh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  resize: none;
+  outline: 0;
+  background: transparent;
+  padding: 4px 0;
+  field-sizing: content;
+  font-size: 15px;
+  line-height: 20px;
+  scrollbar-width: thin;
+}
+
+.composer textarea:focus-visible {
+  outline: 0;
+}
+
+.composer textarea::placeholder {
+  color: var(--dock-muted);
+  opacity: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(8px);
+  }
+}
+
+@keyframes typing {
+  50% {
+    opacity: 0.3;
+    transform: translateY(-3px);
+  }
+}

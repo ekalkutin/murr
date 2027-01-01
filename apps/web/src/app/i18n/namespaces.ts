@@ -1,3 +1,4 @@
+import { agentDockNamespaces } from '../../features/agent-dock';
 import { appUpdateNamespaces } from '../../features/app-update';
 import { themeSwitchNamespaces } from '../../features/theme-switch';
 import { agentsNamespaces } from '../../pages/agents';
@@ -11,6 +12,7 @@ import { shellNamespaces } from '../shell';
 
 export const namespaces = {
   ...errorNamespaces,
+  ...agentDockNamespaces,
   ...appUpdateNamespaces,
   ...themeSwitchNamespaces,
   ...authNamespaces,

@@ -1,0 +1,210 @@
+/* Ported from OpenBot, see ../NOTICE.md */
+
+.stage {
+  --agent-badge-ring: var(--dock-fill);
+
+  position: absolute;
+  inset: 0;
+  translate: var(--dock-tuck, 0) 0;
+  pointer-events: none;
+}
+
+.stage[data-edge='left'] {
+  transform: scaleX(-1);
+  translate: calc(-1 * var(--dock-tuck, 0px)) 0;
+}
+
+.stage[data-still] {
+  --ambient-motion: paused;
+}
+
+/* Presses answer with a scale here, not with the dimming of other buttons. */
+.stage button:enabled:active {
+  opacity: 1;
+}
+
+.stage .round:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.canvas {
+  position: absolute;
+  top: -40px;
+  left: -40px;
+  overflow: visible;
+  fill: var(--dock-fill);
+}
+
+.liquid {
+  position: absolute;
+  inset: -40px -60px -40px -40px;
+}
+
+.liquid .canvas {
+  top: 0;
+  left: 0;
+}
+
+.panelBody,
+.drop {
+  position: absolute;
+  background: var(--dock-fill);
+}
+
+.panelBody {
+  margin: 40px 0 0 40px;
+  opacity: 0;
+}
+
+.drop {
+  top: 40px;
+  left: 40px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  transform: scale(0);
+}
+
+.grip {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.handle {
+  stroke: var(--dock-fill);
+  stroke-width: 4px;
+  transition:
+    stroke-width 160ms var(--dock-ease-out),
+    translate 160ms var(--dock-ease-out);
+}
+
+.handleHit {
+  stroke: transparent;
+  stroke-width: 20px;
+  cursor: grab;
+  pointer-events: stroke;
+  touch-action: none;
+}
+
+.handleHit:active {
+  cursor: grabbing;
+}
+
+.grip:has(.handleHit:hover) .handle {
+  stroke-width: 5.5px;
+  translate: 0 -2px;
+}
+
+.stage[data-dragging] .handle {
+  stroke-width: 6px;
+  translate: 0 -3px;
+}
+
+.seatScroll {
+  --fade: 24px;
+
+  position: absolute;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+
+.seatList {
+  position: relative;
+  overflow: clip;
+}
+
+.fades:is([data-fade-top], [data-fade-bottom]) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top, 0),
+    #000 calc(100% - var(--fade-bottom, 0px)),
+    transparent
+  );
+}
+
+.fades[data-fade-top] {
+  --fade-top: var(--fade);
+}
+
+.fades[data-fade-bottom] {
+  --fade-bottom: var(--fade);
+}
+
+.seat {
+  position: absolute;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+}
+
+.seat[data-dragging] {
+  z-index: 1;
+}
+
+.stage[data-edge='left'] :is(.seat, .panel) {
+  scale: -1 1;
+}
+
+.seatButton {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--dock-muted);
+  transition:
+    color 160ms var(--dock-ease-out),
+    transform 160ms var(--dock-ease-out);
+}
+
+.seatButton * {
+  pointer-events: none;
+}
+
+.seatButton:hover {
+  color: var(--foreground);
+  transform: scale(1.06);
+}
+
+.seatButton:active {
+  transform: scale(0.92);
+}
+
+.seatButton[aria-pressed='true'],
+.seat[data-dragging] .seatButton {
+  transform: scale(1.12);
+}
+
+.seat[data-dragging] .seatButton {
+  color: var(--foreground);
+  cursor: grabbing;
+}
+
+.panel {
+  position: absolute;
+  top: 0;
+  color: var(--foreground);
+  opacity: 0;
+  transform-origin: 100% 50%;
+}
+
+.panel:not([inert]) {
+  pointer-events: auto;
+}
+
+.stage[data-edge='left'] .panel {
+  transform-origin: 50% 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handle,
+  .seatButton {
+    transition: none;
+  }
+}
