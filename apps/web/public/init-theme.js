@@ -12,4 +12,16 @@
   } catch {
     // Keep the default dark theme if storage is unavailable.
   }
+
+  // Matches --sidebar in tokens.css, which is not loaded yet.
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const syncThemeColor = () => {
+    themeColor.content = root.classList.contains('light')
+      ? '#e8e8eb'
+      : '#0d0d0d';
+  };
+  syncThemeColor();
+  new MutationObserver(syncThemeColor).observe(root, {
+    attributeFilter: ['class'],
+  });
 })();
