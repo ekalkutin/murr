@@ -8,13 +8,13 @@
       "model": "Account",
       "namespace": "identity"
     },
-    "member": {
-      "model": "Member",
-      "namespace": "workspaces"
+    "machine": {
+      "model": "Machine",
+      "namespace": "machines"
     },
-    "workspace": {
-      "model": "Workspace",
-      "namespace": "workspaces"
+    "pairing_code": {
+      "model": "PairingCode",
+      "namespace": "machines"
     }
   },
   "domain": {
@@ -77,86 +77,9 @@
           }
         }
       },
-      "workspaces": {
+      "machines": {
         "models": {
-          "Member": {
-            "fields": {
-              "accountId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
-              "createdAt": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
-              "workspaceId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {
-              "account": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "accountId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Account",
-                  "namespace": "identity"
-                }
-              },
-              "workspace": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "workspaceId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Workspace",
-                  "namespace": "workspaces"
-                }
-              }
-            },
-            "storage": {
-              "fields": {
-                "accountId": {
-                  "column": "accountId"
-                },
-                "createdAt": {
-                  "column": "createdAt"
-                },
-                "workspaceId": {
-                  "column": "workspaceId"
-                }
-              },
-              "namespaceId": "workspaces",
-              "table": "member"
-            }
-          },
-          "Workspace": {
+          "Machine": {
             "fields": {
               "createdAt": {
                 "nullable": false,
@@ -175,7 +98,31 @@
                   "kind": "scalar"
                 }
               },
+              "lastSeenAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "ownerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicKey": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
@@ -184,19 +131,20 @@
               }
             },
             "relations": {
-              "members": {
-                "cardinality": "1:N",
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
-                    "id"
+                    "ownerId"
                   ],
                   "targetFields": [
-                    "workspaceId"
+                    "id"
                   ]
                 },
                 "to": {
-                  "model": "Member",
-                  "namespace": "workspaces"
+                  "model": "Account",
+                  "namespace": "identity"
                 }
               }
             },
@@ -208,12 +156,82 @@
                 "id": {
                   "column": "id"
                 },
+                "lastSeenAt": {
+                  "column": "lastSeenAt"
+                },
                 "name": {
                   "column": "name"
+                },
+                "ownerId": {
+                  "column": "ownerId"
+                },
+                "publicKey": {
+                  "column": "publicKey"
                 }
               },
-              "namespaceId": "workspaces",
-              "table": "workspace"
+              "namespaceId": "machines",
+              "table": "machine"
+            }
+          },
+          "PairingCode": {
+            "fields": {
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "ownerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "value": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "ownerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Account",
+                  "namespace": "identity"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "ownerId": {
+                  "column": "ownerId"
+                },
+                "value": {
+                  "column": "value"
+                }
+              },
+              "namespaceId": "machines",
+              "table": "pairing_code"
             }
           }
         }
@@ -275,110 +293,10 @@
         "id": "identity",
         "kind": "postgres-schema"
       },
-      "public": {
-        "entries": {
-          "table": {}
-        },
-        "id": "public",
-        "kind": "postgres-schema"
-      },
-      "workspaces": {
+      "machines": {
         "entries": {
           "table": {
-            "member": {
-              "columns": {
-                "accountId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
-                "createdAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "default": {
-                    "expression": "now()",
-                    "kind": "function"
-                  },
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
-                "workspaceId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "member_accountId_idx_cbfb3085"
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "accountId"
-                    ],
-                    "namespaceId": "workspaces",
-                    "tableName": "member"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "identity",
-                    "tableName": "account"
-                  }
-                },
-                {
-                  "index": {
-                    "name": "member_workspaceId_idx_ba65f874"
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "workspaceId"
-                    ],
-                    "namespaceId": "workspaces",
-                    "tableName": "member"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "workspaces",
-                    "tableName": "workspace"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": [
-                    "accountId"
-                  ],
-                  "name": "member_accountId_idx_cbfb3085",
-                  "prefix": "member_accountId_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "workspaceId"
-                  ],
-                  "name": "member_workspaceId_idx_ba65f874",
-                  "prefix": "member_workspaceId_idx",
-                  "unique": false
-                }
-              ],
-              "primaryKey": {
-                "columns": [
-                  "workspaceId",
-                  "accountId"
-                ]
-              },
-              "uniques": []
-            },
-            "workspace": {
+            "machine": {
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -397,31 +315,146 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "lastSeenAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "ownerId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "publicKey": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "machine_ownerId_idx_e2d0c1ef"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "namespaceId": "machines",
+                    "tableName": "machine"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "identity",
+                    "tableName": "account"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "ownerId"
+                  ],
+                  "name": "machine_ownerId_idx_e2d0c1ef",
+                  "prefix": "machine_ownerId_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
                 ]
               },
               "uniques": []
+            },
+            "pairing_code": {
+              "columns": {
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "ownerId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "value": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "pairing_code_ownerId_idx_e2d0c1ef"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "namespaceId": "machines",
+                    "tableName": "pairing_code"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "identity",
+                    "tableName": "account"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "ownerId"
+                  ],
+                  "name": "pairing_code_ownerId_idx_e2d0c1ef",
+                  "prefix": "pairing_code_ownerId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "value"
+                ]
+              },
+              "uniques": []
             }
           }
         },
-        "id": "workspaces",
+        "id": "machines",
+        "kind": "postgres-schema"
+      },
+      "public": {
+        "entries": {
+          "table": {}
+        },
+        "id": "public",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a56c173817169175d80103c42845a7c2062db63a03b8b30bf3894343fe655002"
+    "storageHash": "80217303b863cf0d93c70d5665f505ff0184b8cfbe8a23afac9aac8b7ee672fa"
   },
   "execution": {
-    "executionHash": "588ab4b67092136b46f46ec4e9516782312a48b20780dbd5c9a2ee6d0f53685b",
+    "executionHash": "a93ad80499d6004b10a0c8e09ae8819c9ae12176a55caa3384833679a03da7dc",
     "mutations": {
       "defaults": [
         {
@@ -441,9 +474,9 @@
             "kind": "generator"
           },
           "ref": {
-            "entry": "workspace",
+            "entry": "machine",
             "field": "id",
-            "namespace": "workspaces"
+            "namespace": "machines"
           }
         }
       ]

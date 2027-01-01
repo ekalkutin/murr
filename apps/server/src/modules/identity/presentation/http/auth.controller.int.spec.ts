@@ -1,15 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import { CommonErrorCode } from '@murr/contracts/server/errors';
 import {
   IdentityValidation,
   type IdentityErrorCode,
 } from '@murr/contracts/server/identity';
 
-import { AppModule } from '../../../../app.module.js';
+import { createApp } from '../../../../../test/create-app.js';
 
 const withCode = (code: IdentityErrorCode) => ({ code });
 
@@ -18,12 +18,8 @@ let app: INestApplication;
 let url: string;
 
 beforeAll(async () => {
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
-  app = module.createNestApplication({ logger: false });
-  await app.listen(0, '127.0.0.1');
-  url = await app.getUrl();
+  app = await createApp();
+  url = `${await app.getUrl()}${API_PREFIX}`;
 });
 
 afterAll(() => app?.close());

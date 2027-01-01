@@ -2,15 +2,15 @@ import { Navigate, type RouteObject } from 'react-router';
 
 import { AgentsPage } from '../../pages/agents';
 import { AuthMode, AuthPage } from '../../pages/auth';
-import { ComputersPage } from '../../pages/computers';
 import { ErrorPage } from '../../pages/error';
+import { MachinesPage } from '../../pages/machines';
 import {
   AccountSettings,
   GeneralSettings,
   SettingsPage,
 } from '../../pages/settings';
 import { Routes } from '../../shared/config';
-import { WorkspaceShell } from '../shell';
+import { AppShell } from '../shell';
 
 import { AccountLayout } from './account-layout';
 import { GuestLayout } from './guest-layout';
@@ -34,10 +34,10 @@ export const routes: RouteObject[] = [
             element: <Navigate to={Routes.Agents} replace />,
           },
           {
-            Component: WorkspaceShell,
+            Component: AppShell,
             children: [
               { path: Routes.Agents, Component: AgentsPage },
-              { path: Routes.Computers, Component: ComputersPage },
+              { path: Routes.Machines, Component: MachinesPage },
               {
                 path: Routes.Settings,
                 Component: SettingsPage,

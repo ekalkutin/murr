@@ -1,11 +1,11 @@
 import type React from 'react';
 
-import { ThemeSelect } from '../../../features/theme-switch';
 import { useMessages } from '../../../shared/i18n';
 
 import { LanguageSelect } from './language-select';
 import { SettingRow } from './setting-row';
 import { SettingsSection } from './settings-section';
+import { ThemeSelect } from './theme-select';
 
 export const GeneralSettings: React.FC = () => {
   const t = useMessages('settingsPage');

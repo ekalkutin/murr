@@ -1,23 +1,36 @@
 import type React from 'react';
 
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemFooter,
+  ItemTitle,
+} from '@murr/ui/primitives/item';
+
 type Props = {
   title: string;
   description: string;
+  error?: string;
   children?: React.ReactNode;
 };
 
 export const SettingRow: React.FC<Props> = (props) => {
-  const { title, description, children } = props;
+  const { title, description, error, children } = props;
 
   return (
-    <div className='flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3 py-2.5'>
-      <div className='min-w-0'>
-        <p className='text-[15px]/5.5'>{title}</p>
-        <p className='mt-0.5 text-sm wrap-break-word text-muted-foreground'>
-          {description}
-        </p>
-      </div>
-      {children}
-    </div>
+    <Item role='listitem'>
+      <ItemContent>
+        <ItemTitle>{title}</ItemTitle>
+        <ItemDescription>{description}</ItemDescription>
+      </ItemContent>
+      {children && <ItemActions>{children}</ItemActions>}
+      {error && (
+        <ItemFooter role='alert' className='text-destructive'>
+          {error}
+        </ItemFooter>
+      )}
+    </Item>
   );
 };

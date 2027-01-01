@@ -115,12 +115,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
       onSubmit={(event) => void handleSubmit(submit)(event)}
     >
       <Field data-invalid={!!errors.email}>
-        <FieldLabel
-          htmlFor={ElementId.Email}
-          className='leading-5 text-description'
-        >
-          {t('email')}
-        </FieldLabel>
+        <FieldLabel htmlFor={ElementId.Email}>{t('email')}</FieldLabel>
         <Input
           className='murr-control h-13'
           placeholder='you@example.com'
@@ -144,12 +139,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
         )}
       </Field>
       <Field data-invalid={!!errors.password}>
-        <FieldLabel
-          htmlFor={ElementId.Password}
-          className='leading-5 text-description'
-        >
-          {t('password')}
-        </FieldLabel>
+        <FieldLabel htmlFor={ElementId.Password}>{t('password')}</FieldLabel>
         <InputGroup className='murr-control h-13'>
           <InputGroupInput
             className='h-full'
@@ -169,7 +159,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
           <InputGroupAddon align='inline-end'>
             <InputGroupButton
               size='icon-sm'
-              className='size-11 transition-colors'
+              className='size-11'
               aria-label={visible ? t('hidePassword') : t('showPassword')}
               onClick={() => setVisible(!visible)}
             >
@@ -194,7 +184,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
         type='submit'
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-        className='mt-1 h-10 gap-2 self-end rounded-full px-4 text-[15px] transition-colors'
+        className='mt-1 h-10 self-end px-6 rounded-full'
       >
         {submitLabel}
         {isSubmitting ? <Spinner aria-hidden /> : <ArrowRight />}

@@ -48,8 +48,8 @@ export const LanguagePicker: React.FC<Props> = (props) => {
       {preference && (
         <Button
           variant='ghost'
-          size='icon'
-          className='absolute top-3 right-3 size-11 rounded-full text-muted-foreground transition-colors'
+          size='icon-lg'
+          className='absolute top-3 right-3 size-11 rounded-full'
           aria-label={t('cancel')}
           onClick={onClose}
         >
@@ -65,7 +65,7 @@ export const LanguagePicker: React.FC<Props> = (props) => {
       </h1>
       <LanguageWheel {...wheel.wheelProps} locale={preview} />
       <Button
-        className='h-11 w-[calc(100%-5rem)] max-w-72 gap-2 rounded-full text-[15px] transition-colors'
+        className='h-11 w-[calc(100%-5rem)] max-w-72 gap-2 rounded-full'
         onClick={() => confirm(wheel.selected)}
       >
         {t('continue')} <ArrowRight data-icon='inline-end' />

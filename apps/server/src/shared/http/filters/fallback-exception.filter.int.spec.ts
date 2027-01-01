@@ -1,10 +1,10 @@
 import { Controller, Get, type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { API_PREFIX } from '@murr/contracts/server/address';
 import { apiErrorSchema } from '@murr/contracts/server/errors';
 
-import { AppModule } from '../../../app.module.js';
+import { createApp } from '../../../../test/create-app.js';
 import { Public } from '../decorators/index.js';
 
 const secret = 'smtp://user:password@mail';
@@ -22,13 +22,8 @@ let app: INestApplication;
 let url: string;
 
 beforeAll(async () => {
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-    controllers: [BrokenController],
-  }).compile();
-  app = module.createNestApplication({ logger: false });
-  await app.listen(0, '127.0.0.1');
-  url = await app.getUrl();
+  app = await createApp([BrokenController]);
+  url = `${await app.getUrl()}${API_PREFIX}`;
 });
 
 afterAll(() => app?.close());

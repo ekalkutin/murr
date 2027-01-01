@@ -5,8 +5,9 @@ import { MurrLogo } from '@murr/ui/brand';
 import { Button } from '@murr/ui/primitives/button';
 
 import { UpdateSettings } from '../../../features/app-update';
-import { ThemeSwitch } from '../../../features/theme-switch';
 import { languageNames, useLanguage, useMessages } from '../../../shared/i18n';
+
+import { ThemeSwitch } from './theme-switch';
 
 type Props = {
   languageButtonRef: React.Ref<HTMLButtonElement>;
@@ -25,7 +26,6 @@ export const AuthHeader: React.FC<Props> = (props) => {
         <Button
           ref={languageButtonRef}
           variant='ghost'
-          className='h-8 px-3 text-[15px] text-muted-foreground transition-colors pointer-coarse:h-11'
           aria-label={t('language')}
           onClick={onLanguageClick}
         >

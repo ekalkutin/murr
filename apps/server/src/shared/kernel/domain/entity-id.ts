@@ -10,7 +10,7 @@ export class InvalidEntityId extends DomainException<'INVALID_ENTITY_ID'> {
   }
 }
 
-/** `Brand` не даёт передать `AccountId` туда, где ждут `WorkspaceId`. */
+/** `Brand` не даёт передать `AccountId` туда, где ждут `MachineId`. */
 export abstract class EntityId<Brand extends string> {
   declare protected readonly brand: Brand;
   readonly value: string;

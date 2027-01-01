@@ -2,15 +2,19 @@ import {
   IdentityErrorCode,
   type IdentityValidation,
 } from '@murr/contracts/server/identity';
+import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
 import { apiErrorOf, errorKind, type ErrorKind } from '../api';
 
-export type ServerErrorCode = IdentityErrorCode;
+export type ServerErrorCode = IdentityErrorCode | MachinesErrorCode;
 
 const keyByCode = {
   [IdentityErrorCode.Unauthenticated]: 'identity.unauthenticated',
   [IdentityErrorCode.InvalidCredentials]: 'identity.invalidCredentials',
   [IdentityErrorCode.EmailAlreadyTaken]: 'identity.emailAlreadyTaken',
+  [MachinesErrorCode.PairingCodeInvalid]: 'machines.pairingCodeInvalid',
+  [MachinesErrorCode.MachineKeyInvalid]: 'machines.machineKeyInvalid',
+  [MachinesErrorCode.MachineNotFound]: 'machines.machineNotFound',
 } as const satisfies Record<ServerErrorCode, string>;
 
 export type ErrorKey =

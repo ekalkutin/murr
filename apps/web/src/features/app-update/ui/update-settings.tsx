@@ -22,13 +22,13 @@ import { useMessages } from '../../../shared/i18n';
 import { useUpdater } from '../model/use-updater';
 
 type Props = {
-  className?: string;
+  size?: React.ComponentProps<typeof Button>['size'];
   updater: UpdaterApi;
   state: UpdaterState;
 };
 
 const SettingsPopover: React.FC<Props> = (props) => {
-  const { updater, state, className = '' } = props;
+  const { updater, state, size = 'icon-lg' } = props;
   const { currentVersion, automaticChecks, status } = state;
   const t = useMessages('appUpdate');
 
@@ -58,8 +58,8 @@ const SettingsPopover: React.FC<Props> = (props) => {
         render={
           <Button
             variant='ghost'
-            size='icon'
-            className={`size-11 rounded-full text-muted-foreground transition-colors ${className}`}
+            size={size}
+            className={`text-muted-foreground ${size === 'icon-lg' ? 'rounded-full' : ''}`}
             aria-label={t('title')}
           />
         }
@@ -86,10 +86,13 @@ const SettingsPopover: React.FC<Props> = (props) => {
           {statusText()}
         </p>
         {status.kind === UpdateStatusKind.Ready ? (
-          <Button onClick={() => void updater.install()}>{t('install')}</Button>
+          <Button size='lg' onClick={() => void updater.install()}>
+            {t('install')}
+          </Button>
         ) : (
           <Button
-            variant='outline'
+            size='lg'
+            variant='secondary'
             disabled={
               status.kind === UpdateStatusKind.Checking ||
               status.kind === UpdateStatusKind.Downloading
@@ -104,7 +107,7 @@ const SettingsPopover: React.FC<Props> = (props) => {
   );
 };
 
-export const UpdateSettings: React.FC<Pick<Props, 'className'>> = (props) => {
+export const UpdateSettings: React.FC<Pick<Props, 'size'>> = (props) => {
   const current = useUpdater();
   if (!current) return null;
 

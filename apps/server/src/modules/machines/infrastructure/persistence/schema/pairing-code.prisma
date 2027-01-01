@@ -1,0 +1,12 @@
+// use prisma-8
+
+namespace machines {
+  model PairingCode {
+    value     String           @id
+    ownerId   Uuid
+    expiresAt DateTime
+    owner     identity.Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+    @@map("pairing_code")
+  }
+}

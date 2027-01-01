@@ -3,7 +3,7 @@ import { expect, expectTypeOf, it } from 'vitest';
 import { EntityId, InvalidEntityId } from './entity-id.js';
 
 class AccountId extends EntityId<'AccountId'> {}
-class WorkspaceId extends EntityId<'WorkspaceId'> {}
+class MachineId extends EntityId<'MachineId'> {}
 
 it('generates a new id', () => {
   expect(new AccountId().equals(new AccountId())).toBe(false);
@@ -26,5 +26,5 @@ it('rejects a value that is not a UUID', () => {
 });
 
 it('does not mix ids of different entities', () => {
-  expectTypeOf<WorkspaceId>().not.toExtend<AccountId>();
+  expectTypeOf<MachineId>().not.toExtend<AccountId>();
 });
