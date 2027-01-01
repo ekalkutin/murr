@@ -6,6 +6,8 @@ import { CliLogger, reportError } from './cli/index.js';
 
 const app = await CommandFactory.createWithoutRunning(AppModule, {
   cliName: 'murr',
+  // Подставляет сборка, см. rolldown.config.ts.
+  version: process.env.MURR_VERSION,
   logger: new CliLogger({ logLevels: ['error', 'warn'] }),
   serviceErrorHandler: reportError,
 });

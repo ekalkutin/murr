@@ -26,7 +26,20 @@ pnpm dev
 
 ## Daemon
 
-Команду `pair` с готовым кодом показывает страница «Машины».
+Команду установки с готовым кодом показывает страница «Машины». Она работает в Ubuntu и WSL с systemd, x64 и arm64. Чтобы обновить daemon, выполните её без кода:
+
+```sh
+curl -fsSL https://app.murr.run/install.sh | sh
+```
+
+Чтобы удалить, отвяжите машину на странице «Машины» и выполните:
+
+```sh
+murr service uninstall
+rm -rf ~/.local/share/murr ~/.local/bin/murr ~/.murr
+```
+
+Запуск из репозитория:
 
 ```sh
 pnpm nx build @murr/daemon
