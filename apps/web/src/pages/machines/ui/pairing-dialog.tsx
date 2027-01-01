@@ -1,6 +1,7 @@
 import type React from 'react';
 
 import { MachineStatus } from '@murr/contracts/server/machines';
+import { Notice } from '@murr/ui/components/notice';
 import { Button } from '@murr/ui/primitives/button';
 import {
   Dialog,
@@ -31,12 +32,16 @@ const CodeStep: React.FC<Props> = (props) => {
 
   if (isError || isExpired)
     return (
-      <div className='flex flex-col items-start gap-3'>
-        <p role='alert'>{t(isError ? 'codeFailed' : 'codeExpired')}</p>
-        <Button variant='secondary' onClick={requestCode}>
-          {t('newCode')}
-        </Button>
-      </div>
+      <Notice
+        variant={isError ? 'destructive' : 'default'}
+        action={
+          <Button variant='secondary' onClick={requestCode}>
+            {t('newCode')}
+          </Button>
+        }
+      >
+        {t(isError ? 'codeFailed' : 'codeExpired')}
+      </Notice>
     );
 
   if (!code) return <Spinner className='mx-auto my-3' />;

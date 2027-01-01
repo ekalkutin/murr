@@ -6,7 +6,7 @@ import {
 
 import { baseApi } from '../api';
 
-const accountApi = baseApi.injectEndpoints({
+export const accountApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getAccount: build.query<AccountDto, void>({
       query: () => IdentityApi.Me,

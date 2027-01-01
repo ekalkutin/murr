@@ -19,6 +19,8 @@ export type ServerEventDto = z.infer<typeof serverEventSchema>;
 export const DaemonEvent = {
   Authenticate: 'authenticate',
   Ping: 'ping',
+  /** Unpairs the authenticated machine, the server answers by closing. */
+  Unpair: 'unpair',
 } as const;
 
 export const authenticateMachineSchema = z.object({
@@ -32,6 +34,7 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
     data: authenticateMachineSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Ping) }),
+  z.object({ event: z.literal(DaemonEvent.Unpair) }),
 ]);
 export type DaemonEventDto = z.infer<typeof daemonEventSchema>;
 

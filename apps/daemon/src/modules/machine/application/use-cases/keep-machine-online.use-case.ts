@@ -16,20 +16,35 @@ export class KeepMachineOnlineUseCase {
   ) {}
 
   public async execute(stop: AbortSignal): Promise<void> {
-    const machine = await this.pairingStore.load();
+    let machine = await this.pairingStore.load();
     if (!machine) throw new MachineNotPaired();
 
     await this.lock.acquire();
     try {
-      if (!stop.aborted) await this.stayConnected(machine, stop);
-    } catch (error) {
-      if (!(error instanceof MachineUnpaired)) throw error;
-
-      await this.pairingStore.delete(machine);
-      this.logger.warn('This machine was unpaired. Pair it again to use.');
+      while (machine && !stop.aborted)
+        machine = await this.runUntilUnpaired(machine, stop);
     } finally {
       await this.lock.release();
     }
+  }
+
+  /** Возвращает машину, которой заменили отвязанную, если она есть. */
+  private async runUntilUnpaired(
+    machine: Machine,
+    stop: AbortSignal,
+  ): Promise<Machine | null> {
+    try {
+      await this.stayConnected(machine, stop);
+      return null;
+    } catch (error) {
+      if (!(error instanceof MachineUnpaired)) throw error;
+    }
+
+    await this.pairingStore.delete(machine);
+    const replacement = await this.pairingStore.load();
+    if (!replacement)
+      this.logger.warn('This machine was unpaired. Pair it again to use.');
+    return replacement;
   }
 
   private async stayConnected(

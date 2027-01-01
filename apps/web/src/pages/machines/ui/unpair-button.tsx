@@ -2,6 +2,7 @@ import { UnplugIcon } from 'lucide-react';
 import type React from 'react';
 
 import type { MachineDto } from '@murr/contracts/server/machines';
+import { Notice } from '@murr/ui/components/notice';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +16,7 @@ import {
 } from '@murr/ui/primitives/alert-dialog';
 import { Button } from '@murr/ui/primitives/button';
 
+import { errorKey, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { useUnpairMachineMutation } from '../api/machines-api';
 
@@ -24,9 +26,9 @@ type Props = {
 
 export const UnpairButton: React.FC<Props> = (props) => {
   const { id, name } = props.machine;
-  const [unpair, { isError, isLoading, isSuccess }] =
-    useUnpairMachineMutation();
+  const [unpair, { error, isLoading, isSuccess }] = useUnpairMachineMutation();
   const t = useMessages('machinesPage');
+  const errorText = useErrorText();
 
   return (
     <AlertDialog>
@@ -50,10 +52,10 @@ export const UnpairButton: React.FC<Props> = (props) => {
             {t('unpairDescription')}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {isError && (
-          <p role='alert' className='text-sm text-destructive'>
-            {t('unpairFailed')}
-          </p>
+        {error && (
+          <Notice variant='destructive'>
+            {errorText({ message: errorKey(error) })}
+          </Notice>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel variant='ghost' size='lg'>

@@ -257,6 +257,30 @@ it('disconnects an unpaired machine and does not let it back', async () => {
   );
 });
 
+it('lets a machine unpair itself', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+
+  send(socket, { event: DaemonEvent.Unpair });
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await statusOf(id)).toBeUndefined();
+});
+
+it('does not unpair a machine that has not proved its identity', async () => {
+  const { id } = await pairMachine();
+  const socket = new WebSocket(
+    `${url.replace('http', 'ws')}/${API_PREFIX}${MachinesApi.Connect}`,
+  );
+  await receive(socket);
+
+  send(socket, { event: DaemonEvent.Unpair });
+
+  expect(await closeCode(socket)).not.toBe(MachineCloseCode.Unpaired);
+  expect(await statusOf(id)).toBe(MachineStatus.Offline);
+});
+
 it('does not tell a machine it is unpaired when the check itself fails', async () => {
   const { id, privateKey } = await pairMachine();
   vi.spyOn(app.get(MachineRepository), 'findById').mockRejectedValueOnce(

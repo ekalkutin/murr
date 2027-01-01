@@ -9,4 +9,6 @@ export abstract class ServerConnection {
    * Заканчивается только ошибкой `MachineUnpaired`.
    */
   public abstract connect(machine: Machine): Observable<void>;
+  /** Отвязывает машину на сервере. Уже отвязанная машина — не ошибка. */
+  public abstract unpair(machine: Machine): Promise<void>;
 }

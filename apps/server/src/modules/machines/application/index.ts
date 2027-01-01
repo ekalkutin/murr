@@ -6,6 +6,7 @@ import {
   ListMachinesUseCase,
   MarkMachineSeenUseCase,
   PairMachineUseCase,
+  UnpairCurrentMachineUseCase,
   UnpairMachineUseCase,
 } from './use-cases/index.js';
 
@@ -15,5 +16,6 @@ export const APPLICATION_PROVIDERS: Provider[] = [
   ListMachinesUseCase,
   MarkMachineSeenUseCase,
   PairMachineUseCase,
+  UnpairCurrentMachineUseCase,
   UnpairMachineUseCase,
 ];

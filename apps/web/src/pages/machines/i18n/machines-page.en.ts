@@ -2,7 +2,7 @@ export default {
   title: 'Machines',
   emptyTitle: 'No machines yet',
   emptyDescription: 'The machines that run your agents will appear here.',
-  loadFailed: 'Couldn’t load your machines. Please try again.',
+  refreshFailed: 'Couldn’t update the statuses. Murr keeps trying.',
   add: 'Add machine',
   pairDescription:
     'Run this command on the computer where your agents will work.',
@@ -17,6 +17,7 @@ export default {
   done: 'Done',
   cancel: 'Cancel',
   online: 'Online',
+  unknownStatus: 'Status unknown',
   offlineSince:
     'Offline since {{moment}}. Check that the computer is on and Murr is running.',
   neverSeen: 'Has not connected yet. Run murr start on it.',
@@ -25,5 +26,4 @@ export default {
   unpairTitle: 'Unpair “{{name}}”?',
   unpairDescription:
     'The machine will lose access to Murr. To bring it back, you will need a new code.',
-  unpairFailed: 'Couldn’t unpair the machine. Please try again.',
 };

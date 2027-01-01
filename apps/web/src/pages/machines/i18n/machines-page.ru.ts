@@ -4,7 +4,7 @@ export default {
   title: 'Машины',
   emptyTitle: 'Машин пока нет',
   emptyDescription: 'Здесь появятся машины, на которых работают агенты.',
-  loadFailed: 'Не удалось загрузить машины. Попробуйте ещё раз.',
+  refreshFailed: 'Не удалось обновить статусы. Murr продолжает попытки.',
   add: 'Добавить машину',
   pairDescription:
     'Выполните эту команду на компьютере, где будут работать агенты.',
@@ -19,6 +19,7 @@ export default {
   done: 'Готово',
   cancel: 'Отмена',
   online: 'В сети',
+  unknownStatus: 'Статус неизвестен',
   offlineSince:
     'Не в сети с {{moment}}. Проверьте, что компьютер включён и Murr запущен.',
   neverSeen: 'Ещё не подключалась. Запустите на ней murr start.',
@@ -27,5 +28,4 @@ export default {
   unpairTitle: 'Отвязать «{{name}}»?',
   unpairDescription:
     'Машина потеряет доступ к Murr. Чтобы вернуть её, понадобится новый код.',
-  unpairFailed: 'Не удалось отвязать машину. Попробуйте ещё раз.',
 } satisfies typeof en;

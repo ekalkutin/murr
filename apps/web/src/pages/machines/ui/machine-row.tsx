@@ -19,16 +19,18 @@ import { UnpairButton } from './unpair-button';
 
 type Props = {
   machine: MachineDto;
+  isStale: boolean;
 };
 
 export const MachineRow: React.FC<Props> = (props) => {
-  const { machine } = props;
+  const { machine, isStale } = props;
   const { lastSeenAt, name, status } = machine;
   const { locale } = useLanguage();
   const t = useMessages('machinesPage');
-  const isOnline = status === MachineStatus.Online;
+  const isOnline = !isStale && status === MachineStatus.Online;
 
   const statusText = () => {
+    if (isStale) return t('unknownStatus');
     if (isOnline) return t('online');
     if (!lastSeenAt) return t('neverSeen');
     return t('offlineSince', { moment: formatMoment(lastSeenAt, locale) });

@@ -14,10 +14,12 @@ import { PairingDialog } from './pairing-dialog';
 
 type Props = {
   machines: MachineDto[];
+  /** The last update failed, so the statuses may be wrong. */
+  isStale: boolean;
 };
 
 export const MachinesContent: React.FC<Props> = (props) => {
-  const { machines } = props;
+  const { machines, isStale } = props;
   const pairing = usePairing(machines);
   const t = useMessages('machinesPage');
   const isEmpty = machines.length === 0;
@@ -37,7 +39,7 @@ export const MachinesContent: React.FC<Props> = (props) => {
       {isEmpty ? (
         <NoMachines onAdd={pairing.open} />
       ) : (
-        <MachineList machines={machines} />
+        <MachineList machines={machines} isStale={isStale} />
       )}
       <PairingDialog pairing={pairing} />
     </Page>

@@ -20,7 +20,7 @@ import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 
 ## shadcn
 
-Не редактируйте `src/shadcn/` вручную. Обёртки храните в `src/components/`, токены темы — в `src/styles/tokens.css`. Вид меню, диалогов, полей и списков правят `popups.css`, `dialogs.css`, `fields.css` и `items.css` из той же папки. Алиас `@murr/ui/blocks` из [components.json](./components.json) доступен только CLI и внутри пакета.
+Не редактируйте `src/shadcn/` вручную. Обёртки храните в `src/components/`, токены темы — в `src/styles/tokens.css`. Вид сообщений, меню, диалогов, полей и списков правят `alerts.css`, `popups.css`, `dialogs.css`, `fields.css` и `items.css` из той же папки. Алиас `@murr/ui/blocks` из [components.json](./components.json) доступен только CLI и внутри пакета.
 
 Обновление кнопки из корня репозитория
 

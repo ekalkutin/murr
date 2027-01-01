@@ -17,19 +17,24 @@ import type {
 
 import { KeepMachineOnlineUseCase } from './keep-machine-online.use-case.js';
 
-const machine = new Machine({
-  id: crypto.randomUUID(),
-  name: 'home-pc',
-  serverUrl: 'https://murr.test',
-  key: MachineKey.generate(),
-});
+const createMachine = () =>
+  new Machine({
+    id: crypto.randomUUID(),
+    name: 'home-pc',
+    serverUrl: 'https://murr.test',
+    key: MachineKey.generate(),
+  });
+const machine = createMachine();
 
 const pairingStore = {
   load: vi.fn<PairingStore['load']>(),
   save: vi.fn<PairingStore['save']>(),
   delete: vi.fn<PairingStore['delete']>(),
 };
-const server = { connect: vi.fn<ServerConnection['connect']>() };
+const server = {
+  connect: vi.fn<ServerConnection['connect']>(),
+  unpair: vi.fn<ServerConnection['unpair']>(),
+};
 const lock = {
   acquire: vi.fn<DaemonLock['acquire']>(),
   release: vi.fn<DaemonLock['release']>(),
@@ -67,11 +72,31 @@ it('does not connect while another daemon is running', async () => {
 });
 
 it('forgets the pairing once the server drops it', async () => {
+  pairingStore.load.mockResolvedValueOnce(machine).mockResolvedValue(null);
   server.connect.mockReturnValue(throwError(() => new MachineUnpaired()));
 
   await start().finished;
 
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
+});
+
+it('switches to the machine that replaced the unpaired one', async () => {
+  const replacement = createMachine();
+  const connection = new Subject<void>();
+  pairingStore.load
+    .mockResolvedValueOnce(machine)
+    .mockResolvedValue(replacement);
+  server.connect
+    .mockReturnValueOnce(throwError(() => new MachineUnpaired()))
+    .mockReturnValue(connection);
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(connection.observed).toBe(true));
+  stop.abort();
+  await finished;
+
+  expect(server.connect).toHaveBeenLastCalledWith(replacement);
+  expect(lock.release).toHaveBeenCalledOnce();
 });
 
 it('does not hide unexpected errors', async () => {

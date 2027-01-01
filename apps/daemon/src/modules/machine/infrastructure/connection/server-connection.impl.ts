@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  catchError,
   EMPTY,
   ignoreElements,
   interval,
+  lastValueFrom,
   merge,
   mergeMap,
   Observable,
@@ -20,6 +22,7 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
+import { MachineUnpaired } from '../../application/exceptions/index.js';
 import { ServerConnection } from '../../application/ports/index.js';
 import type { Machine } from '../../domain/entities/index.js';
 import { webSocketUrl } from '../server-url.js';
@@ -28,12 +31,19 @@ import { ConnectionLost } from './connection-lost.exception.js';
 import { reconnect } from './reconnect.js';
 import { ServerSocket } from './server-socket.js';
 
+const UNPAIR_TIMEOUT_MS = 15_000;
+
+/** Что делать, когда сервер подтвердил машину. */
+type OnAuthenticated = (socket: ServerSocket) => Observable<void>;
+
 @Injectable()
 export class ServerConnectionImpl extends ServerConnection {
   private readonly logger = new Logger('Connection');
 
   public override connect(machine: Machine): Observable<void> {
-    return this.connectOnce(machine).pipe(
+    return this.connectOnce(machine, (socket) =>
+      merge(of(undefined), this.sendPings(socket)),
+    ).pipe(
       tap(() =>
         this.logger.log(`"${machine.name}" is online at ${machine.serverUrl}`),
       ),
@@ -45,7 +55,25 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
-  private connectOnce(machine: Machine): Observable<void> {
+  public override async unpair(machine: Machine): Promise<void> {
+    const unpairing = this.connectOnce(machine, (socket) => {
+      socket.send({ event: DaemonEvent.Unpair });
+      return EMPTY;
+    }).pipe(
+      timeout(UNPAIR_TIMEOUT_MS),
+      catchError((error: unknown) => {
+        if (error instanceof MachineUnpaired) return EMPTY;
+        throw error;
+      }),
+    );
+
+    await lastValueFrom(unpairing, { defaultValue: undefined });
+  }
+
+  private connectOnce(
+    machine: Machine,
+    onAuthenticated: OnAuthenticated,
+  ): Observable<void> {
     return new Observable((subscriber) => {
       const socket = new ServerSocket(
         webSocketUrl(machine.serverUrl, MachinesApi.Connect),
@@ -58,7 +86,9 @@ export class ServerConnectionImpl extends ServerConnection {
             each: MachineHeartbeat.silenceLimitMs,
             with: () => throwError(() => new ConnectionLost()),
           }),
-          mergeMap((event) => this.handle(event, socket, machine)),
+          mergeMap((event) =>
+            this.handle(event, socket, machine, onAuthenticated),
+          ),
         )
         .subscribe(subscriber);
     });
@@ -68,6 +98,7 @@ export class ServerConnectionImpl extends ServerConnection {
     event: ServerEventDto,
     socket: ServerSocket,
     machine: Machine,
+    onAuthenticated: OnAuthenticated,
   ): Observable<void> {
     switch (event.event) {
       case ServerEvent.Challenge:
@@ -80,7 +111,7 @@ export class ServerConnectionImpl extends ServerConnection {
         });
         return EMPTY;
       case ServerEvent.Authenticated:
-        return merge(of(undefined), this.sendPings(socket));
+        return onAuthenticated(socket);
       case ServerEvent.Pong:
         return EMPTY;
     }

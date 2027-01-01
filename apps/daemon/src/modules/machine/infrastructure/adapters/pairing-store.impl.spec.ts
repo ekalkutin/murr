@@ -1,9 +1,10 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
+import { PairingUnreadable } from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 
@@ -39,6 +40,13 @@ it('restores the saved machine with its key', async () => {
 
   expect(restored).toMatchObject({ id: machine.id, name: machine.name });
   expect(restored?.key.publicKey).toBe(machine.key.publicKey);
+});
+
+it.each(['{"id":', '{}'])('reports a damaged pairing: %s', async (content) => {
+  await mkdir(join(directory, 'home'));
+  await writeFile(join(directory, 'home', 'machine.json'), content);
+
+  await expect(pairingStore.load()).rejects.toThrow(PairingUnreadable);
 });
 
 it.skipIf(process.platform === 'win32')(

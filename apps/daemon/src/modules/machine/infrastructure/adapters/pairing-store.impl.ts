@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { PairingUnreadable } from '../../application/exceptions/index.js';
 import { PairingStore } from '../../application/ports/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
@@ -30,10 +31,14 @@ export class PairingStoreImpl extends PairingStore {
     const content = await this.read();
     if (content === null) return null;
 
-    const { privateKey, ...file } = machineFileSchema.parse(
-      JSON.parse(content),
-    );
-    return new Machine({ ...file, key: MachineKey.fromPem(privateKey) });
+    try {
+      const { privateKey, ...file } = machineFileSchema.parse(
+        JSON.parse(content),
+      );
+      return new Machine({ ...file, key: MachineKey.fromPem(privateKey) });
+    } catch (error) {
+      throw new PairingUnreadable(this.path, { cause: error });
+    }
   }
 
   public override async save(machine: Machine): Promise<void> {

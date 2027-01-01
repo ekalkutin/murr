@@ -3,6 +3,7 @@
 @import './palette.css';
 @import './tokens.css';
 @import './base.css';
+@import './alerts.css';
 @import './popups.css';
 @import './dialogs.css';
 @import './fields.css';

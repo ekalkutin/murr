@@ -20,6 +20,7 @@ import { MachineUnpaired } from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 
+import { ConnectionLost } from './connection-lost.exception.js';
 import { ServerConnectionImpl } from './server-connection.impl.js';
 
 let server: WebSocketServer;
@@ -162,4 +163,23 @@ it('pings the server and reconnects when it stays silent', async () => {
   const reconnected = once(server, 'connection');
   await vi.advanceTimersByTimeAsync(15_000 + 1000);
   await reconnected;
+});
+
+it('unpairs a machine once the server accepts it', async () => {
+  const unpairing = new ServerConnectionImpl().unpair(machine);
+  const [socket] = (await once(server, 'connection')) as [ServerSideSocket];
+  const request = receive(socket);
+  send(socket, { event: ServerEvent.Authenticated });
+
+  expect(await request).toEqual({ event: DaemonEvent.Unpair });
+  socket.close(MachineCloseCode.Unpaired);
+  await expect(unpairing).resolves.toBeUndefined();
+});
+
+it('does not retry when unpairing fails', async () => {
+  const unpairing = new ServerConnectionImpl().unpair(machine);
+  const [socket] = (await once(server, 'connection')) as [ServerSideSocket];
+  socket.close(1001);
+
+  await expect(unpairing).rejects.toThrow(ConnectionLost);
 });

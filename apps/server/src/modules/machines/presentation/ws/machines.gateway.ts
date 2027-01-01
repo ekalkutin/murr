@@ -26,6 +26,7 @@ import { MachineConnections } from '../../application/ports/index.js';
 import {
   AuthenticateMachineUseCase,
   MarkMachineSeenUseCase,
+  UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
 import { MachineId } from '../../domain/value-objects/index.js';
 
@@ -51,6 +52,7 @@ export class MachinesGateway
   constructor(
     private readonly authenticateMachine: AuthenticateMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
+    private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly connections: MachineConnections,
   ) {}
 
@@ -111,6 +113,17 @@ export class MachinesGateway
     if (session) this.keepAlive(session);
 
     return { event: ServerEvent.Pong };
+  }
+
+  @SubscribeMessage(DaemonEvent.Unpair)
+  public async unpair(@ConnectedSocket() socket: WebSocket): Promise<void> {
+    const machineId = this.sessions.get(socket)?.machineId;
+    if (!machineId) {
+      socket.close();
+      return;
+    }
+
+    await this.unpairCurrentMachine.execute(machineId);
   }
 
   private keepAlive({ machineId, silenceTimer }: Session): void {

@@ -8,6 +8,7 @@ import type { MachineConnections } from '../../application/ports/index.js';
 import type {
   AuthenticateMachineUseCase,
   MarkMachineSeenUseCase,
+  UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
 
 import { MachinesGateway } from './machines.gateway.js';
@@ -18,6 +19,7 @@ const connect = () => {
   const gateway = new MachinesGateway(
     { execute: async () => true } as unknown as AuthenticateMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
+    { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { add: () => {} } as unknown as MachineConnections,
   );
   const terminate = vi.fn<() => void>();
