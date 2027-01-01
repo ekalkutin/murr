@@ -4,7 +4,7 @@ type Props = {
   children?: React.ReactNode;
 };
 
-/** Takes the free end of the top row of the workspace grid. */
+/** Takes the free end of the top row of the shell grid. */
 export const PageHeader: React.FC<Props> = (props) => {
   const { children } = props;
 

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b8155b42002e7052e029365069e87cec935c5f4787970d22e73db203fa7ed9b8'>;
+  StorageHashBase<'80217303b863cf0d93c70d5665f505ff0184b8cfbe8a23afac9aac8b7ee672fa'>;
 export type ExecutionHash =
-  ExecutionHashBase<'f95e46dba764465dac84b8d4444e75e1dcdf8c053c2a813b1998b1e8dab1f68d'>;
+  ExecutionHashBase<'a93ad80499d6004b10a0c8e09ae8819c9ae12176a55caa3384833679a03da7dc'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -338,34 +338,15 @@ export namespace Models {
     name: FieldOutputTypes['machines']['Machine']['name'];
     ownerId: FieldOutputTypes['machines']['Machine']['ownerId'];
     publicKey: FieldOutputTypes['machines']['Machine']['publicKey'];
-    workspaceId: FieldOutputTypes['machines']['Machine']['workspaceId'];
     owner: identity_Account;
-    workspace: workspaces_Workspace;
-    readonly [RelationKeys]?: 'owner' | 'workspace';
+    readonly [RelationKeys]?: 'owner';
   };
   export type machines_PairingCode = {
     expiresAt: FieldOutputTypes['machines']['PairingCode']['expiresAt'];
     ownerId: FieldOutputTypes['machines']['PairingCode']['ownerId'];
     value: FieldOutputTypes['machines']['PairingCode']['value'];
-    workspaceId: FieldOutputTypes['machines']['PairingCode']['workspaceId'];
     owner: identity_Account;
-    workspace: workspaces_Workspace;
-    readonly [RelationKeys]?: 'owner' | 'workspace';
-  };
-  export type workspaces_Member = {
-    accountId: FieldOutputTypes['workspaces']['Member']['accountId'];
-    createdAt: FieldOutputTypes['workspaces']['Member']['createdAt'];
-    workspaceId: FieldOutputTypes['workspaces']['Member']['workspaceId'];
-    account: identity_Account;
-    workspace: workspaces_Workspace;
-    readonly [RelationKeys]?: 'account' | 'workspace';
-  };
-  export type workspaces_Workspace = {
-    createdAt: FieldOutputTypes['workspaces']['Workspace']['createdAt'];
-    id: FieldOutputTypes['workspaces']['Workspace']['id'];
-    name: FieldOutputTypes['workspaces']['Workspace']['name'];
-    members: workspaces_Member[];
-    readonly [RelationKeys]?: 'members';
+    readonly [RelationKeys]?: 'owner';
   };
 }
 
@@ -376,10 +357,6 @@ export declare const models: {
   machines: {
     Machine: Models.machines_Machine;
     PairingCode: Models.machines_PairingCode;
-  };
-  workspaces: {
-    Member: Models.workspaces_Member;
-    Workspace: Models.workspaces_Workspace;
   };
 };
 
@@ -484,12 +461,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly workspaceId: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
@@ -498,12 +469,6 @@ type ContractBase = Omit<
                   readonly name: 'machine_ownerId_idx_e2d0c1ef';
                   readonly prefix: 'machine_ownerId_idx';
                   readonly columns: readonly ['ownerId'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'machine_workspaceId_idx_ba65f874';
-                  readonly prefix: 'machine_workspaceId_idx';
-                  readonly columns: readonly ['workspaceId'];
                   readonly unique: false;
                 },
               ];
@@ -517,18 +482,6 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'identity' & NamespaceId;
                     readonly tableName: 'account';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'machines' & NamespaceId;
-                    readonly tableName: 'machine';
-                    readonly columns: readonly ['workspaceId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'workspaces' & NamespaceId;
-                    readonly tableName: 'workspace';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -555,12 +508,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly workspaceId: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
               };
               primaryKey: { readonly columns: readonly ['value'] };
               uniques: readonly [];
@@ -569,12 +516,6 @@ type ContractBase = Omit<
                   readonly name: 'pairing_code_ownerId_idx_e2d0c1ef';
                   readonly prefix: 'pairing_code_ownerId_idx';
                   readonly columns: readonly ['ownerId'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'pairing_code_workspaceId_idx_ba65f874';
-                  readonly prefix: 'pairing_code_workspaceId_idx';
-                  readonly columns: readonly ['workspaceId'];
                   readonly unique: false;
                 },
               ];
@@ -591,18 +532,6 @@ type ContractBase = Omit<
                     readonly columns: readonly ['id'];
                   };
                 },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'machines' & NamespaceId;
-                    readonly tableName: 'pairing_code';
-                    readonly columns: readonly ['workspaceId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'workspaces' & NamespaceId;
-                    readonly tableName: 'workspace';
-                    readonly columns: readonly ['id'];
-                  };
-                },
               ];
             };
           };
@@ -612,108 +541,6 @@ type ContractBase = Omit<
         readonly id: 'public';
         readonly kind: 'postgres-schema';
         readonly entries: { readonly table: {} };
-      };
-      readonly workspaces: {
-        readonly id: 'workspaces';
-        readonly kind: 'postgres-schema';
-        readonly entries: {
-          readonly table: {
-            readonly member: {
-              columns: {
-                readonly accountId: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly createdAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly workspaceId: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['workspaceId', 'accountId'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'member_accountId_idx_cbfb3085';
-                  readonly prefix: 'member_accountId_idx';
-                  readonly columns: readonly ['accountId'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'member_workspaceId_idx_ba65f874';
-                  readonly prefix: 'member_workspaceId_idx';
-                  readonly columns: readonly ['workspaceId'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'workspaces' & NamespaceId;
-                    readonly tableName: 'member';
-                    readonly columns: readonly ['accountId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'identity' & NamespaceId;
-                    readonly tableName: 'account';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'workspaces' & NamespaceId;
-                    readonly tableName: 'member';
-                    readonly columns: readonly ['workspaceId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'workspaces' & NamespaceId;
-                    readonly tableName: 'workspace';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly workspace: {
-              columns: {
-                readonly createdAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly name: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
-            };
-          };
-        };
       };
     };
     readonly storageHash: StorageHash;
@@ -725,14 +552,9 @@ type ContractBase = Omit<
   readonly roots: {
     readonly account: { readonly namespace: 'identity' & NamespaceId; readonly model: 'Account' };
     readonly machine: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Machine' };
-    readonly member: { readonly namespace: 'workspaces' & NamespaceId; readonly model: 'Member' };
     readonly pairing_code: {
       readonly namespace: 'machines' & NamespaceId;
       readonly model: 'PairingCode';
-    };
-    readonly workspace: {
-      readonly namespace: 'workspaces' & NamespaceId;
-      readonly model: 'Workspace';
     };
   };
   readonly domain: {
@@ -812,10 +634,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly workspaceId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
-              };
             };
             readonly relations: {
               readonly owner: {
@@ -830,18 +648,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
-              readonly workspace: {
-                readonly to: {
-                  readonly namespace: 'workspaces' & NamespaceId;
-                  readonly model: 'Workspace';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['workspaceId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
             };
             readonly storage: {
               readonly table: 'machine';
@@ -853,7 +659,6 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly ownerId: { readonly column: 'ownerId' };
                 readonly publicKey: { readonly column: 'publicKey' };
-                readonly workspaceId: { readonly column: 'workspaceId' };
               };
             };
           };
@@ -875,10 +680,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly workspaceId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
-              };
             };
             readonly relations: {
               readonly owner: {
@@ -893,18 +694,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
-              readonly workspace: {
-                readonly to: {
-                  readonly namespace: 'workspaces' & NamespaceId;
-                  readonly model: 'Workspace';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['workspaceId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
             };
             readonly storage: {
               readonly table: 'pairing_code';
@@ -913,108 +702,6 @@ type ContractBase = Omit<
                 readonly expiresAt: { readonly column: 'expiresAt' };
                 readonly ownerId: { readonly column: 'ownerId' };
                 readonly value: { readonly column: 'value' };
-                readonly workspaceId: { readonly column: 'workspaceId' };
-              };
-            };
-          };
-        };
-      };
-      readonly workspaces: {
-        readonly models: {
-          readonly Member: {
-            readonly fields: {
-              readonly accountId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly workspaceId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
-              };
-            };
-            readonly relations: {
-              readonly account: {
-                readonly to: {
-                  readonly namespace: 'identity' & NamespaceId;
-                  readonly model: 'Account';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['accountId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-              readonly workspace: {
-                readonly to: {
-                  readonly namespace: 'workspaces' & NamespaceId;
-                  readonly model: 'Workspace';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['workspaceId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'member';
-              readonly namespaceId: 'workspaces';
-              readonly fields: {
-                readonly accountId: { readonly column: 'accountId' };
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly workspaceId: { readonly column: 'workspaceId' };
-              };
-            };
-          };
-          readonly Workspace: {
-            readonly fields: {
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
-              };
-              readonly name: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-            };
-            readonly relations: {
-              readonly members: {
-                readonly to: {
-                  readonly namespace: 'workspaces' & NamespaceId;
-                  readonly model: 'Member';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['workspaceId'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'workspace';
-              readonly namespaceId: 'workspaces';
-              readonly fields: {
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly id: { readonly column: 'id' };
-                readonly name: { readonly column: 'name' };
               };
             };
           };
@@ -1066,14 +753,6 @@ type ContractBase = Omit<
             readonly entry: 'machine';
             readonly field: 'id';
             readonly namespace: 'machines';
-          };
-        },
-        {
-          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
-          readonly ref: {
-            readonly entry: 'workspace';
-            readonly field: 'id';
-            readonly namespace: 'workspaces';
           };
         },
       ];

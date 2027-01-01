@@ -2,13 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { pairingCodeSchema } from '@murr/contracts/server/machines';
 
-import { AccountId, WorkspaceId } from '../../../../shared/kernel/index.js';
+import { AccountId } from '../../../../shared/kernel/index.js';
 
 import { PairingCode } from './pairing-code.js';
 
 const createCode = () =>
   PairingCode.create({
-    workspaceId: new WorkspaceId(),
     ownerId: new AccountId(),
   });
 

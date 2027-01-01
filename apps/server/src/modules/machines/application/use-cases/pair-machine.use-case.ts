@@ -25,8 +25,8 @@ export class PairMachineUseCase {
       const pairingCode = await this.pairingCodes.take(code);
       if (!pairingCode || pairingCode.isExpired) throw new PairingCodeInvalid();
 
-      const { workspaceId, ownerId } = pairingCode;
-      const machine = Machine.create({ workspaceId, ownerId, name, publicKey });
+      const { ownerId } = pairingCode;
+      const machine = Machine.create({ ownerId, name, publicKey });
       await this.machines.save(machine);
 
       return { machineId: machine.id.value };

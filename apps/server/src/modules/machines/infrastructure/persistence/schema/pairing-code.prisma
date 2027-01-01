@@ -2,12 +2,10 @@
 
 namespace machines {
   model PairingCode {
-    value       String               @id
-    workspaceId Uuid
-    ownerId     Uuid
-    expiresAt   DateTime
-    workspace   workspaces.Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-    owner       identity.Account     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+    value     String           @id
+    ownerId   Uuid
+    expiresAt DateTime
+    owner     identity.Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
     @@map("pairing_code")
   }

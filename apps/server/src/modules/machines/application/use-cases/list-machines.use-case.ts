@@ -2,14 +2,10 @@ import { Injectable } from '@nestjs/common';
 
 import {
   MachineStatus,
-  type ListMachinesDto,
   type MachineDto,
 } from '@murr/contracts/server/machines';
 
-import {
-  WorkspaceId,
-  type AccountId,
-} from '../../../../shared/kernel/index.js';
+import type { AccountId } from '../../../../shared/kernel/index.js';
 import { MachineConnections, MachineRepository } from '../ports/index.js';
 
 @Injectable()
@@ -19,14 +15,8 @@ export class ListMachinesUseCase {
     private readonly connections: MachineConnections,
   ) {}
 
-  public async execute(
-    accountId: AccountId,
-    dto: ListMachinesDto,
-  ): Promise<MachineDto[]> {
-    const machines = await this.machines.findByOwner(
-      accountId,
-      new WorkspaceId(dto.workspaceId),
-    );
+  public async execute(accountId: AccountId): Promise<MachineDto[]> {
+    const machines = await this.machines.findByOwner(accountId);
 
     return machines.map(({ id, name, lastSeenAt }) => ({
       id: id.value,

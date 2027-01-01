@@ -11,11 +11,10 @@ export class PairingCodeRepositoryImpl extends PairingCodeRepository {
   }
 
   public override async save(code: PairingCode): Promise<void> {
-    const { value, workspaceId, ownerId, expiresAt } = code;
+    const { value, ownerId, expiresAt } = code;
 
     await this.database.writer.orm.machines.PairingCode.create({
       value,
-      workspaceId: workspaceId.value,
       ownerId: ownerId.value,
       expiresAt,
     });

@@ -13,13 +13,12 @@ import { NoMachines } from './no-machines';
 import { PairingDialog } from './pairing-dialog';
 
 type Props = {
-  workspaceId: string;
   machines: MachineDto[];
 };
 
-export const WorkspaceMachines: React.FC<Props> = (props) => {
-  const { machines, workspaceId } = props;
-  const pairing = usePairing(workspaceId, machines);
+export const MachinesContent: React.FC<Props> = (props) => {
+  const { machines } = props;
+  const pairing = usePairing(machines);
   const t = useMessages('machinesPage');
   const isEmpty = machines.length === 0;
 

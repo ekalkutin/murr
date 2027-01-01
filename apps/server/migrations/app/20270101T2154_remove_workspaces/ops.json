@@ -1,0 +1,426 @@
+[
+  {
+    "id": "dropConstraint.machine.machine_workspaceId_fkey",
+    "label": "Drop constraint \"machine_workspaceId_fkey\" on \"machine\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "machine_workspaceId_fkey",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"machine_workspaceId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "machine_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"machine\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"machine_workspaceId_fkey\" on \"machine\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"machine_workspaceId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"machine\" DROP CONSTRAINT \"machine_workspaceId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"machine_workspaceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "machine_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"machine\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"machine_workspaceId_fkey\" on \"machine\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.pairing_code.pairing_code_workspaceId_fkey",
+    "label": "Drop constraint \"pairing_code_workspaceId_fkey\" on \"pairing_code\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "foreignKey",
+        "name": "pairing_code_workspaceId_fkey",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"pairing_code_workspaceId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pairing_code_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"pairing_code_workspaceId_fkey\" on \"pairing_code\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"pairing_code_workspaceId_fkey\"",
+        "sql": "ALTER TABLE \"machines\".\"pairing_code\" DROP CONSTRAINT \"pairing_code_workspaceId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"pairing_code_workspaceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pairing_code_workspaceId_fkey",
+          "machines",
+          "\"machines\".\"pairing_code\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"pairing_code_workspaceId_fkey\" on \"pairing_code\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.machine.machine_workspaceId_idx_ba65f874",
+    "label": "Drop index \"machine_workspaceId_idx_ba65f874\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "machine_workspaceId_idx_ba65f874",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"machine_workspaceId_idx_ba65f874\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"machine_workspaceId_idx_ba65f874\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"machine_workspaceId_idx_ba65f874\"",
+        "sql": "DROP INDEX \"machines\".\"machine_workspaceId_idx_ba65f874\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"machine_workspaceId_idx_ba65f874\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"machine_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"machine_workspaceId_idx_ba65f874\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.machine.workspaceId",
+    "label": "Drop column \"workspaceId\" from \"machine\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "column",
+        "name": "workspaceId",
+        "table": "machine"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"workspaceId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "machine",
+          "workspaceId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"workspaceId\" on \"machine\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"workspaceId\"",
+        "sql": "ALTER TABLE \"machines\".\"machine\" DROP COLUMN \"workspaceId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"workspaceId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "machine",
+          "workspaceId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"workspaceId\" on \"machine\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.pairing_code.pairing_code_workspaceId_idx_ba65f874",
+    "label": "Drop index \"pairing_code_workspaceId_idx_ba65f874\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "index",
+        "name": "pairing_code_workspaceId_idx_ba65f874",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pairing_code_workspaceId_idx_ba65f874\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"pairing_code_workspaceId_idx_ba65f874\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"pairing_code_workspaceId_idx_ba65f874\"",
+        "sql": "DROP INDEX \"machines\".\"pairing_code_workspaceId_idx_ba65f874\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pairing_code_workspaceId_idx_ba65f874\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"machines\".\"pairing_code_workspaceId_idx_ba65f874\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pairing_code_workspaceId_idx_ba65f874\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.pairing_code.workspaceId",
+    "label": "Drop column \"workspaceId\" from \"pairing_code\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "column",
+        "name": "workspaceId",
+        "table": "pairing_code"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"workspaceId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "pairing_code",
+          "workspaceId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"workspaceId\" on \"pairing_code\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"workspaceId\"",
+        "sql": "ALTER TABLE \"machines\".\"pairing_code\" DROP COLUMN \"workspaceId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"workspaceId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "pairing_code",
+          "workspaceId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"workspaceId\" on \"pairing_code\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropTable.member",
+    "label": "Drop table \"member\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "workspaces",
+        "objectType": "table",
+        "name": "member"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"member\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"workspaces\".\"member\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"member\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop table \"member\"",
+        "sql": "DROP TABLE \"workspaces\".\"member\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"member\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"workspaces\".\"member\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"member\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropTable.workspace",
+    "label": "Drop table \"workspace\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "workspaces",
+        "objectType": "table",
+        "name": "workspace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"workspace\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"workspaces\".\"workspace\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"workspace\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop table \"workspace\"",
+        "sql": "DROP TABLE \"workspaces\".\"workspace\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"workspace\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"workspaces\".\"workspace\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"workspace\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropSchema.workspaces",
+    "label": "Drop schema \"workspaces\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "ensure schema \"workspaces\" holds no tables, views, sequences, types or functions",
+        "sql": "SELECT (NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"o\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"o\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1)) AND NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_type\" AS \"o\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"o\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $2 AND \"o\".\"typrelid\" = 0 AND \"o\".\"typelem\" = 0)) AND NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_proc\" AS \"o\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"o\".\"pronamespace\" WHERE (\"n\".\"nspname\" = $3))) AS \"result\"",
+        "params": [
+          "workspaces",
+          "workspaces",
+          "workspaces"
+        ],
+        "meta": {
+          "schemaContents": {
+            "schema": "workspaces"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop schema \"workspaces\"",
+        "sql": "DROP SCHEMA \"workspaces\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify schema \"workspaces\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_namespace\" WHERE \"nspname\" = $1) AS \"result\"",
+        "params": [
+          "workspaces"
+        ]
+      }
+    ]
+  }
+]
