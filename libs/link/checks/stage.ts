@@ -138,6 +138,8 @@ export class Device {
 export type Stage = {
   directory: string;
   phone: Device;
+  /** With the password, on the phone. */
+  signIn: () => Promise<void>;
   browser: Browser;
   openDevice: () => Promise<Device>;
   spawnIn: (namespace: string, command: string[]) => ChildProcess;
@@ -290,10 +292,11 @@ export const withStage = async (
     };
     const phone = await openPage();
     first = phone;
-    await phone.api('POST', '/auth/sign-up', {
+    const credentials = {
       email: `${randomUUID()}@murr.test`,
       password: 'correct horse',
-    });
+    };
+    await phone.api('POST', '/auth/sign-up', credentials);
     const { data } = await phone.api<{ code: string }>(
       'POST',
       '/machines/pairing-codes',
@@ -365,6 +368,9 @@ export const withStage = async (
     await play({
       directory,
       phone,
+      signIn: async () => {
+        await phone.api('POST', '/auth/sign-in', credentials);
+      },
       browser: launched,
       openDevice: openPage,
       spawnIn,

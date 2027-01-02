@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}
       JWT_SECRET: ${JWT_SECRET:?}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-2592000}
+      TRUSTED_PROXIES: '${TRUSTED_PROXIES:-loopback, linklocal, uniquelocal}'
     ports:
       - '${CONTAINER_PORT_SERVER:-3000}:3000'
     depends_on:

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { IdentityModule } from '../identity/index.js';
 import { MachinesModule } from '../machines/index.js';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
@@ -10,7 +11,7 @@ import {
 } from './presentation/index.js';
 
 @Module({
-  imports: [MachinesModule],
+  imports: [IdentityModule, MachinesModule],
   controllers: PRESENTATION_CONTROLLERS,
   providers: [
     ...APPLICATION_PROVIDERS,

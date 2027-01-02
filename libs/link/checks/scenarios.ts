@@ -505,7 +505,8 @@ export const scenarios: Record<string, Scenario> = {
         ) as { publicKeys: string[] };
         return publicKeys.length === 0 && revokedOn(stage).length === 1;
       });
-      // The account is still signed in here, so a new key is let in.
+      // Its session is over as well, so only the password lets a new key in.
+      await stage.signIn();
       await connect(stage);
     },
   },
@@ -521,14 +522,20 @@ export const scenarios: Record<string, Scenario> = {
         revokedOn(stage).includes(id),
       );
       sql(`update links.device set "revokedAt" = null where id = '${id}'`);
-
-      await reload(stage);
-      const ms = await connect(stage);
-      const rows = sql(
-        `select id = '${id}', "revokedAt" is null from links.device where ${owner} order by 1`,
+      sql(
+        `update identity.session set "endedAt" = null where id = (select "sessionId" from links.device where id = '${id}')`,
       );
-      expectSame(rows, 'f|t\nt|f', 'Прежний ключ отозван, новый принят');
-      return `подключение ${ms} мс`;
+
+      await stage.phone.page.evaluate(() => window.check.restart());
+      expectSame(
+        await stage.phone.offline(),
+        { problem: 'signed-out' },
+        'Без пароля новый ключ не дают',
+      );
+      const active = sql(
+        `select count(*) from links.device where ${owner} and "revokedAt" is null`,
+      );
+      expectSame(active, '0', 'Действующих ключей нет');
     },
   },
 

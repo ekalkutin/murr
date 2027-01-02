@@ -10,7 +10,11 @@ const signOutApi = baseApi.injectEndpoints({
       query: () => ({ url: IdentityApi.SignOut, method: 'POST' }),
       onQueryStarted: resetCacheOnSuccess,
     }),
+    signOutEverywhere: build.mutation<unknown, void>({
+      query: () => ({ url: IdentityApi.SignOutEverywhere, method: 'POST' }),
+      onQueryStarted: resetCacheOnSuccess,
+    }),
   }),
 });
 
-export const { useSignOutMutation } = signOutApi;
+export const { useSignOutMutation, useSignOutEverywhereMutation } = signOutApi;

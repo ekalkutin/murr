@@ -131,9 +131,9 @@ it('clears the cookie on sign-out', async () => {
 });
 
 it.each([
-  ['renews a 30-day session in its second half', 30, 16, 1],
+  ['renews a 30-day session in its second half', 30, 16, 2],
   ['keeps a 30-day session in its first half', 30, 14, 0],
-  ['renews a one-day session in its second half', 1, 0.6, 1],
+  ['renews a one-day session in its second half', 1, 0.6, 2],
   ['keeps a one-day session in its first half', 1, 0.4, 0],
 ])('%s', async (_, lifetimeDays, ageDays, renewedCookies) => {
   const signedUp = await post('sign-up', {
@@ -141,11 +141,12 @@ it.each([
     password,
   });
   const account = (await signedUp.json()) as AccountDto;
-  const issuedAt = Math.floor(Date.now() / 1000 - ageDays * daySeconds);
-  const token = await new JwtService({
-    secret: process.env.JWT_SECRET!,
-  }).signAsync(
-    { sub: account.id, iat: issuedAt },
+  const jwt = new JwtService({ secret: process.env.JWT_SECRET! });
+  const { sub, sid } = jwt.decode<{ sub: string; sid: string }>(
+    sessionCookie(signedUp).split('=')[1]!,
+  );
+  const token = await jwt.signAsync(
+    { sub, sid, iat: Math.floor(Date.now() / 1000 - ageDays * daySeconds) },
     { expiresIn: lifetimeDays * daySeconds },
   );
 

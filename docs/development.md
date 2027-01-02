@@ -161,17 +161,28 @@ unset MURR_TAG # иначе значение из терминала важне�
 docker compose -f docker-compose.yml up -d --no-deps server web
 ```
 
-Базу при этом не откатывайте: прежний сервер с новой схемой работает.
+Базу при этом не откатывайте: прежний сервер с новой схемой работает. Но сервер до 1.4.0 о законченных входах не знает: пока он запущен, «Выйти на всех устройствах» не действует, и отключённые устройства снова в аккаунте.
 
 ### Восстановление базы из копии
 
 Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза. Если начинаете заново после сбоя, сохранять её ещё раз не нужно: вы перезапишете хорошую копию.
 
-Отдельно сохраните, каких агентов удалили: машина, которая об удалении ещё не знает, иначе вернёт их на сервер. Если нынешняя база не читается, пропустите команды с `deleted.sql`.
+Отдельно сохраните то, что копия отменила бы: каких агентов удалили, какие входы закончили и какие устройства отозвали. Иначе машина, которая об удалении ещё не знает, вернёт агента, а украденный телефон снова окажется в аккаунте.
+
+Если нынешняя база не читается, вместо первых двух команд с `deleted.sql` закончите все входы, войти заново придётся всем:
+
+```sh
+echo 'update identity.account set "sessionsValidFrom" = now(); update links.device set "revokedAt" = now() where "revokedAt" is null;' > deleted.sql
+```
 
 ```sh
 docker compose -f docker-compose.yml stop server
-docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --column-inserts --on-conflict-do-nothing -t agents.deleted_agent "$POSTGRES_USER"' >> deleted.sql
+docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --column-inserts --on-conflict-do-nothing -t agents.deleted_agent -t identity.session -t links.device "$POSTGRES_USER"' >> deleted.sql
+docker compose -f docker-compose.yml exec -T postgres sh -c 'psql -At -U "$POSTGRES_USER" "$POSTGRES_USER"' >> deleted.sql <<'SQL'
+select format('update identity.account set "sessionsValidFrom" = greatest("sessionsValidFrom", %L) where id = %L;', "sessionsValidFrom", id) from identity.account where "sessionsValidFrom" is not null;
+select format('update identity.session set "endedAt" = %L where id = %L;', "endedAt", id) from identity.session where "endedAt" is not null;
+select format('update links.device set "revokedAt" = %L where id = %L;', "revokedAt", id) from links.device where "revokedAt" is not null;
+SQL
 docker compose -f docker-compose.yml exec -T postgres sh -c 'dropdb --force -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER" && createdb -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER"'
 docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_USER" --exit-on-error' < murr.dump
 docker compose -f docker-compose.yml run --rm migrate
@@ -180,7 +191,7 @@ docker compose -f docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_
 docker compose -f docker-compose.yml up -d server
 ```
 
-Команды можно повторить с начала: `>>` сохраняет удаления, записанные до сбоя, а ошибка «no matching tables» ничего не портит. Ошибки про `deleted_agent_ownerId_fkey` не страшны: этих аккаунтов нет в копии. Если вы откатили сервер на прежнюю версию, пропустите `migrate` и добавьте к последней команде `--no-deps`.
+Команды можно повторить с начала: `>>` сохраняет всё, что записали до сбоя, а ошибки «no matching tables» и «does not exist» ничего не портят. Ошибки про `ownerId_fkey`, `accountId_fkey` и `sessionId_fkey` не страшны: этих аккаунтов нет в копии. Если вы откатили сервер на прежнюю версию, пропустите `migrate` и добавьте к последней команде `--no-deps`.
 
 Агентов, которых нет в копии, вернут машины, когда подключатся, с прежними номерами и чатами. Своя картинка и агенты без машины не вернутся.
 
