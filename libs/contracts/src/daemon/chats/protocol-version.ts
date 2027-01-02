@@ -1,8 +1,8 @@
 /**
  * The version of everything in this folder. Raise it when a client or a daemon
  * of the previous version would misread the other side: a field is removed,
- * renamed, required in a command or means something else, or a status or an error
- * code gets a new value.
+ * renamed, required in a command or means something else, a status gets a new
+ * value, or a command the older side knows gets a new error code.
  *
  * Keep it when the older side copes on its own:
  * - a client ignores new fields and events it does not know, and gets an item of

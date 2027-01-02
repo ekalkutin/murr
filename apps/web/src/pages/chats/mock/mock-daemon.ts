@@ -161,6 +161,18 @@ export class MockDaemon {
         chat.markRead(command.data.position);
         return this.#emitChat(chat);
       }
+      case ChatCommand.ArchiveChat: {
+        const chat = this.#chat(command.data.chatId);
+        if (chat.isActive || chat.pending.length)
+          throw new Rejection(ChatsErrorCode.ChatNotArchivable);
+        chat.archive();
+        return this.#emitChat(chat);
+      }
+      case ChatCommand.RestoreChat: {
+        const chat = this.#chat(command.data.chatId);
+        chat.restore();
+        return this.#emitChat(chat);
+      }
     }
   }
 

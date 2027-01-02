@@ -1,6 +1,12 @@
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 
-import { ChatMark, chatOfAgent, chatsMark, isUnread } from './chat-status';
+import {
+  ChatMark,
+  chatOfAgent,
+  chatsMark,
+  isArchived,
+  isUnread,
+} from './chat-status';
 import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 import type { ChatSelection } from './use-selection';
@@ -24,7 +30,11 @@ export const noOpenChats: OpenChats = {
   byAgent: {},
 };
 
-/** Skips chats that their machine no longer has, once it has told its chats. */
+/**
+ * Skips chats that are in the archive or that their machine no longer has, once
+ * it has told its chats. The tab before such a chat is shown instead. A restored
+ * chat gets its tab back.
+ */
 export const withoutMissing = (
   openChats: OpenChats,
   agents: ChatAgent[],
@@ -36,13 +46,16 @@ export const withoutMissing = (
     const tabs = byAgent[id];
     const state = machine && machines[machine.id];
     if (!tabs || !state?.isLoaded) continue;
+    const isShown = (chatId: string): boolean => {
+      const chat = chatOfAgent(state, agent, chatId);
+      return !!chat && !isArchived(chat);
+    };
     byAgent[id] = {
-      chatIds: tabs.chatIds.filter((chatId) =>
-        chatOfAgent(state, agent, chatId),
-      ),
-      shownId: chatOfAgent(state, agent, tabs.shownId)
-        ? tabs.shownId
-        : mainChatId,
+      chatIds: tabs.chatIds.filter(isShown),
+      shownId:
+        tabs.chatIds
+          .slice(0, tabs.chatIds.indexOf(tabs.shownId) + 1)
+          .findLast(isShown) ?? mainChatId,
     };
   }
   return { ...openChats, byAgent };

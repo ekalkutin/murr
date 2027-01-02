@@ -231,6 +231,25 @@ export class ChatStoreImpl extends ChatStore {
     this.touch(Entity.Chat, chatId, chatId);
   }
 
+  public archiveChat(chatId: string): void {
+    const archived = this.get(
+      `UPDATE chat SET archived_at = ? WHERE id = ? AND archived_at IS NULL
+       RETURNING id`,
+      now(),
+      chatId,
+    );
+    if (archived) this.touch(Entity.Chat, chatId, chatId);
+  }
+
+  public restoreChat(chatId: string): void {
+    const restored = this.get(
+      `UPDATE chat SET archived_at = NULL
+       WHERE id = ? AND archived_at IS NOT NULL RETURNING id`,
+      chatId,
+    );
+    if (restored) this.touch(Entity.Chat, chatId, chatId);
+  }
+
   public isChatIdUsed(id: string): boolean {
     return !!this.get(
       `SELECT 1 FROM change WHERE entity_id = ?
@@ -648,7 +667,9 @@ export class ChatStoreImpl extends ChatStore {
     }
   }
 
+  /** Место занимает только новое, а с ним чату в архиве не место. */
   private takePosition(chatId: string): number {
+    this.restoreChat(chatId);
     const row = this.get(
       `UPDATE chat SET next_position = next_position + 1 WHERE id = ?
        RETURNING next_position - 1 AS position`,

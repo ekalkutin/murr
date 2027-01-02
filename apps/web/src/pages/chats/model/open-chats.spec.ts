@@ -9,6 +9,7 @@ import {
 import { AvatarKind } from '@murr/contracts/server/agents';
 
 import { allChats, ChatSection, chatSections } from './all-chats';
+import { chatsOfAgent, isArchivable } from './chat-status';
 import type { ChatAgent } from './chats-source';
 import {
   initialMachineChats,
@@ -67,6 +68,7 @@ const chat = (
   ...rest,
 });
 const unread = { latestAgentMessagePosition: 2 };
+const archived = { archivedAt: '2026-01-03T00:00:00.000Z' };
 const waiting = { needsAnswer: true, needsAnswerPosition: 1 };
 
 const show = (...chatIds: (string | null)[]): OpenChats =>
@@ -112,7 +114,26 @@ it('skips tabs of chats that the machine no longer has', () => {
     }).byAgent[agent.id];
 
   expect(restore(false)).toEqual(openChats.byAgent[agent.id]);
-  expect(restore(true)).toEqual({ chatIds: ['kept'], shownId: 'main' });
+  expect(restore(true)).toEqual({ chatIds: ['kept'], shownId: 'kept' });
+});
+
+it('hides the tab of an archived chat until it is restored', () => {
+  const openChats = show('a', 'archived', 'b', 'archived');
+  const tabs = (rest: Partial<ChatDto>) =>
+    withoutMissing(openChats, [agent], {
+      [MACHINE.id]: {
+        ...initialMachineChats,
+        isLoaded: true,
+        chats: {
+          a: chat('a'),
+          b: chat('b'),
+          archived: chat('archived', rest),
+        },
+      },
+    }).byAgent[agent.id];
+
+  expect(tabs(archived)).toEqual({ chatIds: ['a', 'b'], shownId: 'a' });
+  expect(tabs({})).toEqual(openChats.byAgent[agent.id]);
 });
 
 it('skips tabs with chats of another agent', () => {
@@ -195,6 +216,32 @@ it('lists side chats by what they want from the user, the latest first', () => {
     [ChatSection.Working, ['works']],
     [ChatSection.Rest, ['new', 'old']],
   ]);
+});
+
+it('lists archived chats apart, whatever they were, the last archived first', () => {
+  const chats = [
+    chat('done', { archivedAt: '2026-01-02T00:00:00.000Z' }),
+    chat('unread', { ...unread, ...archived }),
+    chat('kept'),
+  ];
+  const byId = Object.fromEntries(chats.map((each) => [each.id, each]));
+
+  expect(listedIds({ chats: byId })).toEqual([
+    [ChatSection.Rest, ['kept']],
+    [ChatSection.Archived, ['unread', 'done']],
+  ]);
+  expect(
+    chatsOfAgent({ ...initialMachineChats, chats: byId }, agent.id),
+  ).toEqual([chats[2]]);
+});
+
+it('lets only a chat without work or questions be archived', () => {
+  const side = (...args: Parameters<typeof chat>) =>
+    isArchivable(chat(...args), agent);
+  expect(side('done')).toBe(true);
+  expect(side('works', {}, RunStatus.Running)).toBe(false);
+  expect(side('asks', waiting)).toBe(false);
+  expect(side('main')).toBe(false);
 });
 
 it('lists a chat before its machine creates it', () => {

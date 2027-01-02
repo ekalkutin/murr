@@ -17,7 +17,7 @@ import { agentColorStyle } from '../lib/agent-color';
 import { DraftKind, draftName } from '../model/chat-drafts';
 import { buildFeed } from '../model/chat-feed';
 import { isRequested } from '../model/chat-requests';
-import { chatOfAgent, isActive } from '../model/chat-status';
+import { chatOfAgent, isActive, isArchived } from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import { isOnline, type MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
@@ -162,9 +162,11 @@ export const Chat: React.FC<Props> = (props) => {
           <Composer
             draftName={draftName(DraftKind.Message, agent.id, chatId)}
             placeholder={
-              asksQuestions
-                ? t('messageInstead')
-                : t('messageTo', { name: agent.name })
+              chat && isArchived(chat)
+                ? t('messageRestores')
+                : asksQuestions
+                  ? t('messageInstead')
+                  : t('messageTo', { name: agent.name })
             }
             // Until the daemon has the chat, a second message has nowhere to go.
             isOnline={isOnline(state) && (isNew || !!chat)}

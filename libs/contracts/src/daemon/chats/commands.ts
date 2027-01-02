@@ -45,6 +45,18 @@ export const ChatCommand = {
    * later messages stay unread.
    */
   MarkRead: 'mark-read',
+  /**
+   * Takes a chat out of the way, nothing is deleted. Rejected for the main chat
+   * and while the agent works in the chat or waits for an answer. Accepted for an
+   * archived chat too.
+   */
+  ArchiveChat: 'archive-chat',
+  /**
+   * Accepted for a chat that is not archived too. Anything new in an archived chat
+   * restores it without this command: a message, a continued run, late work of the
+   * agent.
+   */
+  RestoreChat: 'restore-chat',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -142,6 +154,12 @@ export const markReadSchema = z.object({
 });
 export type MarkReadDto = z.infer<typeof markReadSchema>;
 
+export const archiveChatSchema = z.object({ chatId: z.uuid() });
+export type ArchiveChatDto = z.infer<typeof archiveChatSchema>;
+
+export const restoreChatSchema = z.object({ chatId: z.uuid() });
+export type RestoreChatDto = z.infer<typeof restoreChatSchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The same `id` with other data is rejected with `ID_TAKEN`.
@@ -199,6 +217,14 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.MarkRead),
     data: markReadSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ArchiveChat),
+    data: archiveChatSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RestoreChat),
+    data: restoreChatSchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;
