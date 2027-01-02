@@ -45,8 +45,8 @@ export const ChatsScreen: React.FC<Props> = (props) => {
   const [lastOpenId, setLastOpenId] = useState<string | null>(null);
 
   if (chat && !isInArchive && lastOpenId !== chat.id) setLastOpenId(chat.id);
-  // Archived behind the memory, it may be opened from the archive later.
-  if (!chatId && lastOpenId) setLastOpenId(null);
+  // Once left, it may be archived and opened from the archive later.
+  else if (lastOpenId && lastOpenId !== chatId) setLastOpenId(null);
   // Archived while on screen, here or on another device. One that was opened
   // from the archive stays.
   if (agent && isInArchive && lastOpenId === chat.id)
