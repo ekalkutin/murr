@@ -13,6 +13,12 @@ import {
   redact,
 } from '../../../../shared/program-output.js';
 
+type Ending = Readonly<{
+  hasEnded: boolean;
+  /** Как завершился адаптер, для текста ошибки. */
+  outcome: string;
+}>;
+
 const STOP_TIMEOUT_MS = 5_000;
 /** С запасом: по нему outputForLog() узнаёт, что начало отрезано. */
 const OUTPUT_TAIL_LENGTH = 2 * OUTPUT_SEARCH_LENGTH;
@@ -26,7 +32,7 @@ export class AdapterProcess {
   private readonly group: ProcessGroup;
   private readonly exited: Promise<string>;
   private errorOutput = '';
-  private stopping?: Promise<string>;
+  private stopping?: Promise<Ending>;
 
   constructor(
     path: string,
@@ -56,20 +62,28 @@ export class AdapterProcess {
     return outputForLog(this.errorOutput);
   }
 
-  /** Возвращает, как завершился процесс. Можно вызвать повторно. */
-  public stop(): Promise<string> {
+  /** Можно вызвать повторно. */
+  public stop(): Promise<Ending> {
     this.stopping ??= this.stopGroup();
     return this.stopping;
   }
 
-  private async stopGroup(): Promise<string> {
+  /** Не даёт процессам времени закончить самим. */
+  public kill(): void {
+    this.group.kill();
+  }
+
+  private async stopGroup(): Promise<Ending> {
     this.group.leader.stdin.destroy();
 
     try {
       const hasEnded =
         (await this.group.hasEnded(this.stopTimeoutMs)) ||
         (await this.group.stop());
-      return hasEnded ? await this.exited : 'did not stop';
+      return {
+        hasEnded,
+        outcome: hasEnded ? await this.exited : 'did not stop',
+      };
     } finally {
       this.group.release();
     }

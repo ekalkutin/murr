@@ -74,21 +74,21 @@ it('lets the adapter finish by itself', async () => {
     `process.stdin.resume().on('end', () => process.exit(3))`,
   );
 
-  expect(await adapter.stop()).toBe('exited with code 3');
-  expect(await adapter.stop()).toBe('exited with code 3');
+  expect((await adapter.stop()).outcome).toBe('exited with code 3');
+  expect((await adapter.stop()).outcome).toBe('exited with code 3');
 });
 
 it('stops the CLI together with an adapter that hangs', async () => {
   const adapter = await startWithCli('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGTERM');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGTERM');
   await vi.waitFor(() => expect(isAlive(cliPid!)).toBe(false));
 });
 
 it('stops the CLI that a crashed adapter left', async () => {
   const adapter = await startWithCli('process.exit(1);');
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
   await vi.waitFor(() => expect(isAlive(cliPid!)).toBe(false));
 });
 
@@ -117,7 +117,7 @@ it('does not put the home folder into a start error', async () => {
   const adapter = new AdapterProcess('adapter.cjs', process.env);
   process.execPath = execPath;
 
-  expect(await adapter.stop()).toBe(
+  expect((await adapter.stop()).outcome).toBe(
     'did not start, Error: spawn ~/node ENOENT',
   );
 });
@@ -137,7 +137,7 @@ it('leaves no guard when the CLI ends by itself after the adapter', async () => 
     spawnSync('pgrep', ['-f', `kill -TERM .* sh ${pid}$`]).stdout.toString();
   expect(findGuard()).not.toBe('');
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
   await vi.waitFor(() => expect(findGuard()).toBe(''));
 });
 
@@ -154,7 +154,7 @@ it('kills the CLI that ignores the request to stop', async () => {
 it('tells that the adapter did not start', async () => {
   const adapter = new AdapterProcess(join(folder, 'adapter.cjs'), {});
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
 });
 
 it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGKILL'] as const)(
@@ -211,7 +211,7 @@ it('stops the whole tree in Windows, where there are no groups', async () => {
   );
   const adapter = await startWithCli('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGKILL');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGKILL');
   expect(await readFile(join(folder, 'log'), 'utf8')).toMatch(
     /^\/pid \d+ \/T \/F\n$/,
   );
@@ -223,5 +223,5 @@ it('stops the adapter in Windows even without taskkill', async () => {
   vi.stubEnv('SystemRoot', folder);
   const adapter = await start('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGKILL');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGKILL');
 });

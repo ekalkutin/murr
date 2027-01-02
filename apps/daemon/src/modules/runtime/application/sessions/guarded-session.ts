@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
+import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import { RuntimeUpdatingException } from '../exceptions/index.js';
@@ -8,7 +9,6 @@ import {
   RuntimeSession,
   RuntimeSessionEventType,
   type RuntimeLock,
-  type RuntimeLocks,
   type RuntimeSessionEvent,
 } from '../ports/index.js';
 
@@ -28,14 +28,15 @@ const BACKGROUND_WORK_LIMIT_MS = 4 * 60 * 60_000;
 export class GuardedSession extends RuntimeSession {
   public override readonly events = new Subject<RuntimeSessionEvent>();
   private readonly logger = new Logger('Runtime');
-  private readonly approvals = new Set<string>();
+  /** Одобрения и вопросы, на которые ещё не ответили. */
+  private readonly requests = new Set<string>();
   private messagesInTransit = 0;
   private isRunning = false;
   private runStartTimer?: NodeJS.Timeout;
   private runExpectedUntil = 0;
   private followUpWaitsLeft = 0;
-  private backgroundTimer?: NodeJS.Timeout;
-  private hasBackgroundWork = false;
+  /** Фоновая работа, `null` — её время вышло. */
+  private readonly background = new Map<string, NodeJS.Timeout | null>();
   private isEnded = false;
   private hasWarnedAboutUpdate = false;
 
@@ -43,7 +44,7 @@ export class GuardedSession extends RuntimeSession {
   constructor(
     public readonly kind: RuntimeKind,
     private readonly session: RuntimeSession,
-    private readonly locks: RuntimeLocks,
+    private readonly lockForWork: () => RuntimeLock | null,
     private lock: RuntimeLock | null,
     private readonly onEnd: (session: GuardedSession) => void,
   ) {
@@ -71,7 +72,7 @@ export class GuardedSession extends RuntimeSession {
   }
 
   public override async send(text: string): Promise<void> {
-    this.lock ??= this.locks.lockForWork(this.kind);
+    this.lock ??= this.isEnded ? null : this.lockForWork();
     if (!this.lock) throw new RuntimeUpdatingException(this.kind);
 
     this.messagesInTransit += 1;
@@ -90,6 +91,13 @@ export class GuardedSession extends RuntimeSession {
 
   public override answerApproval(approvalId: string, optionId: string): void {
     this.session.answerApproval(approvalId, optionId);
+  }
+
+  public override answerQuestions(
+    formId: string,
+    answers: readonly QuestionAnswerDto[] | null,
+  ): void {
+    this.session.answerQuestions(formId, answers);
   }
 
   public override close(): Promise<void> {
@@ -114,13 +122,19 @@ export class GuardedSession extends RuntimeSession {
         this.expectFollowUp();
         break;
       case RuntimeSessionEventType.ApprovalRequested:
-        this.approvals.add(event.approval.id);
+        this.requests.add(event.approval.id);
         break;
       case RuntimeSessionEventType.ApprovalClosed:
-        this.approvals.delete(event.approvalId);
+        this.requests.delete(event.approvalId);
+        break;
+      case RuntimeSessionEventType.QuestionsAsked:
+        this.requests.add(event.formId);
+        break;
+      case RuntimeSessionEventType.QuestionsClosed:
+        this.requests.delete(event.formId);
         break;
       case RuntimeSessionEventType.BackgroundWork:
-        this.trackBackground(event.isActive);
+        this.trackBackground(event.workIds);
         break;
       default:
         return;
@@ -128,19 +142,25 @@ export class GuardedSession extends RuntimeSession {
     this.updateLock();
   }
 
-  private trackBackground(isActive: boolean): void {
-    if (isActive === !!this.backgroundTimer) return;
-
-    clearTimeout(this.backgroundTimer);
-    this.hasBackgroundWork = isActive;
-    // Сработавший таймер не убираем: работа та же, и её время вышло.
-    this.backgroundTimer = isActive
-      ? this.startTimer(BACKGROUND_WORK_LIMIT_MS, () => {
-          this.hasBackgroundWork = false;
-          this.updateLock();
-        })
-      : undefined;
-    if (isActive) return;
+  /** Срок у каждой работы свой: новая не должна пропасть из-за давней. */
+  private trackBackground(workIds: readonly string[]): void {
+    const ended = [...this.background.keys()].filter(
+      (id) => !workIds.includes(id),
+    );
+    for (const id of ended) {
+      clearTimeout(this.background.get(id) ?? undefined);
+      this.background.delete(id);
+    }
+    for (const id of workIds)
+      if (!this.background.has(id))
+        this.background.set(
+          id,
+          this.startTimer(BACKGROUND_WORK_LIMIT_MS, () => {
+            this.background.set(id, null);
+            this.updateLock();
+          }),
+        );
+    if (!ended.length) return;
 
     this.followUpWaitsLeft = FOLLOW_UP_WAITS;
     this.expectFollowUp();
@@ -181,8 +201,8 @@ export class GuardedSession extends RuntimeSession {
       !this.isEnded &&
       (this.isRunning ||
         this.messagesInTransit > 0 ||
-        this.approvals.size > 0 ||
-        this.hasBackgroundWork ||
+        this.requests.size > 0 ||
+        [...this.background.values()].some((timer) => timer !== null) ||
         !!this.runStartTimer)
     );
   }
@@ -201,7 +221,7 @@ export class GuardedSession extends RuntimeSession {
   /** Run уже идёт, и ошибка здесь только уронила бы daemon. */
   private tryLock(): RuntimeLock | null {
     try {
-      const lock = this.locks.lockForWork(this.kind);
+      const lock = this.lockForWork();
       if (!lock) this.warnAboutUpdate('it is already running');
       return lock;
     } catch (error) {
@@ -226,7 +246,8 @@ export class GuardedSession extends RuntimeSession {
 
     this.isEnded = true;
     this.stopExpectingRun();
-    clearTimeout(this.backgroundTimer);
+    for (const timer of this.background.values())
+      clearTimeout(timer ?? undefined);
     this.updateLock();
     this.onEnd(this);
   }

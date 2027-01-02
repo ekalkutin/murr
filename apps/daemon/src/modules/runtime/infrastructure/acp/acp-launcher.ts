@@ -9,7 +9,7 @@ import {
 import type { Executables } from '../cli/executables.js';
 
 import type { AcpAdapter } from './acp-adapter.js';
-import { AcpSession } from './acp-session.js';
+import { AcpSession, type AcpProfile } from './acp-session.js';
 import { AdapterProcess } from './adapter-process.js';
 import type { AdapterStore } from './adapter-store.js';
 
@@ -19,6 +19,8 @@ export abstract class AcpLauncher extends RuntimeLauncher {
   protected abstract readonly adapter: AcpAdapter;
   /** Переменная, в которой адаптер ждёт путь к CLI. */
   protected abstract readonly cliPathVariable: string;
+  protected abstract readonly profile: AcpProfile;
+  protected readonly environment: NodeJS.ProcessEnv = {};
 
   constructor(
     private readonly executables: Executables,
@@ -35,10 +37,15 @@ export abstract class AcpLauncher extends RuntimeLauncher {
       throw new RuntimeNotReadyException(this.kind, RuntimeStatus.NotInstalled);
 
     const adapterPath = await this.adapters.provide(this.adapter);
+    options.signal?.throwIfAborted();
     const adapterProcess = new AdapterProcess(adapterPath, {
       ...cli.environment(),
+      ...this.environment,
       [this.cliPathVariable]: cli.path,
     });
-    return AcpSession.open(adapterProcess, options);
+    options.signal?.addEventListener('abort', () => adapterProcess.kill(), {
+      once: true,
+    });
+    return AcpSession.open(adapterProcess, this.profile, options);
   }
 }

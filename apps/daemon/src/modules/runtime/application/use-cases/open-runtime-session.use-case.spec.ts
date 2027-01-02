@@ -1,6 +1,7 @@
 import { NEVER } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { PermissionMode } from '@murr/contracts/server/agents';
 import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
 
 import type {
@@ -14,7 +15,10 @@ import { RuntimeSessions } from '../sessions/index.js';
 import { OpenRuntimeSessionUseCase } from './open-runtime-session.use-case.js';
 
 const kind = RuntimeKind.Codex;
-const options = { folder: '/project' };
+const options = {
+  folder: '/project',
+  permissionMode: PermissionMode.Ask,
+};
 const session = { id: 'session', events: NEVER } as unknown as RuntimeSession;
 
 const detect = vi.fn<RuntimeDetector['detect']>();

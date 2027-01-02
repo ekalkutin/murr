@@ -9,7 +9,12 @@ import {
 import { Logger } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { RuntimeSessionFailedException } from '../../application/exceptions/index.js';
+import { PermissionMode } from '@murr/contracts/server/agents';
+
+import {
+  RuntimeSessionFailedException,
+  RuntimeSessionNotFoundException,
+} from '../../application/exceptions/index.js';
 import {
   ActionStatus,
   ApprovalOptionKind,
@@ -21,12 +26,24 @@ import {
 import { AcpSession } from './acp-session.js';
 
 const SESSION_ID = 'session';
+const PROFILE = {
+  permissionModes: {
+    [PermissionMode.Ask]: 'careful',
+    [PermissionMode.Auto]: 'bold',
+  },
+};
 const FOLDER = '/project';
 
+const FOREVER_OPTION = {
+  optionId: 'always',
+  name: 'Always',
+  kind: 'allow_always',
+};
 const UNKNOWN_OPTION = { optionId: 'odd', name: 'Odd', kind: '_custom' };
 const OPTIONS = [
   { optionId: 'yes', name: 'Yes', kind: 'allow_once' },
   { optionId: 'no', name: 'No', kind: 'reject_once' },
+  FOREVER_OPTION,
   UNKNOWN_OPTION,
 ];
 
@@ -47,8 +64,10 @@ const streamPair = (): [Stream, Stream] => {
 const newSession = vi.fn();
 const resumeSession = vi.fn();
 const cancelSession = vi.fn();
-const stopAdapter = vi.fn(async () => 'exited with code 1');
+const stopAdapter = vi.fn();
 const initialize = vi.fn();
+/** Режим, в котором адаптер открыл сессию. */
+let acceptedMode: string;
 let events: RuntimeSessionEvent[];
 let runtime: AgentContext;
 let crashRuntime: () => void;
@@ -57,7 +76,22 @@ beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   events = [];
+  acceptedMode = PROFILE.permissionModes[PermissionMode.Ask];
+  stopAdapter.mockResolvedValue({
+    hasEnded: true,
+    outcome: 'exited with code 1',
+  });
 });
+
+const configOptions = () => [
+  {
+    configId: 'mode',
+    type: 'select' as const,
+    name: 'Mode',
+    currentValue: acceptedMode,
+    options: [{ value: acceptedMode, name: acceptedMode }],
+  },
+];
 
 const open = async (options = {}) => {
   const [clientStream, agentStream] = streamPair();
@@ -72,11 +106,11 @@ const open = async (options = {}) => {
     })
     .onRequest(methods.agent.session.new, ({ params }) => {
       newSession(params);
-      return { sessionId: SESSION_ID };
+      return { sessionId: SESSION_ID, configOptions: configOptions() };
     })
     .onRequest(methods.agent.session.resume, ({ params }) => {
       resumeSession(params);
-      return {};
+      return { configOptions: configOptions() };
     })
     .onRequest(methods.agent.session.prompt, () => ({ messageId: 'prompt' }))
     .onNotification(methods.agent.session.cancel, ({ params }) =>
@@ -91,7 +125,8 @@ const open = async (options = {}) => {
       lastOutput: () => '[idle-compaction] skip',
       stop: stopAdapter,
     },
-    { folder: FOLDER, ...options },
+    PROFILE,
+    { folder: FOLDER, permissionMode: PermissionMode.Ask, ...options },
   );
   session.events.subscribe({
     next: (event) => events.push(event),
@@ -166,6 +201,49 @@ it('tells why a session cannot be resumed', async () => {
   expect(stopAdapter).toHaveBeenCalledOnce();
 });
 
+it('tells a lost session from other failures', async () => {
+  resumeSession.mockImplementation(() => {
+    throw RequestError.sessionNotFound('missing');
+  });
+
+  await expect(open({ sessionId: 'missing' })).rejects.toThrow(
+    RuntimeSessionNotFoundException,
+  );
+});
+
+it.each([undefined, 'previous'])(
+  'sets the permission mode and all folders, session to resume: %s',
+  async (sessionId) => {
+    acceptedMode = 'bold';
+    await open({
+      sessionId,
+      permissionMode: PermissionMode.Auto,
+      additionalFolders: ['/other'],
+    });
+
+    expect(sessionId ? resumeSession : newSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        additionalDirectories: ['/other'],
+        configOptions: [{ configId: 'mode', type: 'id', value: 'bold' }],
+      }),
+    );
+  },
+);
+
+it('does not work without asking when the user expects to be asked', async () => {
+  acceptedMode = 'bold';
+
+  await expect(open()).rejects.toThrow('works in the mode "bold"');
+  expect(stopAdapter).toHaveBeenCalled();
+});
+
+it('tells that processes are left after closing', async () => {
+  const session = await open();
+  stopAdapter.mockResolvedValue({ hasEnded: false, outcome: 'did not stop' });
+
+  await expect(session.close()).rejects.toThrow('did not stop');
+});
+
 it('stops an adapter that does not answer', async () => {
   const timeout = new AbortController();
   const timeoutSignal = vi
@@ -229,13 +307,16 @@ it('reports the work in the background before the run ends', async () => {
   await vi.waitFor(() => expect(events).toHaveLength(4));
   expect(events).toEqual([
     { type: RuntimeSessionEventType.RunStarted },
-    { type: RuntimeSessionEventType.BackgroundWork, isActive: true },
+    {
+      type: RuntimeSessionEventType.BackgroundWork,
+      workIds: ['subagent:child'],
+    },
     {
       type: RuntimeSessionEventType.RunFinished,
       result: RunResult.Completed,
       reason: null,
     },
-    { type: RuntimeSessionEventType.BackgroundWork, isActive: false },
+    { type: RuntimeSessionEventType.BackgroundWork, workIds: [] },
   ]);
 });
 
@@ -317,14 +398,14 @@ it('merges partial updates of an action', async () => {
   });
 });
 
-it('passes the answer to an approval and offers only known options', async () => {
+it('passes the answer to an approval and offers only what is about this request', async () => {
   const session = await open();
   const response = requestApproval();
   const { id, options } = await requestedApproval();
 
   expect(options).toEqual([
-    { id: 'yes', name: 'Yes', kind: ApprovalOptionKind.ApproveOnce },
-    { id: 'no', name: 'No', kind: ApprovalOptionKind.RejectOnce },
+    { id: 'yes', name: 'Yes', kind: ApprovalOptionKind.Approve },
+    { id: 'no', name: 'No', kind: ApprovalOptionKind.Reject },
   ]);
   session.answerApproval(id, 'odd');
   session.answerApproval(id, 'no');
@@ -336,6 +417,39 @@ it('passes the answer to an approval and offers only known options', async () =>
     type: RuntimeSessionEventType.ApprovalClosed,
     approvalId: id,
   });
+});
+
+it.each([
+  ['a command', { type: 'command', command: 'rm -rf build', cwd: FOLDER }],
+  [
+    'the input of an action',
+    {
+      type: 'tool_call',
+      toolCall: { toolCallId: 'call', rawInput: { command: 'rm -rf build' } },
+    },
+  ],
+  [
+    'the title of an action',
+    { type: 'tool_call', toolCall: { toolCallId: 'call' } },
+  ],
+])('shows what is approved, taken from %s', async (_, subject) => {
+  await open();
+  await update({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'call',
+    title: 'rm -rf build',
+  });
+  void runtime.request(methods.client.session.requestPermission, {
+    sessionId: SESSION_ID,
+    title: 'Run command?',
+    description: 'Cleans the folder',
+    options: OPTIONS,
+    subject: subject as never,
+  });
+
+  expect((await requestedApproval()).description).toBe(
+    'Cleans the folder\n\nrm -rf build',
+  );
 });
 
 it('cancels an approval that offers nothing it knows', async () => {
@@ -359,6 +473,91 @@ it('closes an approval that the runtime no longer needs', async () => {
     type: RuntimeSessionEventType.ApprovalClosed,
     approvalId: id,
   });
+});
+
+const askQuestions = (properties: object, signal?: AbortSignal) =>
+  runtime.request(
+    methods.client.elicitation.create,
+    {
+      sessionId: SESSION_ID,
+      mode: 'form',
+      message: 'Which database?',
+      requestedSchema: { type: 'object', properties } as never,
+    },
+    { cancellationSignal: signal },
+  );
+
+const askedQuestions = () =>
+  vi.waitFor(() => {
+    const event = events.at(-1);
+    if (event?.type !== RuntimeSessionEventType.QuestionsAsked)
+      throw new Error('No questions yet');
+    return event;
+  });
+
+it('passes the questions of the agent and the answers of the user', async () => {
+  const session = await open();
+  const response = askQuestions({
+    question_0: {
+      type: 'string',
+      title: 'Database',
+      oneOf: [
+        { const: 'pg', title: 'PostgreSQL', description: 'Needs a server' },
+        { const: 'sqlite', title: 'SQLite' },
+      ],
+    },
+    question_0_custom: { type: 'string' },
+  });
+  const { formId, questions } = await askedQuestions();
+
+  expect(questions).toEqual([
+    {
+      id: 'question_0',
+      header: 'Database',
+      text: 'Which database?',
+      options: [
+        { label: 'PostgreSQL', description: 'Needs a server' },
+        { label: 'SQLite', description: null },
+      ],
+      multiSelect: false,
+      allowsOwnAnswer: true,
+    },
+  ]);
+  session.answerQuestions(formId, [
+    { questionId: 'question_0', selected: ['SQLite'], text: null },
+  ]);
+
+  expect(await response).toEqual({
+    action: 'accept',
+    content: { question_0: 'sqlite' },
+  });
+  expect(events.at(-1)).toEqual({
+    type: RuntimeSessionEventType.QuestionsClosed,
+    formId,
+  });
+});
+
+it('lets the agent go on when the user skips its questions', async () => {
+  const session = await open();
+  const response = askQuestions({ name: { type: 'string' } });
+  const { formId } = await askedQuestions();
+  session.answerQuestions(formId, null);
+
+  expect(await response).toEqual({ action: 'decline' });
+});
+
+it('closes questions that the runtime no longer needs', async () => {
+  await open();
+  const cancellation = new AbortController();
+  const response = askQuestions(
+    { name: { type: 'string' } },
+    cancellation.signal,
+  );
+  await askedQuestions();
+  cancellation.abort();
+
+  expect(await response).toEqual({ action: 'cancel' });
+  expect(events.at(-1)?.type).toBe(RuntimeSessionEventType.QuestionsClosed);
 });
 
 it('asks the runtime to stop', async () => {

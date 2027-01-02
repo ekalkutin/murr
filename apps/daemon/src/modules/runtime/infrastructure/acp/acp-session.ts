@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 import {
   client,
@@ -10,17 +11,28 @@ import {
   RequestPermissionSubject,
   SessionUpdate,
   StateUpdate,
+  type BackgroundWork,
   type ClientConnection,
+  type CreateElicitationRequest,
+  type CreateElicitationResponse,
+  type NewSessionRequest,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
+  type SessionConfigOption,
   type ToolCallUpdate,
   type UpdateSessionNotification,
 } from '@agentclientprotocol/sdk/experimental/v2';
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
+import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
+import { PermissionMode } from '@murr/contracts/server/agents';
+
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
-import { RuntimeSessionFailedException } from '../../application/exceptions/index.js';
+import {
+  RuntimeSessionFailedException,
+  RuntimeSessionNotFoundException,
+} from '../../application/exceptions/index.js';
 import {
   ActionStatus,
   ApprovalOptionKind,
@@ -34,16 +46,23 @@ import {
 } from '../../application/ports/index.js';
 
 import type { AdapterProcess } from './adapter-process.js';
+import { readElicitationForm } from './elicitation-form.js';
 
 type Adapter = Pick<AdapterProcess, 'stream' | 'lastOutput' | 'stop'>;
 
+/** Чем отличаются сессии разных адаптеров. */
+export type AcpProfile = Readonly<{
+  permissionModes: Record<PermissionMode, string>;
+  setup?: Pick<NewSessionRequest, 'mcpServers' | '_meta'>;
+}>;
+
 const OPEN_TIMEOUT_MS = 60_000;
+const MODE_CONFIG_ID = 'mode';
+const RESOURCE_NOT_FOUND = -32002;
 
 const APPROVAL_OPTION_KINDS: Record<string, ApprovalOptionKind> = {
-  allow_once: ApprovalOptionKind.ApproveOnce,
-  allow_always: ApprovalOptionKind.ApproveAlways,
-  reject_once: ApprovalOptionKind.RejectOnce,
-  reject_always: ApprovalOptionKind.RejectAlways,
+  allow_once: ApprovalOptionKind.Approve,
+  reject_once: ApprovalOptionKind.Reject,
 };
 
 const ACTION_STATUSES: Record<string, ActionStatus> = {
@@ -66,12 +85,19 @@ export class AcpSession extends RuntimeSession {
   private readonly connection: ClientConnection;
   private readonly actions = new Map<string, AgentAction>();
   private readonly approvals = new Map<string, (optionId: string) => void>();
+  private readonly forms = new Map<
+    string,
+    (answers: readonly QuestionAnswerDto[] | null) => void
+  >();
   private sessionId?: string;
   private runStatus: 'running' | 'waiting' | null = null;
-  private hasBackgroundWork = false;
+  private backgroundWork: readonly string[] = [];
   private isClosing = false;
 
-  private constructor(private readonly adapter: Adapter) {
+  private constructor(
+    private readonly adapter: Adapter,
+    private readonly profile: AcpProfile,
+  ) {
     super();
     this.connection = client({ name: 'murr' })
       .onNotification(methods.client.session.update, ({ params }) =>
@@ -81,22 +107,28 @@ export class AcpSession extends RuntimeSession {
         methods.client.session.requestPermission,
         ({ params, signal }) => this.requestApproval(params, signal),
       )
+      .onRequest(methods.client.elicitation.create, ({ params, signal }) =>
+        this.askQuestions(params, signal),
+      )
       .connect(adapter.stream);
     void this.connection.closed.then(() => this.handleConnectionClosed());
   }
 
   public static async open(
     adapter: Adapter,
+    profile: AcpProfile,
     options: OpenRuntimeSessionOptions,
   ): Promise<AcpSession> {
-    const session = new AcpSession(adapter);
+    const session = new AcpSession(adapter, profile);
 
     try {
       await session.start(options);
       return session;
     } catch (error) {
       const failure = await session.failure(error);
-      await session.close();
+      await session.close().catch((reason: unknown) => {
+        session.logger.warn(reason);
+      });
       throw failure;
     }
   }
@@ -131,15 +163,25 @@ export class AcpSession extends RuntimeSession {
     this.approvals.get(approvalId)?.(optionId);
   }
 
+  public override answerQuestions(
+    formId: string,
+    answers: readonly QuestionAnswerDto[] | null,
+  ): void {
+    this.forms.get(formId)?.(answers);
+  }
+
   public override async close(): Promise<void> {
     this.isClosing = true;
     this.connection.close();
-    await this.adapter.stop();
+    const { hasEnded } = await this.adapter.stop();
     this.events.complete();
+    if (!hasEnded)
+      throw new RuntimeSessionFailedException('its processes did not stop');
   }
 
   private async start(options: OpenRuntimeSessionOptions): Promise<void> {
-    const { folder, instructions, sessionId } = options;
+    const { folder, additionalFolders, instructions, sessionId } = options;
+    const mode = this.profile.permissionModes[options.permissionMode];
     const { agent } = this.connection;
     const timeout = {
       cancellationSignal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
@@ -151,6 +193,7 @@ export class AcpSession extends RuntimeSession {
       {
         protocolVersion: PROTOCOL_VERSION,
         info: { name: 'murr', version: MURR_VERSION },
+        capabilities: { elicitation: { form: {} } },
       },
       timeout,
     );
@@ -160,7 +203,12 @@ export class AcpSession extends RuntimeSession {
       );
 
     const setup = {
+      ...this.profile.setup,
       cwd: folder,
+      additionalDirectories: [...(additionalFolders ?? [])],
+      configOptions: [
+        { configId: MODE_CONFIG_ID, type: 'id' as const, value: mode },
+      ],
       ...(instructions && {
         systemPrompt: {
           mode: 'append',
@@ -170,11 +218,15 @@ export class AcpSession extends RuntimeSession {
     };
     if (sessionId) {
       this.sessionId = sessionId;
-      await agent.request(
-        methods.agent.session.resume,
-        { ...setup, sessionId },
-        timeout,
-      );
+      const resumed = await agent
+        .request(methods.agent.session.resume, { ...setup, sessionId }, timeout)
+        .catch((error: unknown) => {
+          if (!isSessionMissing(error)) throw error;
+          throw new RuntimeSessionNotFoundException(sessionId, {
+            cause: error,
+          });
+        });
+      this.checkMode(options.permissionMode, resumed.configOptions);
     } else {
       const created = await agent.request(
         methods.agent.session.new,
@@ -182,7 +234,30 @@ export class AcpSession extends RuntimeSession {
         timeout,
       );
       this.sessionId = created.sessionId;
+      this.checkMode(options.permissionMode, created.configOptions);
     }
+  }
+
+  /**
+   * Значение, которое ему не подошло, адаптер пропускает молча. Без вопросов
+   * агент менял бы файлы и там, где пользователь ждёт запроса.
+   */
+  private checkMode(
+    permissionMode: PermissionMode,
+    options: SessionConfigOption[] | undefined,
+  ): void {
+    const expected = this.profile.permissionModes[permissionMode];
+    const option = options?.find(({ configId }) => configId === MODE_CONFIG_ID);
+    const current = option && 'currentValue' in option && option.currentValue;
+    if (current === expected) return;
+
+    if (permissionMode === PermissionMode.Ask)
+      throw new RuntimeSessionFailedException(
+        `the runtime works in the mode "${current}" instead of "${expected}"`,
+      );
+    this.logger.warn(
+      `The runtime did not accept the mode "${expected}" and works in "${current}"`,
+    );
   }
 
   private handleUpdate({ sessionId, update }: UpdateSessionNotification): void {
@@ -230,17 +305,15 @@ export class AcpSession extends RuntimeSession {
   }
 
   private handleBackground(update: StateUpdate): void {
-    const isActive =
-      'background' in update &&
-      Array.isArray(update.background) &&
-      update.background.length > 0;
-    if (isActive === this.hasBackgroundWork) return;
+    const background: BackgroundWork[] =
+      'background' in update && Array.isArray(update.background)
+        ? update.background
+        : [];
+    const workIds = background.map(backgroundWorkId).toSorted();
+    if (isDeepStrictEqual(workIds, this.backgroundWork)) return;
 
-    this.hasBackgroundWork = isActive;
-    this.events.next({
-      type: RuntimeSessionEventType.BackgroundWork,
-      isActive,
-    });
+    this.backgroundWork = workIds;
+    this.events.next({ type: RuntimeSessionEventType.BackgroundWork, workIds });
   }
 
   /** ACP присылает только изменившиеся поля. */
@@ -268,7 +341,7 @@ export class AcpSession extends RuntimeSession {
   ): Promise<RequestPermissionResponse> {
     if (signal.aborted) return CANCELLED;
 
-    const approval = toApproval(request);
+    const approval = toApproval(request, this.actions);
     if (approval.options.length === 0) return CANCELLED;
 
     const { promise, resolve } =
@@ -292,6 +365,33 @@ export class AcpSession extends RuntimeSession {
     return response;
   }
 
+  /** Вопросы, которые нельзя показать, отменяет: ответить на них некому. */
+  private async askQuestions(
+    request: CreateElicitationRequest,
+    signal: AbortSignal,
+  ): Promise<CreateElicitationResponse> {
+    const form = readElicitationForm(request);
+    if (signal.aborted || !form) return { action: 'cancel' };
+
+    const formId = randomUUID();
+    const { promise, resolve } =
+      Promise.withResolvers<CreateElicitationResponse>();
+    this.forms.set(formId, (answers) => resolve(form.toResponse(answers)));
+    signal.addEventListener('abort', () => resolve({ action: 'cancel' }), {
+      once: true,
+    });
+    this.events.next({
+      type: RuntimeSessionEventType.QuestionsAsked,
+      formId,
+      questions: form.questions,
+    });
+
+    const response = await promise;
+    this.forms.delete(formId);
+    this.events.next({ type: RuntimeSessionEventType.QuestionsClosed, formId });
+    return response;
+  }
+
   private async handleConnectionClosed(): Promise<void> {
     if (this.isClosing) return;
 
@@ -304,18 +404,34 @@ export class AcpSession extends RuntimeSession {
 
   private async failure(
     error?: unknown,
-  ): Promise<RuntimeSessionFailedException> {
-    if (error instanceof RuntimeSessionFailedException) return error;
+  ): Promise<RuntimeSessionFailedException | RuntimeSessionNotFoundException> {
+    if (
+      error instanceof RuntimeSessionFailedException ||
+      error instanceof RuntimeSessionNotFoundException
+    )
+      return error;
 
     const { aborted: isConnectionClosed } = this.connection.signal;
     const reason =
       error instanceof RequestError && !isConnectionClosed
         ? describe(error)
-        : `the adapter ${await this.adapter.stop()}`;
+        : `the adapter ${(await this.adapter.stop()).outcome}`;
 
     return new RuntimeSessionFailedException(reason, { cause: error });
   }
 }
+
+const isSessionMissing = (error: unknown): boolean =>
+  error instanceof RequestError && error.code === RESOURCE_NOT_FOUND;
+
+/** У каждого вида фоновой работы свой id. */
+const backgroundWorkId = (work: BackgroundWork): string => {
+  const { type, terminalId, toolCallId, sessionId } = work as Record<
+    string,
+    unknown
+  >;
+  return `${type}:${terminalId ?? toolCallId ?? sessionId ?? ''}`;
+};
 
 const textOf = (content: ContentBlock[]): string =>
   content
@@ -336,17 +452,39 @@ const runFinished = (update: IdleStateUpdate): RuntimeSessionEvent => {
   return { type, result: RunResult.Failed, reason: message || stopReason };
 };
 
-const toApproval = (request: RequestPermissionRequest): Approval => {
-  const { title, description, subject, options } = request;
+/** Что именно одобряют: команда целиком, а если это не команда, её действие. */
+const subjectOf = (
+  { subject }: RequestPermissionRequest,
+  actions: ReadonlyMap<string, AgentAction>,
+): string | null => {
+  if (!subject) return null;
+  if (RequestPermissionSubject.isCommand(subject)) return subject.command;
+  if (!RequestPermissionSubject.isToolCall(subject)) return null;
+
+  const { toolCallId, title, rawInput } = subject.toolCall;
   const command =
-    subject && RequestPermissionSubject.isCommand(subject)
-      ? subject.command
+    rawInput && typeof rawInput === 'object' && 'command' in rawInput
+      ? rawInput.command
       : null;
+  if (typeof command === 'string') return command;
+  return title ?? actions.get(toolCallId)?.title ?? null;
+};
+
+const toApproval = (
+  request: RequestPermissionRequest,
+  actions: ReadonlyMap<string, AgentAction>,
+): Approval => {
+  const { title, description, options } = request;
+  const subject = subjectOf(request, actions);
 
   return {
     id: randomUUID(),
     title,
-    description: description ?? command,
+    // Пользователь должен видеть саму команду, а не только рассказ о ней.
+    description:
+      [description, subject === title ? null : subject]
+        .filter(Boolean)
+        .join('\n\n') || null,
     // Вариант неизвестного вида нельзя показать: неясно, одобряет он или нет.
     options: options.flatMap(({ optionId, name, kind }) => {
       const knownKind = APPROVAL_OPTION_KINDS[kind];
