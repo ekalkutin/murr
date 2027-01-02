@@ -44,14 +44,20 @@ export class AllowedDevices {
       for (const id of this.keys.keys())
         if (!known.has(id))
           this.logger.log(`Device ${shortId(id)} may connect from now on`);
-      this.save(machineId);
+      // Связь отозванного закрываем, даже если диск не даёт запомнить список.
       this.changes.next();
+      this.save(machineId);
     });
   }
 
   /** `null`, если устройству подключаться нельзя. */
   public keyOf(deviceId: string): string | null {
     return this.keys.get(deviceId) ?? null;
+  }
+
+  /** Навсегда, даже если сервер об этом забыл. */
+  public isRevoked(deviceId: string): boolean {
+    return this.revoked.has(deviceId);
   }
 
   /** Ждёт списка, который пришёл раньше этого вызова. */
@@ -96,7 +102,7 @@ export class AllowedDevices {
     } catch (error) {
       this.logger.warn(`Could not save the devices: ${error}`);
       // В прежнем файле могло остаться устройство, которое уже отозвали.
-      this.store.delete();
+      this.store.forgetKeys();
     }
   }
 }

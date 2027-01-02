@@ -62,6 +62,7 @@ it('tells the reason after the second failure and goes on trying', async () => {
     problem: LinkProblem.NoDirectPath,
     reason: 'device-nat-strict',
     machineUdpPort: null,
+    isLocalNetworkDenied: false,
   } as const;
   dial.mockRejectedValueOnce(new LinkFailed(failure));
   dial.mockRejectedValueOnce(new LinkFailed(failure));
@@ -156,4 +157,52 @@ it('closes a stream that was ready only after the stop', async () => {
   expect(statuses(states)).toEqual([LinkStatus.Connecting]);
   expect(dial).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('does not wait for an attempt that began in another network', async () => {
+  const { link, dial, states } = createLink();
+  const stuck = Promise.withResolvers<MessageStream>();
+  dial.mockReturnValueOnce(stuck.promise);
+  link.start();
+  await wait(1_000);
+  link.check();
+  link.retry();
+  expect(dial).toHaveBeenCalledOnce();
+
+  link.changeNetwork();
+  await wait();
+  expect(dial.mock.calls[0]![0].aborted).toBe(true);
+  expect(dial).toHaveBeenCalledTimes(2);
+  expect(statuses(states)).toEqual([LinkStatus.Connecting, LinkStatus.Online]);
+
+  const late = new MessageStream(createChannelPair().device, LIMITS);
+  stuck.resolve(late);
+  await wait();
+  expect(late.closeReason).toBe(LinkCloseReason.Done);
+  link.stop();
+});
+
+it('only checks an open link in a new network', async () => {
+  const { link, dial, pairs } = createLink();
+  link.start();
+  await wait();
+  link.changeNetwork();
+  await wait(5_000);
+  expect(dial).toHaveBeenCalledOnce();
+
+  pairs[0]!.goSilent();
+  link.changeNetwork();
+  await wait(3_500);
+  expect(dial).toHaveBeenCalledTimes(2);
+  link.stop();
+});
+
+it('does not start by itself after the stop', async () => {
+  const { link, dial } = createLink();
+  link.start();
+  await wait();
+  link.stop();
+  link.changeNetwork();
+  await wait(60_000);
+  expect(dial).toHaveBeenCalledOnce();
 });

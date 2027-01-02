@@ -7,6 +7,13 @@ const ANY = 'any';
 /** Ниже 1024 порты доступны только root. */
 const portSchema = z.coerce.number().int().min(1024).max(65_535);
 
+const guideTo = (port: number): string =>
+  `Direct connections use UDP port ${port}. Allow incoming packets to it:
+  ufw:     sudo ufw allow ${port}/udp
+  cloud:   add a rule for UDP ${port} to the firewall in the panel of the provider
+  Docker:  publish the port, -p ${port}:${port}/udp
+`;
+
 @Command({
   name: 'udp-port',
   description:
@@ -20,13 +27,25 @@ export class UdpPortCommand extends CommandRunner {
   }
 
   public override async run([value]: string[]): Promise<void> {
-    if (value) this.udpPort.set(value === ANY ? null : this.parse(value));
+    if (value === ANY) this.udpPort.set(null);
+    else if (value) await this.take(this.parse(value));
     const port = this.udpPort.get();
     process.stdout.write(
-      port
-        ? `Direct connections use UDP port ${port}. Incoming packets to it must be allowed in the firewall.\n`
-        : 'Direct connections use any free UDP port.\n',
+      port ? guideTo(port) : 'Direct connections use any free UDP port.\n',
     );
+  }
+
+  private async take(port: number): Promise<void> {
+    const isFree = await this.udpPort.isFree(port);
+    if (!isFree && port !== this.udpPort.get())
+      this.command.error(
+        `UDP port ${port} is busy: another program uses it. Choose another port, or free this one and repeat.`,
+      );
+    this.udpPort.set(port);
+    if (!isFree)
+      process.stdout.write(
+        `UDP port ${port} is in use now, by a direct connection of Murr or by another program.\n`,
+      );
   }
 
   private parse(value: string): number {

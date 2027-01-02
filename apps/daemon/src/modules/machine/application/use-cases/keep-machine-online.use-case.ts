@@ -88,8 +88,9 @@ export class KeepMachineOnlineUseCase {
         machine = await this.runUntilReplaced(machine, stop);
     } finally {
       background.unsubscribe();
-      await this.localClients.stop();
+      // Первыми: если остановка затянется, это не должно сойти за падение.
       this.links.close();
+      await this.localClients.stop();
       await Promise.all([this.chats.close(), this.updateRuntime.stop()]);
       await this.lock.release();
     }

@@ -146,6 +146,35 @@ it('tells the agent about its folders once in every session', async () => {
   expect(second).toBe('Again');
 });
 
+it('tells about the folders again when the message was not sent', async () => {
+  const session = await open();
+  sendToRuntime.mockRejectedValueOnce(new Error('closed'));
+  await expect(session.send('Lost')).rejects.toThrow('closed');
+
+  await session.send('Hi');
+  expect(sendToRuntime.mock.lastCall![0]).toContain(project);
+});
+
+it.each([
+  ['/compact', true],
+  ['/compact keep src/app', true],
+  ['/mcp:docs:search', true],
+  ['/home/me/app does not build', false],
+  ['/home/me/app', false],
+  ['// a comment', false],
+  ['/', false],
+])('takes %j for a command: %s', async (text, isCommand) => {
+  const session = await open();
+  await session.send(text);
+
+  const [sent] = sendToRuntime.mock.lastCall!;
+  if (isCommand) expect(sent).toBe(text);
+  else {
+    expect(sent).toContain(project);
+    expect(sent.endsWith(`\n\n${text}`)).toBe(true);
+  }
+});
+
 it('is outdated once the settings have changed and the agent is free', async () => {
   const session = await open();
   session.events.subscribe();
