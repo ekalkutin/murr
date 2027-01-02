@@ -26,8 +26,8 @@
 - **Действие агента:** `approve` / `reject`, «одобрить» / «отклонить».
 - **Одобрение:** `pending`, `approved`, `rejected`, `expired` (run закончился без ответа).
 - **Вопросы агента:** `pending`, `answered`, `skipped`, «пропущено» (в том числе когда вместо ответа написали сообщение), `expired` (агента остановили, отвечать уже некому).
-- **Run:** `queued`, `running`, `waiting` (ждёт ответа или одобрения), `completed`, `failed`, `cancelled`, `interrupted`, «прервано» (daemon остановился посреди работы). После `failed` и `interrupted` работу продолжает только пользователь: `continue`, «продолжить».
-- **Доставка вашего сообщения агенту:** `pending`, `delivered`, `undelivered`, `unknown` (неизвестно, дошло ли).
+- **Run:** `running`, `waiting` (ждёт ответа или одобрения), `completed`, `failed`, `cancelled`, `interrupted`, «прервано» (daemon остановился посреди работы). После `failed` и `interrupted` работу продолжает только пользователь: `continue`, «продолжить».
+- **Доставка вашего сообщения агенту:** `pending` (в том числе ждёт, пока вы ответите на одобрение), `delivered`, `undelivered`, `unknown` (неизвестно, дошло ли).
 - **Сообщение агента:** `streaming`, `completed`, `unfinished` (run закончился раньше, текст неполный).
 - `connect` / `disconnect` — только про соединение.
 

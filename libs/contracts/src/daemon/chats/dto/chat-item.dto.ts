@@ -24,7 +24,7 @@ export type MessageAuthor = (typeof MessageAuthor)[keyof typeof MessageAuthor];
 
 /** Whether the agent has got a message of the account. */
 export const MessageDelivery = {
-  /** The daemon is about to pass it to the agent. */
+  /** The daemon will pass it to the agent, after open approvals are closed. */
   Pending: 'pending',
   Delivered: 'delivered',
   /** The agent has not got it. Only `continue-run` passes it again. */

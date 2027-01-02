@@ -11,7 +11,8 @@ export const ChatCommand = {
    * Joins the current run if there is one, otherwise starts a run in the same
    * runtime session. So a message also continues an interrupted work, without
    * `continue-run`, but leaves undelivered messages behind.
-   * Open questions of the agent become skipped first.
+   * Open questions of the agent become skipped first, but open approvals stay,
+   * and the message waits for them as `MessageDelivery.Pending`.
    */
   SendMessage: 'send-message',
   /** Accepted for a finished run too: it may end while the command is on its way. */
