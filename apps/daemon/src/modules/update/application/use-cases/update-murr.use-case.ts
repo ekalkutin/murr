@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
+import { isNewerVersion } from '../../../../shared/is-newer-version.js';
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
-import { isNewerVersion, isReleaseVersion } from '../../domain/index.js';
+import { isReleaseVersion } from '../../domain/index.js';
 import { MurrBuiltFromSource } from '../exceptions/index.js';
 import { Installer, ReleaseSource } from '../ports/index.js';
 

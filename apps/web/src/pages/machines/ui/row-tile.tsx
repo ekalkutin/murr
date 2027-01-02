@@ -6,7 +6,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export const MachineTile: React.FC<Props> = (props) => {
+export const RowTile: React.FC<Props> = (props) => {
   const { children } = props;
 
   return (

@@ -1,12 +1,17 @@
 import type { BehaviorSubject, Observable } from 'rxjs';
 
-import type { MachineUpdateStatus } from '@murr/contracts/server/machines';
+import type {
+  MachineUpdateStatus,
+  ReportedRuntimeDto,
+} from '@murr/contracts/server/machines';
 
 import type { Machine } from '../../domain/entities/index.js';
 
 export type ConnectOptions = Readonly<{
   /** Сервер узнаёт о каждом изменении. */
   updateStatus: BehaviorSubject<MachineUpdateStatus | null>;
+  /** Последнее значение сервер получает при каждом подключении. */
+  runtimes: Observable<ReportedRuntimeDto[]>;
   /** Сервер говорит на другой версии протокола. */
   onUnsupportedProtocol: () => void;
 }>;

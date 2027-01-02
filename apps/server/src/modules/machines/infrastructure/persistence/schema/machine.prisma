@@ -11,6 +11,7 @@ namespace machines {
     updateStatus     String?
     updateReportedAt DateTime?
     createdAt        DateTime         @default(now())
+    runtimes         Runtime[]
     owner            identity.Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
     @@map("machine")

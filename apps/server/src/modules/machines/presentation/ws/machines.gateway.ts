@@ -18,6 +18,7 @@ import {
   MachineCloseCode,
   MachineHeartbeat,
   MachinesApi,
+  reportRuntimesSchema,
   reportUpdateSchema,
   ServerEvent,
   type ServerEventDto,
@@ -33,6 +34,7 @@ import {
   ConnectResult,
   DisconnectMachineUseCase,
   MarkMachineSeenUseCase,
+  ReportMachineRuntimesUseCase,
   ReportMachineUpdateUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -75,6 +77,7 @@ export class MachinesGateway
     private readonly connectMachine: ConnectMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
     private readonly reportMachineUpdate: ReportMachineUpdateUseCase,
+    private readonly reportMachineRuntimes: ReportMachineRuntimesUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly disconnectMachine: DisconnectMachineUseCase,
   ) {}
@@ -160,6 +163,21 @@ export class MachinesGateway
     }
 
     await this.reportMachineUpdate.execute(machineId, report.data.status);
+  }
+
+  @SubscribeMessage(DaemonEvent.ReportRuntimes)
+  public async reportRuntimes(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const machineId = this.states.get(socket)?.machineId;
+    const report = reportRuntimesSchema.safeParse(body);
+    if (!machineId || !report.success) {
+      socket.close();
+      return;
+    }
+
+    await this.reportMachineRuntimes.execute(machineId, report.data.runtimes);
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

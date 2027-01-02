@@ -1,1 +1,1 @@
-export { isNewerVersion, isReleaseVersion, type Release } from './release.js';
+export { isReleaseVersion, type Release } from './release.js';

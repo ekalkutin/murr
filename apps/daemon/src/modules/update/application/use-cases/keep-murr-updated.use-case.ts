@@ -17,12 +17,9 @@ import {
 
 import { MachineUpdateStatus } from '@murr/contracts/server/machines';
 
+import { isNewerVersion } from '../../../../shared/is-newer-version.js';
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
-import {
-  isNewerVersion,
-  isReleaseVersion,
-  type Release,
-} from '../../domain/index.js';
+import { isReleaseVersion, type Release } from '../../domain/index.js';
 import { BackgroundUpdate, ReleaseSource } from '../ports/index.js';
 
 const MINUTE_MS = 60_000;

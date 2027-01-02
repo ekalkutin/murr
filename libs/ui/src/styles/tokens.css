@@ -17,6 +17,9 @@
   --color-navigation: var(--navigation);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-surface: var(--warning-surface);
+  --color-claude: #d97757;
 }
 
 :root,
@@ -39,6 +42,8 @@
   --destructive-surface: rgb(230 33 41 / 12%);
   --success: #1fa85a;
   --warning: #d99000;
+  --warning-text: #855400;
+  --warning-surface: rgb(240 138 0 / 14%);
   --border: rgb(20 20 20 / 7%);
   --input: rgb(20 20 20 / 10%);
   --field: #e3e3e6;
@@ -66,6 +71,8 @@
   --destructive-surface: rgb(253 47 59 / 16%);
   --success: #31cf76;
   --warning: #f5b83d;
+  --warning-text: #f5b83d;
+  --warning-surface: rgb(255 148 18 / 12%);
   --border: rgb(255 255 255 / 3.5%);
   --input: rgb(255 255 255 / 4.5%);
   --field: #333335;

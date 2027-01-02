@@ -1,0 +1,41 @@
+import { Injectable } from '@nestjs/common';
+
+import {
+  Database,
+  restoreAggregate,
+} from '../../../../../shared/database/index.js';
+import { RuntimeRepository } from '../../../application/ports/index.js';
+import { Runtime } from '../../../domain/entities/index.js';
+import type { MachineId } from '../../../domain/value-objects/index.js';
+
+@Injectable()
+export class RuntimeRepositoryImpl extends RuntimeRepository {
+  constructor(private readonly database: Database) {
+    super();
+  }
+
+  public override async save(runtime: Runtime): Promise<void> {
+    const { id, machineId, kind, status, version } = runtime;
+
+    await this.database.writer.orm.machines.Runtime.upsert({
+      create: {
+        id: id.value,
+        machineId: machineId.value,
+        kind,
+        status,
+        version,
+      },
+      update: { status, version },
+    });
+  }
+
+  public override async findByMachines(ids: MachineId[]): Promise<Runtime[]> {
+    const rows = await this.database.reader.orm.machines.Runtime.where(
+      (runtime) => runtime.machineId.in(ids.map(({ value }) => value)),
+    )
+      .orderBy((runtime) => runtime.kind.asc())
+      .all();
+
+    return rows.map((row) => restoreAggregate(() => Runtime.reconstitute(row)));
+  }
+}

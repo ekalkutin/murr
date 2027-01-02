@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { BehaviorSubject, NEVER, Subject, throwError } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type { WatchRuntimesUseCase } from '../../../runtime/index.js';
 import type { KeepMurrUpdatedUseCase } from '../../../update/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
@@ -46,11 +47,16 @@ const updates = {
   start: vi.fn<KeepMurrUpdatedUseCase['start']>(),
   checkNow: vi.fn<KeepMurrUpdatedUseCase['checkNow']>(),
 };
+const watchRuntimes = {
+  runtimes: NEVER,
+  start: vi.fn<WatchRuntimesUseCase['start']>(),
+};
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
   lock,
   server,
   updates as unknown as KeepMurrUpdatedUseCase,
+  watchRuntimes as unknown as WatchRuntimesUseCase,
 );
 
 const start = () => {
@@ -63,6 +69,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(machine);
   updates.start.mockImplementation(() => NEVER.subscribe());
+  watchRuntimes.start.mockImplementation(() => NEVER.subscribe());
 });
 
 it('requires pairing first', async () => {
@@ -177,10 +184,11 @@ it('looks for an update when the server speaks another protocol', async () => {
   await finished;
 });
 
-it('stops updating once it is not online anymore', async () => {
+it('stops the background work once it is not online anymore', async () => {
   server.connect.mockReturnValue(throwError(() => new Error('bug')));
 
   await expect(start().finished).rejects.toThrow('bug');
 
   expect(updates.start.mock.results[0]?.value.closed).toBe(true);
+  expect(watchRuntimes.start.mock.results[0]?.value.closed).toBe(true);
 });

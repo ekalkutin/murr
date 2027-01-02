@@ -31,7 +31,7 @@ export const MachineMenu: React.FC<Props> = (props) => {
             <Button
               variant='ghost'
               size='icon'
-              className='-mr-2 text-muted-foreground'
+              className='text-muted-foreground'
               aria-label={t('actions', { name: machine.name })}
             />
           }

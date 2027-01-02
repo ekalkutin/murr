@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { reportedRuntimeSchema } from './dto/runtime.dto.ts';
 import { MachineUpdateStatus } from './update.ts';
 
 export const ServerEvent = {
@@ -22,6 +23,7 @@ export const DaemonEvent = {
   Authenticate: 'authenticate',
   Ping: 'ping',
   ReportUpdate: 'report-update',
+  ReportRuntimes: 'report-runtimes',
   /** Unpairs the authenticated machine, the server answers by closing. */
   Unpair: 'unpair',
 } as const;
@@ -43,6 +45,10 @@ export const reportUpdateSchema = z.object({
   status: z.enum(MachineUpdateStatus).nullable(),
 });
 
+export const reportRuntimesSchema = z.object({
+  runtimes: z.array(reportedRuntimeSchema),
+});
+
 export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.Authenticate),
@@ -52,6 +58,10 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.ReportUpdate),
     data: reportUpdateSchema,
+  }),
+  z.object({
+    event: z.literal(DaemonEvent.ReportRuntimes),
+    data: reportRuntimesSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Unpair) }),
 ]);

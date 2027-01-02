@@ -42,3 +42,15 @@
   gap: 8px;
   line-height: 20px;
 }
+
+[data-slot='item'][data-size='sm'] {
+  gap: 4px 12px;
+  min-height: 40px;
+  border-top: 0;
+  padding-block: 6px;
+}
+
+[data-slot='item'][data-size='sm'] [data-slot='item-title'] {
+  font-size: 14px;
+  line-height: 20px;
+}

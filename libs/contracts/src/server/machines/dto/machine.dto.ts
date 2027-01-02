@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { MachineUpdateStatus } from '../update.ts';
 
+import { runtimeSchema } from './runtime.dto.ts';
+
 export const MachineStatus = {
   Online: 'online',
   Offline: 'offline',
@@ -17,5 +19,7 @@ export const machineSchema = z.object({
   /** Version of Murr on the machine, `null` until the first connection. */
   version: z.string().nullable(),
   updateStatus: z.enum(MachineUpdateStatus).nullable(),
+  /** Empty until the daemon checks them for the first time. */
+  runtimes: z.array(runtimeSchema),
 });
 export type MachineDto = z.infer<typeof machineSchema>;

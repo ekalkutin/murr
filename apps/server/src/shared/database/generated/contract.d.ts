@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b38dc0ba4a458cf0586448b6fdddfb99bb57d03db00d249c6b6c632458021351'>;
+  StorageHashBase<'44a2e87f74381e6ce19309e8bccade1722150dc57c2ceba95ea64cd6e56cf6d4'>;
 export type ExecutionHash =
-  ExecutionHashBase<'a93ad80499d6004b10a0c8e09ae8819c9ae12176a55caa3384833679a03da7dc'>;
+  ExecutionHashBase<'9c9b1d04b6a2caa77c4a2e837289ef2260f0ac6146e15d7beeacf5fb1c2387a8'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -342,7 +342,8 @@ export namespace Models {
     updateStatus: FieldOutputTypes['machines']['Machine']['updateStatus'];
     version: FieldOutputTypes['machines']['Machine']['version'];
     owner: identity_Account;
-    readonly [RelationKeys]?: 'owner';
+    runtimes: machines_Runtime[];
+    readonly [RelationKeys]?: 'owner' | 'runtimes';
   };
   export type machines_PairingCode = {
     expiresAt: FieldOutputTypes['machines']['PairingCode']['expiresAt'];
@@ -350,6 +351,15 @@ export namespace Models {
     value: FieldOutputTypes['machines']['PairingCode']['value'];
     owner: identity_Account;
     readonly [RelationKeys]?: 'owner';
+  };
+  export type machines_Runtime = {
+    id: FieldOutputTypes['machines']['Runtime']['id'];
+    kind: FieldOutputTypes['machines']['Runtime']['kind'];
+    machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
+    status: FieldOutputTypes['machines']['Runtime']['status'];
+    version: FieldOutputTypes['machines']['Runtime']['version'];
+    machine: machines_Machine;
+    readonly [RelationKeys]?: 'machine';
   };
 }
 
@@ -360,6 +370,7 @@ export declare const models: {
   machines: {
     Machine: Models.machines_Machine;
     PairingCode: Models.machines_PairingCode;
+    Runtime: Models.machines_Runtime;
   };
 };
 
@@ -556,6 +567,64 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly runtime: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly machineId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly version: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['machineId', 'kind'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'runtime_machineId_idx_285fc70b';
+                  readonly prefix: 'runtime_machineId_idx';
+                  readonly columns: readonly ['machineId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'machines' & NamespaceId;
+                    readonly tableName: 'runtime';
+                    readonly columns: readonly ['machineId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'machines' & NamespaceId;
+                    readonly tableName: 'machine';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
           };
         };
       };
@@ -578,6 +647,7 @@ type ContractBase = Omit<
       readonly namespace: 'machines' & NamespaceId;
       readonly model: 'PairingCode';
     };
+    readonly runtime: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Runtime' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -686,6 +756,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly runtimes: {
+                readonly to: {
+                  readonly namespace: 'machines' & NamespaceId;
+                  readonly model: 'Runtime';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['machineId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'machine';
@@ -746,6 +827,55 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Runtime: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly machineId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly version: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly machine: {
+                readonly to: {
+                  readonly namespace: 'machines' & NamespaceId;
+                  readonly model: 'Machine';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['machineId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'runtime';
+              readonly namespaceId: 'machines';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly machineId: { readonly column: 'machineId' };
+                readonly status: { readonly column: 'status' };
+                readonly version: { readonly column: 'version' };
+              };
+            };
+          };
         };
       };
     };
@@ -792,6 +922,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'machine';
+            readonly field: 'id';
+            readonly namespace: 'machines';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'runtime';
             readonly field: 'id';
             readonly namespace: 'machines';
           };

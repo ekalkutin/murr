@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { Logger } from '@nestjs/common';
-import { BehaviorSubject, type Subscription } from 'rxjs';
+import { BehaviorSubject, ReplaySubject, type Subscription } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
@@ -13,7 +13,10 @@ import {
   machineAuthenticationText,
   MachineCloseCode,
   MachineUpdateStatus,
+  RuntimeKind,
+  RuntimeStatus,
   ServerEvent,
+  type ReportedRuntimeDto,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
@@ -32,11 +35,12 @@ let machine: Machine;
 let subscription: Subscription | undefined;
 const updateStatus = new BehaviorSubject<MachineUpdateStatus | null>(null);
 const onUnsupportedProtocol = vi.fn<() => void>();
-const options = { updateStatus, onUnsupportedProtocol };
+let runtimes: ReplaySubject<ReportedRuntimeDto[]>;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
   updateStatus.next(null);
+  runtimes = new ReplaySubject(1);
   onUnsupportedProtocol.mockReset();
   server = new WebSocketServer({ port: 0, path: '/api/machines/connect' });
   await once(server, 'listening');
@@ -57,11 +61,13 @@ afterEach(() => {
   server.close();
 });
 
+const options = () => ({ updateStatus, runtimes, onUnsupportedProtocol });
+
 const connect = async () => {
   const onOnline = vi.fn<() => void>();
   const onError = vi.fn<(error: unknown) => void>();
   subscription = new ServerConnectionImpl()
-    .connect(machine, options)
+    .connect(machine, options())
     .subscribe({ next: onOnline, error: onError });
   const [socket] = (await once(server, 'connection')) as [ServerSideSocket];
 
@@ -146,7 +152,7 @@ it('keeps trying while the server is unreachable', async () => {
   const { port } = server.address() as AddressInfo;
   server.close();
   subscription = new ServerConnectionImpl()
-    .connect(machine, options)
+    .connect(machine, options())
     .subscribe();
   await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -185,6 +191,29 @@ it('tells the server when an update starts', async () => {
     event: DaemonEvent.ReportUpdate,
     data: { status: MachineUpdateStatus.Updating },
   });
+});
+
+it('tells the server about the runtimes after every connection', async () => {
+  const reported: ReportedRuntimeDto[] = [
+    { kind: RuntimeKind.Codex, status: RuntimeStatus.Ready, version: '1.0.0' },
+  ];
+  const expected = {
+    event: DaemonEvent.ReportRuntimes,
+    data: { runtimes: reported },
+  };
+  runtimes.next(reported);
+
+  const { socket } = await connect();
+  const first = receive(socket);
+  send(socket, { event: ServerEvent.Authenticated });
+  expect(await first).toEqual(expected);
+
+  const reconnected = once(server, 'connection');
+  socket.close(1001);
+  const [next] = (await reconnected) as [ServerSideSocket];
+  const second = receive(next);
+  send(next, { event: ServerEvent.Authenticated });
+  expect(await second).toEqual(expected);
 });
 
 it('closes the connection when unsubscribed', async () => {

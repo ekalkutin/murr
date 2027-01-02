@@ -12,6 +12,7 @@ import {
   type ConnectMachineUseCase,
   type DisconnectMachineUseCase,
   type MarkMachineSeenUseCase,
+  type ReportMachineRuntimesUseCase,
   type ReportMachineUpdateUseCase,
   type UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -27,6 +28,7 @@ const connect = () => {
     } as unknown as ConnectMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
     { execute: async () => {} } as unknown as ReportMachineUpdateUseCase,
+    { execute: async () => {} } as unknown as ReportMachineRuntimesUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { execute: () => {} } as unknown as DisconnectMachineUseCase,
   );

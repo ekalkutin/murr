@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { isNewerVersion } from './release.js';
+import { isNewerVersion } from './is-newer-version.js';
 
 it.each([
   ['1.10.0', '1.9.0', true],

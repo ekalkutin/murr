@@ -21,11 +21,14 @@ import {
   MachineStatus,
   MachineUpdateStatus,
   pairedMachineSchema,
+  RuntimeKind,
+  RuntimeStatus,
   ServerEvent,
   serverEventSchema,
   type AuthenticateMachineDto,
   type DaemonEventDto,
   type MachineDto,
+  type ReportedRuntimeDto,
 } from '@murr/contracts/server/machines';
 
 import { createApp } from '../../../../test/create-app.js';
@@ -172,6 +175,7 @@ it('pairs a machine with the account that created the code', async () => {
     lastSeenAt: null,
     version: null,
     updateStatus: null,
+    runtimes: [],
   });
   expect(await listMachines(stranger)).toEqual([]);
 });
@@ -281,6 +285,7 @@ it('shows a machine online while its daemon is connected', async () => {
       lastSeenAt: expect.any(String),
       version: '1.0.0',
       updateStatus: null,
+      runtimes: [],
     }),
   );
 });
@@ -453,6 +458,50 @@ it('follows the update of a connected machine', async () => {
     }),
   );
   socket.close();
+});
+
+it('keeps the id of a runtime when its status changes', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  const report = async (codex: ReportedRuntimeDto) => {
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: { runtimes: [codex] },
+    });
+    return vi.waitFor(async () => {
+      const runtimes = (await findMachine(id))?.runtimes;
+      expect(runtimes).toEqual([{ ...codex, id: expect.any(String) }]);
+      return runtimes?.[0]?.id;
+    });
+  };
+  const kind = RuntimeKind.Codex;
+
+  const missing = await report({
+    kind,
+    status: RuntimeStatus.NotInstalled,
+    version: null,
+  });
+  const ready = await report({
+    kind,
+    status: RuntimeStatus.Ready,
+    version: '0.180.0',
+  });
+
+  expect(ready).toBe(missing);
+  socket.close();
+});
+
+it('does not accept runtimes from a machine that has not proved its identity', async () => {
+  const socket = new WebSocket(
+    `${url.replace('http', 'ws')}${MachinesApi.Connect}`,
+  );
+  await receive(socket);
+
+  const closed = closeCode(socket);
+  send(socket, { event: DaemonEvent.ReportRuntimes, data: { runtimes: [] } });
+
+  await closed;
 });
 
 it('rejects a malformed machine id', async () => {
