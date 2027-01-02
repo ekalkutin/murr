@@ -39,6 +39,13 @@ it.each([
   `https://example.com/?auth=${SECRET}`,
   `"tokens": ["first", "${SECRET}"]`,
   `{"tokens":{"access":"${SECRET}"}}`,
+  `{"name":"x-api-key","value":"${SECRET}"}`,
+  `{"name":"API_TOKEN","value":"${SECRET}"}`,
+  `{"name":"Authorization","value":"Custom ${SECRET}"}`,
+  String.raw`{\"name\":\"API_TOKEN\",\"value\":\"${SECRET}\"}`,
+  `{ name: 'API_TOKEN', value: '${SECRET}' }`,
+  `'x-api-key': [ '${SECRET}' ]`,
+  `'set-cookie': [ 'theme=dark', 'session=${SECRET}' ]`,
   `password: "correct horse ${SECRET}"`,
   `{"password":"a\\"${SECRET}"}`,
   `https://ann:p/${SECRET}@example.com`,
@@ -57,6 +64,12 @@ DEK-Info: AES-128-CBC,00
 ${SECRET}
 -----END RSA PRIVATE KEY-----`,
   `${SECRET}\n${SECRET}\n-----END PRIVATE KEY-----`,
+  `-----BEGIN RSA PRIVATE KEY-----
+Proc-Type: 4,ENCRYPTED
+DEK-Info: AES-128-CBC,00
+
+${SECRET}
+${SECRET}`,
 ])('hides a secret in %s', (output) => {
   const result = outputForLog(output);
 
@@ -65,6 +78,16 @@ ${SECRET}
 });
 
 it.each([
+  ['token=123456', 'token=[hidden]'],
+  ['token: ABCDEFGH', 'token: [hidden]'],
+  ['secret: correct-horse-battery', 'secret: [hidden]'],
+])('hides a simple value in %s', (output, expected) => {
+  expect(outputForLog(output)).toBe(expected);
+});
+
+it.each([
+  'TOKEN_LIMIT=1000000',
+  'Unexpected token: {\n    at parse (/opt/index.js:1:2)',
   'SyntaxError: Unexpected token: identifier',
   'Error: credentials: invalid_grant',
   'input_tokens: 1234567, max_tokens=200000',

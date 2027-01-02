@@ -16,8 +16,8 @@ const HIDDEN = '[hidden]';
 const SECRET_NAME =
   '(?:token|secret|password|passwd|credential|signature|(?:api|private|access)[-_]?key|code[-_]?verifier|[-_](?:pass|pat|auth)(?![a-z]))[\\w-]{0,40}';
 const HEADER_NAME = '(?:cookie|authorization)';
-/** Двоеточие, равно или запятая между именем и значением в паре строк. */
-const SEPARATOR = `(?:\\\\?["'])?\\s*[:=]\\s*|\\\\?["']\\s*,\\s*`;
+/** Ещё бывают пары `'name', 'value'` и `"name":"…","value":"…"`. */
+const SEPARATOR = `(?:\\\\?["'])?\\s*[:=]\\s*|\\\\?["']\\s*,\\s*(?:\\\\?["']?value\\\\?["']?\\s*[:=]\\s*)?`;
 /** До парной кавычки, а если её нет, до конца строки. */
 const QUOTED = `(?<quote>\\\\?["'])(?<quoted>(?:\\\\.|.)*?)(?=\\k<quote>|$)`;
 const UNQUOTED = `[^\\s"'\\\\,;&]{${SHORTEST_SECRET},}`;
@@ -30,8 +30,11 @@ const HEADER = new RegExp(
   `(?<label>${HEADER_NAME}(?:${SEPARATOR}))(?:${QUOTED}|(?<plain>.+))`,
   'gim',
 );
-const SECRET_LIST =
-  /((?:tokens|secrets|credentials)\\?["']?\s*[:=]\s*)[[{][^\]}]*/gi;
+/** Массив или объект с данными, а не скобка из `Unexpected token: {`. */
+const SECRET_LIST = new RegExp(
+  `((?:${SECRET_NAME}|${HEADER_NAME})\\\\?["']?\\s*[:=]\\s*)[[{]\\s*(?:\\\\?["']|[\\w-]+\\s*[:,\\]])[^\\]}]*`,
+  'gi',
+);
 const SCHEME = /\b(Bearer|Basic)(\s+)([\w.~+/=-]{6,})/gi;
 /** Код входа. Коды ошибок пишут одним регистром: `ENOENT`, `invalid_grant`. */
 const SIGN_IN_CODE =
@@ -42,7 +45,7 @@ const URL_CREDENTIALS =
   /(:\/\/)(?:[^\s/"']{1,500}|[^\s/:@"']{0,100}:(?!\d{1,5}(?:[/\s,;)?#]|$))(?=\S)[^\n@"']{1,200})@/g;
 
 const PRIVATE_KEY =
-  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]{0,40}-----|[^-]*)/g;
+  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]{0,40}-----|[\s\S]*)/g;
 const PRIVATE_KEY_WITHOUT_START =
   /^[\s\S]*?-----END [A-Z ]{0,40}PRIVATE KEY-----/;
 const KNOWN_KEYS = [
@@ -55,8 +58,8 @@ const KNOWN_KEYS = [
 ];
 const LONG_RUN = /[\w+-]{40,}/g;
 
-const WORD =
-  /^(?=.{1,24}$)(?:[A-Z]?[a-z]+|[A-Z]+)(?:[-_](?:[a-z]+|[A-Z]+))*\W*$/;
+const WORD = /^(?=.{1,24}$)[A-Z]?[a-z]+(?:_[a-z]+)*\W*$/;
+const COUNTER_NAME = /tokens|limit|count/i;
 const SMALL_NUMBER = /^\d{1,9}\W*$/;
 const SCHEME_NAME = /^(?:basic|bearer|digest|token)\b/i;
 
@@ -66,7 +69,7 @@ const isWord = (value: string): boolean => WORD.test(value);
 const isReadable = (label: string, value: string): boolean => {
   if (/pass/i.test(label)) return false;
   return (
-    SMALL_NUMBER.test(value) ||
+    (COUNTER_NAME.test(label) && SMALL_NUMBER.test(value)) ||
     (!label.trimEnd().endsWith('=') && isWord(value))
   );
 };
@@ -113,6 +116,7 @@ const hideHome = (text: string): string => {
 
 /** Скрывает то, что похоже на ключи, и имя пользователя в путях. */
 export const redact = (text: string): string => {
+  // Порядок важен: сначала ключи и списки целиком, потом отдельные значения.
   let result = hideHome(text)
     .replace(PRIVATE_KEY, HIDDEN)
     .replace(PRIVATE_KEY_WITHOUT_START, HIDDEN)
