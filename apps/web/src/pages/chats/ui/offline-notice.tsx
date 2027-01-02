@@ -8,7 +8,7 @@ import { useMessages } from '../../../shared/i18n';
 
 import { ComposerNotice } from './composer-notice';
 import { useLinkFailureText } from './link-failure-text';
-import { OpenPortHelp } from './open-port-help';
+import { NoPathHelp } from './no-path-help';
 
 type Props = {
   machineName: string;
@@ -29,7 +29,7 @@ export const OfflineNotice: React.FC<Props> = (props) => {
       title={title}
       action={
         <React.Fragment>
-          <OpenPortHelp failure={failure} />
+          <NoPathHelp failure={failure} />
           <Button variant='ghost' size='sm' onClick={onRetry}>
             {t('retry')}
           </Button>

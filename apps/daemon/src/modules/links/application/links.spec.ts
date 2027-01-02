@@ -22,8 +22,16 @@ import {
 import type { Chats } from '../../chats/index.js';
 
 import { AllowedDevices } from './allowed-devices.js';
+import { CrashGuard } from './crash-guard.js';
 import { Links } from './links.js';
-import type { DevicesStore, Peer, PeerConnector } from './ports/index.js';
+import {
+  UdpPortBusy,
+  type CrashesStore,
+  type DevicesStore,
+  type LinkCrashes,
+  type Peer,
+  type PeerConnector,
+} from './ports/index.js';
 
 const LIMITS = { receiveBytes: 1_000_000, unsentBytes: 10_000_000 };
 const BINDING = 'dtls one two';
@@ -40,11 +48,16 @@ const machine = {
 const store = {
   load: vi.fn<DevicesStore['load']>(),
   save: vi.fn<DevicesStore['save']>(),
+  forgetKeys: vi.fn<DevicesStore['forgetKeys']>(),
   delete: vi.fn<DevicesStore['delete']>(),
 };
 const connector = {
   load: vi.fn<PeerConnector['load']>(),
   connect: vi.fn<PeerConnector['connect']>(),
+};
+const crashes = {
+  load: vi.fn<CrashesStore['load']>(),
+  save: vi.fn<CrashesStore['save']>(),
 };
 const chats = {
   connect: vi.fn<(commands: Observable<unknown>) => Observable<ChatEventDto>>(),
@@ -57,6 +70,14 @@ let pairs: ChannelPair[];
 let peers: (Peer & { close: ReturnType<typeof vi.fn<() => void>> })[];
 const streams: MessageStream[] = [];
 
+const createLinks = () =>
+  new Links(
+    devices,
+    connector,
+    new CrashGuard(crashes),
+    chats as unknown as Chats,
+  );
+
 const allow = (...allowed: { publicKey: string }[]) =>
   devices.update(machine.id, {
     publicKeys: allowed.map(({ publicKey }) => publicKey),
@@ -67,6 +88,7 @@ beforeEach(async () => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   store.load.mockReturnValue(null);
+  crashes.load.mockReturnValue(null);
   pairs = [];
   peers = [];
   connector.connect.mockImplementation(async () => {
@@ -93,7 +115,7 @@ beforeEach(async () => {
   chats.connect.mockImplementation(() => new Subject());
   phone = await createDevice();
   devices = new AllowedDevices(store);
-  links = new Links(devices, connector, chats as unknown as Chats);
+  links = createLinks();
   links.open(machine);
   await devices.open(machine.id);
   await allow(phone);
@@ -218,6 +240,57 @@ it('tells when WebRTC is broken or the offer is', async () => {
   expect(await links.answer(offerOf())).toMatchObject({
     reason: LinkRefusal.OfferInvalid,
   });
+});
+
+it('tells a revoked device from an unknown one', async () => {
+  await devices.update(machine.id, {
+    publicKeys: [],
+    revokedDeviceIds: [phone.id],
+  });
+  // Сервер восстановили из копии, где устройство ещё не отозвано.
+  await allow(phone);
+
+  expect(await links.answer(offerOf())).toMatchObject({
+    reason: LinkRefusal.DeviceRevoked,
+  });
+  expect(connector.connect).not.toHaveBeenCalled();
+});
+
+it('names the UDP port that is busy', async () => {
+  connector.connect.mockRejectedValueOnce(new UdpPortBusy(41_000));
+  expect(await links.answer(offerOf())).toEqual({
+    status: 'refused',
+    reason: LinkRefusal.UdpPortBusy,
+    udpPort: 41_000,
+    protocolVersion: LINK_PROTOCOL_VERSION,
+  });
+});
+
+it('marks an open link before it touches the library', async () => {
+  connector.load.mockImplementation(() => {
+    expect(crashes.save.mock.lastCall![0].hasOpenLink).toBe(true);
+  });
+  await connect();
+  expect(connector.load).toHaveBeenCalled();
+
+  links.close();
+  expect(crashes.save.mock.lastCall![0].hasOpenLink).toBe(false);
+});
+
+it('opens no links for a while after repeated crashes', async () => {
+  const now = Date.now();
+  let saved: LinkCrashes = { hasOpenLink: true, crashedAt: [now - 2, now - 1] };
+  crashes.load.mockImplementation(() => saved);
+  crashes.save.mockImplementation((next) => {
+    saved = next;
+  });
+  links = createLinks();
+  links.open(machine);
+
+  expect(await links.answer(offerOf())).toMatchObject({
+    reason: LinkRefusal.Unavailable,
+  });
+  expect(connector.load).not.toHaveBeenCalled();
 });
 
 it('closes the links of a revoked device at once and keeps the others', async () => {

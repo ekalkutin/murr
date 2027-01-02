@@ -7,7 +7,7 @@ import { Button } from '@murr/ui/primitives/button';
 import { useMessages } from '../../../shared/i18n';
 
 import { useLinkFailureText } from './link-failure-text';
-import { OpenPortHelp } from './open-port-help';
+import { NoPathHelp } from './no-path-help';
 import { ScreenState } from './screen-state';
 
 type Props = {
@@ -28,7 +28,7 @@ export const OfflineState: React.FC<Props> = (props) => {
       action={
         <React.Fragment>
           <Button onClick={onRetry}>{t('retry')}</Button>
-          <OpenPortHelp failure={failure} />
+          <NoPathHelp failure={failure} />
         </React.Fragment>
       }
     >

@@ -12,7 +12,11 @@ import {
   timeout,
 } from 'rxjs';
 
-import type { LinkAnswerDto, LinkOfferDto } from '@murr/contracts/daemon/links';
+import {
+  LinkRefusal,
+  type LinkAnswerDto,
+  type LinkOfferDto,
+} from '@murr/contracts/daemon/links';
 import { LINK_ANSWER_TIMEOUT_MS } from '@murr/contracts/server/links';
 
 import type { AccountId } from '../../../../shared/kernel/index.js';
@@ -30,6 +34,8 @@ import {
 } from '../exceptions/index.js';
 import { DeviceRepository } from '../ports/index.js';
 
+import { RevokeDeviceUseCase } from './revoke-device.use-case.js';
+
 const OFFERS_AT_ONCE = 20;
 
 /**
@@ -44,6 +50,7 @@ export class OpenLinkUseCase {
     private readonly findMachine: FindMachineUseCase,
     private readonly devices: DeviceRepository,
     private readonly channel: MachineLinksChannel,
+    private readonly revokeDevice: RevokeDeviceUseCase,
   ) {}
 
   public async execute(
@@ -95,6 +102,12 @@ export class OpenLinkUseCase {
         throw new MachineOffline();
       return NEVER;
     });
-    return firstValueFrom(merge(answer, request));
+    const answered = await firstValueFrom(merge(answer, request));
+    // Мы забыли об отзыве, когда базу восстановили из копии, а машина помнит.
+    const isRevoked =
+      answered.status === 'refused' &&
+      answered.reason === LinkRefusal.DeviceRevoked;
+    if (isRevoked) await this.revokeDevice.execute(accountId, device.id);
+    return answered;
   }
 }

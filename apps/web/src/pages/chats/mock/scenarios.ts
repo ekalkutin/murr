@@ -510,6 +510,7 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       problem: LinkProblem.NoDirectPath,
       reason: NoPathReason.DeviceNatStrict,
       machineUdpPort: null,
+      isLocalNetworkDenied: false,
     }),
   [Scenario.MachineOutdated]: () =>
     unreachable({ problem: LinkProblem.MachineOutdated }),

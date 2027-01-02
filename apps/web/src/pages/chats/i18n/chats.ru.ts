@@ -176,6 +176,8 @@ export default {
   browserUnsupported:
     'Этот браузер не подходит. Откройте Murr в Chrome, Edge, Firefox или Safari.',
   browserOutdated: 'Браузер устарел. Обновите его.',
+  machineUdpPortBusy:
+    'UDP-порт {{port}} на ней занят. Выберите там другой: «murr udp-port {{freePort}}».',
   allowLocalNetwork:
     'Разрешите доступ к локальной сети в настройках сайта в браузере.',
   changeNetwork:
@@ -184,6 +186,7 @@ export default {
   machineUdpBlocked:
     'Её сеть блокирует UDP. Подключите оба устройства к VPN, например Tailscale.',
   useVpn: 'Подключите оба устройства к одному VPN, например Tailscale.',
+  inSameNetwork: 'Машина в этой же сети?',
   inCloud: 'Машина в облаке?',
   howToOpenPort: 'Как открыть порт',
   runOnMachine: 'Выполните на машине',

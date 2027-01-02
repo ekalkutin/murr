@@ -82,7 +82,7 @@ nc -U /tmp/murr.sock
 
 ### Прямая связь
 
-Daemon берёт свободный UDP-порт. Чтобы занять один и открыть его в firewall сервера: `murr udp-port 41000`, вернуть как было — `murr udp-port any`. Перезапуск не нужен. Свои STUN-серверы задаёт `MURR_STUN_SERVERS=host:port,host:port`.
+Daemon берёт свободный UDP-порт. Чтобы занять один и открыть его в firewall сервера: `murr udp-port 41000`, вернуть как было — `murr udp-port any`. Перезапуск не нужен. Свои STUN-серверы задаёт `MURR_STUN_SERVERS=host:port,host:port`: имена ищем в DNS, `/etc/hosts` не читаем.
 
 Проверка в настоящих сетях — два NAT, VPN, закрытый UDP, потери пакетов, `kill -9` — работает в своих пространствах имён и сеть компьютера не трогает. Нужны Docker, `nft` и Chromium от Playwright:
 

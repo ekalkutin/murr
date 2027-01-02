@@ -1,5 +1,6 @@
 type Checked = Readonly<{
   check: () => void;
+  changeNetwork: () => void;
   start: () => void;
   stop: () => void;
 }>;
@@ -16,10 +17,19 @@ export const watchPage = (link: Checked): (() => void) => {
   };
 
   document.addEventListener('visibilitychange', check, { signal });
-  window.addEventListener('online', check, { signal });
+  window.addEventListener('online', () => link.changeNetwork(), { signal });
   window.addEventListener('focus', check, { signal });
-  const network = (navigator as { connection?: EventTarget }).connection;
-  network?.addEventListener('change', check, { signal });
+  const network = (
+    navigator as { connection?: EventTarget & { type?: string } }
+  ).connection;
+  let type = network?.type;
+  const onNetworkChange = () => {
+    // It also tells about every change of the speed.
+    if (network?.type === type) return check();
+    type = network?.type;
+    link.changeNetwork();
+  };
+  network?.addEventListener('change', onNetworkChange, { signal });
   // Tells the machine at once instead of leaving it to wait for silence.
   window.addEventListener('pagehide', () => link.stop(), { signal });
   // The browser may bring the same page back.

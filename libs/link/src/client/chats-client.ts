@@ -48,6 +48,7 @@ export class ChatsClient {
   public start = (): void => this.link.start();
   public retry = (): void => this.link.retry();
   public check = (): void => this.link.check();
+  public changeNetwork = (): void => this.link.changeNetwork();
 
   /** Commands without an answer stay and go out after the next `start()`. */
   public stop = (): void => this.link.stop();

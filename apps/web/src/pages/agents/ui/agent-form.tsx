@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import React, { useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
@@ -28,7 +28,7 @@ import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { AgentAvatar, PageHeader, PagePanel } from '../../../shared/ui';
-import { withoutUnchangedAccess } from '../lib/without-unchanged-access';
+import { withChosenAccess } from '../lib/with-chosen-access';
 import { findRuntime } from '../model/usable-runtimes';
 import { useFolderDraft } from '../model/use-folder-draft';
 
@@ -96,10 +96,11 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
   });
   const name = draftName.trim();
 
-  const changeFolders = (folders: string[]) =>
+  const chosen = useRef({ permissionMode: false, folders: false });
+  const changeFolders = (folders: string[]) => {
+    chosen.current.folders = true;
     setValue('folders', folders, { shouldDirty: true, shouldValidate: true });
-  // The agent may be loaded again while the form is open.
-  const [openedWith] = useState(defaultValues);
+  };
   const folderDraft = useFolderDraft(
     () => getValues('folders') ?? [],
     changeFolders,
@@ -108,7 +109,7 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
   const submit = async (agent: Agent) => {
     try {
       await onSubmit(
-        isExisting ? withoutUnchangedAccess(agent, openedWith) : agent,
+        isExisting ? withChosenAccess(agent, chosen.current) : agent,
       );
       await navigate(Routes.Agents);
     } catch (error) {
@@ -255,7 +256,10 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
                   <AccessField
                     ref={field.ref}
                     value={field.value ?? PermissionMode.Ask}
-                    onChange={field.onChange}
+                    onChange={(mode) => {
+                      chosen.current.permissionMode = true;
+                      field.onChange(mode);
+                    }}
                     savedMode={
                       isExisting ? defaultValues.permissionMode : undefined
                     }

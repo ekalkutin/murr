@@ -53,8 +53,22 @@ export const portMappingOf = (sdp: string): PortMapping => {
     : PortMapping.Stable;
 };
 
-export const inspectDevice = async (sdp: string): Promise<DeviceNetwork> => ({
-  hasExternalAddress: parseCandidates(sdp).some(({ type }) => type === 'srflx'),
+const externalAddressesOf = (sdp: string): string[] =>
+  parseCandidates(sdp)
+    .filter(({ type }) => type === 'srflx')
+    .map(({ address }) => address);
+
+export const isSameNetwork = (sdp: string, otherSdp: string): boolean => {
+  const others = externalAddressesOf(otherSdp);
+  return externalAddressesOf(sdp).some((address) => others.includes(address));
+};
+
+export const inspectDevice = async (
+  sdp: string,
+  machineSdp: string,
+): Promise<DeviceNetwork> => ({
+  hasExternalAddress: externalAddressesOf(sdp).length > 0,
   portMapping: portMappingOf(sdp),
+  isSameNetwork: isSameNetwork(sdp, machineSdp),
   isLocalNetworkDenied: await isLocalNetworkDenied(),
 });

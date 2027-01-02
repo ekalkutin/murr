@@ -6,7 +6,6 @@ import {
   STUN_SERVERS,
   type LinkAnswerDto,
 } from '@murr/contracts/daemon/links';
-import { IdentityErrorCode } from '@murr/contracts/server/identity';
 import { LinksErrorCode } from '@murr/contracts/server/links';
 import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
@@ -22,7 +21,12 @@ import { MessageStream } from '../message-stream.ts';
 import { toPacketChannel } from './data-channel.ts';
 import { inspectDevice } from './device-network.ts';
 import type { DeviceKey, DeviceStore } from './device-store.ts';
-import { explainNoPath, LinkFailed, LinkProblem } from './link-failure.ts';
+import {
+  explainNoPath,
+  LinkFailed,
+  LinkProblem,
+  type PlainProblem,
+} from './link-failure.ts';
 import { ServerRefused, type LinkServer } from './link-server.ts';
 
 const GATHERING_MS = 2_500;
@@ -41,8 +45,7 @@ export type DialOptions = Readonly<{
   stunServers?: readonly string[];
 }>;
 
-const PROBLEM_BY_CODE: Record<string, LinkProblem> = {
-  [IdentityErrorCode.Unauthenticated]: LinkProblem.SignedOut,
+const PROBLEM_BY_CODE: Record<string, PlainProblem> = {
   [MachinesErrorCode.MachineOffline]: LinkProblem.MachineOffline,
   [MachinesErrorCode.MachineNotFound]: LinkProblem.MachineNotFound,
   [LinksErrorCode.MachineNotAnswering]: LinkProblem.MachineNotAnswering,
@@ -50,10 +53,12 @@ const PROBLEM_BY_CODE: Record<string, LinkProblem> = {
 };
 
 const toLinkFailed = (error: unknown): LinkFailed => {
+  // Whatever the code is: the session may have expired or been ended.
+  if (error instanceof ServerRefused && error.status === 401)
+    return new LinkFailed(LinkProblem.SignedOut, error);
   const code = error instanceof ServerRefused ? error.code : null;
-  const problem =
-    (code && PROBLEM_BY_CODE[code]) ?? LinkProblem.ServerUnreachable;
-  return new LinkFailed({ problem } as LinkFailed['failure'], error);
+  const problem = PROBLEM_BY_CODE[code ?? ''] ?? LinkProblem.ServerUnreachable;
+  return new LinkFailed(problem, error);
 };
 
 const isDeviceUnknown = (error: unknown): boolean =>
@@ -134,10 +139,16 @@ const connect = async (
       connection.iceConnectionState,
     );
     if (isConnected) throw new LinkFailed(LinkProblem.ChannelLost);
+    // By now all STUN servers have answered, the offer had only the first ones.
+    const network = await inspectDevice(
+      connection.localDescription?.sdp ?? sdp,
+      answer.sdp,
+    );
     throw new LinkFailed({
       problem: LinkProblem.NoDirectPath,
-      reason: explainNoPath(await inspectDevice(sdp), answer.network),
+      reason: explainNoPath(network, answer.network),
       machineUdpPort: answer.network.udpPort,
+      isLocalNetworkDenied: network.isLocalNetworkDenied,
     });
   }
 
@@ -181,39 +192,52 @@ const gather = async (connection: RTCPeerConnection): Promise<string> => {
   return connection.localDescription!.sdp;
 };
 
+/** The server may not know a device, and then the machine may refuse it too. */
+const INTRODUCTIONS = 2;
+
 /** Introduces the device if the server or the machine does not know it. */
-const exchange = async (
+export const exchange = async (
   { server, store, accountId, machine }: DialOptions,
   sessionId: string,
   sdp: string,
 ): Promise<{ answer: LinkAnswerDto; device: DeviceKey }> => {
-  const ask = async (device: DeviceKey) => {
-    const answer = await server.openLink(machine.id, {
-      protocolVersion: LINK_PROTOCOL_VERSION,
-      sessionId,
-      deviceId: device.id,
-      sdp,
-    });
-    return { answer, device };
-  };
+  /** `null` if the server does not know the device. */
+  const ask = (device: DeviceKey): Promise<LinkAnswerDto | null> =>
+    server
+      .openLink(machine.id, {
+        protocolVersion: LINK_PROTOCOL_VERSION,
+        sessionId,
+        deviceId: device.id,
+        sdp,
+      })
+      .catch((error: unknown) => {
+        if (isDeviceUnknown(error)) return null;
+        throw error;
+      });
 
   try {
-    const device = await store.provide(accountId);
-    const first = await ask(device).catch((error: unknown) => {
-      if (isDeviceUnknown(error)) return null;
-      throw error;
-    });
-    const isKnown =
-      first?.answer.status === 'accepted' ||
-      (first &&
-        first.answer.status === 'refused' &&
-        first.answer.reason !== LinkRefusal.DeviceUnknown);
-    if (first && isKnown) return first;
-    return await ask(await authorize(server, store, accountId, device));
+    let device = await store.provide(accountId);
+    let answer = await ask(device);
+    for (let count = 0; count < INTRODUCTIONS; count++) {
+      if (answer && !isStranger(answer)) break;
+      device = await authorize(server, store, accountId, device);
+      answer = await ask(device);
+    }
+    if (!answer) throw new LinkFailed(LinkProblem.DeviceRefused);
+    return { answer, device };
   } catch (error) {
-    throw toLinkFailed(error);
+    throw error instanceof LinkFailed ? error : toLinkFailed(error);
   }
 };
+
+/**
+ * A revoked device asks the server again too. The server has revoked it by now
+ * and lets it have a new key only if its session is still good.
+ */
+const isStranger = (answer: LinkAnswerDto): boolean =>
+  answer.status === 'refused' &&
+  (answer.reason === LinkRefusal.DeviceUnknown ||
+    answer.reason === LinkRefusal.DeviceRevoked);
 
 const authorize = async (
   server: LinkServer,
@@ -236,21 +260,26 @@ const authorize = async (
   return replacement;
 };
 
-const toRefusal = ({
-  reason,
-  protocolVersion,
-}: Extract<LinkAnswerDto, { status: 'refused' }>): LinkFailed => {
-  switch (reason) {
+export const toRefusal = (
+  answer: Extract<LinkAnswerDto, { status: 'refused' }>,
+): LinkFailed => {
+  switch (answer.reason) {
     case LinkRefusal.DeviceUnknown:
+    case LinkRefusal.DeviceRevoked:
       return new LinkFailed(LinkProblem.DeviceRefused);
     case LinkRefusal.ProtocolUnsupported:
       return new LinkFailed(
-        protocolVersion < LINK_PROTOCOL_VERSION
+        answer.protocolVersion < LINK_PROTOCOL_VERSION
           ? LinkProblem.MachineOutdated
           : LinkProblem.ClientOutdated,
       );
     case LinkRefusal.TooManyLinks:
       return new LinkFailed(LinkProblem.TooManyLinks);
+    case LinkRefusal.UdpPortBusy:
+      return new LinkFailed({
+        problem: LinkProblem.MachineUdpPortBusy,
+        machineUdpPort: answer.udpPort,
+      });
     case LinkRefusal.Unavailable:
     case LinkRefusal.OfferInvalid:
       return new LinkFailed(LinkProblem.MachineUnable);
