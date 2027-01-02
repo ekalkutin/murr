@@ -1,15 +1,12 @@
-import {
+import type {
+  ElicitRequestFormParams,
   McpServer,
-  type ElicitRequestFormParams,
 } from '@modelcontextprotocol/server';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 
-import { MURR_VERSION } from '../../../../shared/murr-version.js';
 import { ownAnswerKey } from '../acp/elicitation-form.js';
 
-import { ASK_USER_SERVER, ASK_USER_TOOL } from './ask-user.js';
-
+const ASK_USER_TOOL = 'ask_user';
 /** Таймер Node не умеет ждать дольше. */
 const ANSWER_TIMEOUT_MS = 2 ** 31 - 1;
 
@@ -45,12 +42,7 @@ const questionKey = (index: number): string => `question_${index}`;
  * Сам инструмент ничего не показывает: он просит Codex задать вопросы, и дальше
  * они идут тем же путём, что и вопросы Claude.
  */
-export const createAskUserServer = (): McpServer => {
-  const server = new McpServer({
-    name: ASK_USER_SERVER,
-    version: MURR_VERSION,
-  });
-
+export const registerAskUser = (server: McpServer): void => {
   server.registerTool(
     ASK_USER_TOOL,
     {
@@ -71,17 +63,6 @@ export const createAskUserServer = (): McpServer => {
       return { content: [{ type: 'text', text }] };
     },
   );
-
-  return server;
-};
-
-/** Работает, пока Codex не закроет stdin. */
-export const serveAskUserTool = async (): Promise<void> => {
-  const server = createAskUserServer();
-  const closed = Promise.withResolvers<void>();
-  server.server.onclose = () => closed.resolve();
-  await server.connect(new StdioServerTransport());
-  await closed.promise;
 };
 
 const toForm = (questions: Question[]): ElicitRequestFormParams => ({

@@ -1,10 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionMode } from '@murr/contracts/server/agents';
 import {
@@ -38,11 +44,11 @@ const runFinished = {
 } as const;
 const backgroundWork = (...workIds: string[]) =>
   ({ type: RuntimeSessionEventType.BackgroundWork, workIds }) as const;
-const PERSONAL_FOLDER = '/home/ann/Murr/agent';
 const openSession = vi.fn<OpenRuntimeSessionUseCase['execute']>();
 const setPermissionMode = vi.fn<(mode: PermissionMode) => Promise<void>>();
 const closeSession = vi.fn<() => Promise<void>>();
 const sendToRuntime = vi.fn<(text: string) => Promise<void>>();
+let personalFolder: string;
 let project: string;
 let agent: MachineAgentDto;
 let agents: KnownAgents;
@@ -52,6 +58,7 @@ let runtimeEvents: Subject<RuntimeSessionEvent>;
 beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
+  personalFolder = mkdtempSync(join(tmpdir(), 'murr-agent-'));
   project = mkdtempSync(join(tmpdir(), 'murr-project-'));
   agent = {
     id: crypto.randomUUID(),
@@ -81,7 +88,7 @@ beforeEach(() => {
   }));
   runtime = new AgentRuntimeImpl(
     agents,
-    { provide: async () => PERSONAL_FOLDER, delete: async () => {} },
+    { provide: async () => personalFolder, delete: async () => {} },
     { execute: openSession } as unknown as OpenRuntimeSessionUseCase,
     {} as WaitForRuntimeUpdateUseCase,
   );
@@ -90,16 +97,19 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   rmSync(project, { recursive: true });
+  rmSync(personalFolder, { recursive: true });
 });
 
 const open = (
   sessionId: string | null = null,
   instructionsHash: string | null = null,
+  memoryHash: string | null = null,
 ) =>
   runtime.open({
     agentId: agent.id,
     sessionId,
     instructionsHash,
+    memoryHash,
     signal: new AbortController().signal,
   });
 
@@ -123,7 +133,7 @@ it('opens a session in the folder of the agent with its settings', async () => {
   expect(openSession).toHaveBeenCalledWith(
     RuntimeKind.Codex,
     expect.objectContaining({
-      folder: PERSONAL_FOLDER,
+      folder: personalFolder,
       additionalFolders: [project],
       permissionMode: PermissionMode.Ask,
       instructions: expect.stringMatching(/Kitty[^]*Be brief\.$/),
@@ -434,4 +444,85 @@ it('tells a lost session and an update from other failures', async () => {
   const session = await open();
   sendToRuntime.mockRejectedValue(updating);
   await expect(session.send('Hi')).rejects.toThrow(RuntimeUpdating);
+});
+
+describe('the memory', () => {
+  const save = (text: string, file = 'MEMORY.md') => {
+    mkdirSync(join(personalFolder, 'memory'), { recursive: true });
+    writeFileSync(join(personalFolder, 'memory', file), text);
+  };
+  const lastSent = () => sendToRuntime.mock.lastCall![0];
+
+  it('comes with the first message and then only when it has changed', async () => {
+    save('Likes tea');
+    const session = await open();
+    await session.send('/compact');
+    expect(lastSent()).toBe('/compact');
+
+    await session.send('Hi');
+    expect(lastSent()).toMatch(
+      /<murr-memory>[^]*Likes tea\n<\/murr-memory>\n\nHi$/,
+    );
+    await session.send('Again');
+    expect(lastSent()).toBe('Again');
+
+    save('Likes coffee');
+    await session.send('Third');
+    expect(lastSent()).toMatch(/Likes coffee[^]*\n\nThird$/);
+    expect(lastSent()).not.toContain('<murr-folders>');
+  });
+
+  it('comes again when the message was not sent or the history was compacted', async () => {
+    save('Likes tea');
+    const session = await open();
+    sendToRuntime.mockRejectedValueOnce(new Error('closed'));
+    await expect(session.send('Lost')).rejects.toThrow('closed');
+    expect(session.memoryHash).toBeNull();
+
+    await session.send('Hi');
+    expect(lastSent()).toContain('Likes tea');
+    expect(session.memoryHash).not.toBeNull();
+
+    runtimeEvents.next({ type: RuntimeSessionEventType.HistoryCompacted });
+    expect(session.memoryHash).toBeNull();
+    await session.send('Again');
+    expect(lastSent()).toContain('Likes tea');
+  });
+
+  it('does not come again in a continued session', async () => {
+    save('Likes tea');
+    const session = await open();
+    await session.send('Hi');
+
+    const continued = await open('previous', null, session.memoryHash);
+    await continued.send('Again');
+
+    expect(lastSent()).not.toContain('<murr-memory>');
+  });
+
+  it('tells the agent that the memory was erased', async () => {
+    save('Likes tea');
+    const session = await open();
+    await session.send('Hi');
+    save('');
+
+    await session.send('Again');
+
+    expect(lastSent()).toContain('Your memory was erased');
+    expect(session.memoryHash).toBeNull();
+  });
+
+  it('sends the message without a memory that cannot be read', async () => {
+    save('Likes tea');
+    const session = await open();
+    await session.send('Hi');
+    const { memoryHash } = session;
+    rmSync(join(personalFolder, 'memory'), { recursive: true });
+    symlinkSync(project, join(personalFolder, 'memory'));
+
+    await session.send('Again');
+
+    expect(lastSent()).toBe('Again');
+    expect(session.memoryHash).toBe(memoryHash);
+  });
 });

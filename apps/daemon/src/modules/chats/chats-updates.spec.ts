@@ -281,9 +281,10 @@ it('closes an unfinished reply of the background together with the session', asy
   expect(daemon.openClient().of(ChatEvent.MessageChunk)).toEqual([]);
 });
 
-it('remembers after a restart which instructions the agent has got', async () => {
+it('remembers after a restart which instructions and memory the agent has got', async () => {
   const chatId = await createChat();
   daemon.runtime.session.instructionsHash = 'new';
+  daemon.runtime.session.memoryHash = 'noted';
   await say(chatId, 'Second');
   finish();
   daemon.crash();
@@ -293,6 +294,7 @@ it('remembers after a restart which instructions the agent has got', async () =>
   await say(chatId, 'Third');
 
   expect(daemon.runtime.session.instructionsHash).toBe('new');
+  expect(daemon.runtime.session.memoryHash).toBe('noted');
 });
 
 it('remembers after a restart that the agent has forgotten its instructions', async () => {

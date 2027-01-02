@@ -61,7 +61,10 @@ export type CommandAnswer = Readonly<{
   rejection: ChatsErrorCode | null;
 }>;
 
-export type SavedSession = Pick<AgentSession, 'id' | 'instructionsHash'>;
+export type SavedSession = Pick<
+  AgentSession,
+  'id' | 'instructionsHash' | 'memoryHash'
+>;
 
 /** Менять данные можно только внутри `write()`. */
 export abstract class ChatStore {
