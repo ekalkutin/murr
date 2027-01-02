@@ -8,6 +8,7 @@ import {
   MessageDelivery,
   MessageStatus,
   QuestionFormStatus,
+  RunFailureCode,
   RunStatus,
   type AccountMessageDto,
   type ChatItemDto,
@@ -21,7 +22,9 @@ import { createHistoryDigest } from '../../domain/history-digest.js';
 import {
   AgentEventType,
   ChatsNotSaved,
+  PermissionsTightened,
   RuntimeSessionNotFound,
+  RuntimeUpdating,
   type AgentEvent,
   type AgentRuntime,
   type AgentSession,
@@ -29,6 +32,7 @@ import {
 } from '../ports/index.js';
 
 import { closeForms, closeRun, settleChat } from './close-run.js';
+import type { IdleSession } from './idle-sessions.js';
 import { SaveQueue } from './save-queue.js';
 import { settlesWithin } from './settles-within.js';
 
@@ -67,13 +71,19 @@ export class ChatSession {
   private session: AgentSession | null = null;
   private subscription: Subscription | null = null;
   private deliveries: Promise<unknown>;
+  private deliveryCount = 0;
+  private lastActiveAt = Date.now();
   private closing: Promise<boolean> | null = null;
+  /** Прежние сессии runtime: закрылись ли их процессы. */
+  private readonly released: Promise<boolean>[] = [];
   private readonly unsaved = new SaveQueue((error) => {
     // База скоро освободится, агента из-за этого не останавливаем.
     if (!(error instanceof ChatsNotSaved && error.isBusy)) this.fail(error);
   });
   /** Срабатывает, когда ждать runtime больше нельзя. */
   private readonly forcedEnd = new AbortController();
+  /** Срабатывает сразу при закрытии: обновления runtime больше не ждём. */
+  private readonly ending = new AbortController();
   private isPassing = false;
   /** Id сессии можно сохранить: она уже получила выдержку, если та нужна. */
   private hasSent = false;
@@ -101,6 +111,18 @@ export class ChatSession {
 
   public get isOpen(): boolean {
     return !!this.session;
+  }
+
+  /** Свободная сессия, которую можно закрыть и потом продолжить. */
+  public get idle(): IdleSession | null {
+    const { session } = this;
+    if (!session || this.isClosed || !this.canPause(session)) return null;
+
+    return {
+      runtimeKind: session.runtimeKind,
+      idleMs: Date.now() - Math.max(this.lastActiveAt, session.lastActiveAt),
+      close: () => this.release(),
+    };
   }
 
   /**
@@ -195,6 +217,7 @@ export class ChatSession {
   /** Сразу перестаёт слушать runtime. Что не успел записать, ещё запишет. */
   public close(): void {
     if (this.closing) return;
+    this.ending.abort();
     this.subscription?.unsubscribe();
     for (const timer of [this.stopTimer, this.streamTimer])
       if (timer) clearTimeout(timer);
@@ -216,12 +239,20 @@ export class ChatSession {
     return isSettled && (await closing);
   }
 
-  /** Возвращает, закрылся ли runtime без ошибки. */
+  /** Возвращает, закрылись ли все сессии runtime без ошибки. */
   private async closeRuntime(): Promise<boolean> {
     // Об ошибке открытия уже сообщил тот, кто открывал.
     const session = await this.opening?.catch(() => null);
+    const closed = [
+      ...this.released,
+      session ? this.closeSession(session) : true,
+    ];
+    return (await Promise.all(closed)).every(Boolean);
+  }
+
+  private async closeSession(session: AgentSession): Promise<boolean> {
     try {
-      await session?.close();
+      await session.close();
       return true;
     } catch (error) {
       this.logger.warn(`Could not close a session: ${reasonOf(error)}`);
@@ -230,20 +261,76 @@ export class ChatSession {
   }
 
   private enqueue(work: (session: AgentSession) => Promise<unknown>): void {
+    this.deliveryCount += 1;
     this.deliveries = this.deliveries.then(async () => {
-      if (this.isClosed) return;
       try {
-        const session = await this.open();
-        if (!this.isClosed) await work(session);
+        while (!this.isClosed && !(await this.tryWork(work)))
+          await this.waitForUpdate();
       } catch (error) {
         this.fail(error);
+      } finally {
+        this.deliveryCount -= 1;
+        this.lastActiveAt = Date.now();
       }
     });
+  }
+
+  /** Возвращает `false`, если помешало обновление runtime и нужно повторить. */
+  private async tryWork(
+    work: (session: AgentSession) => Promise<unknown>,
+  ): Promise<boolean> {
+    try {
+      if (this.session?.isOutdated) this.release();
+      const session = await this.open();
+      if (!this.isClosed) await work(session);
+      return true;
+    } catch (error) {
+      if (!(error instanceof RuntimeUpdating)) throw error;
+      this.release();
+      return false;
+    }
+  }
+
+  private async waitForUpdate(): Promise<void> {
+    const { chatId, store, runtime } = this.options;
+    const agentId = store.findChat(chatId)?.agentId;
+    if (agentId && !this.isClosed)
+      await runtime.whenUpdated(agentId, this.ending.signal);
+  }
+
+  private canPause(session: AgentSession): boolean {
+    const { chatId, store } = this.options;
+    const run = store.findLatestRun(chatId);
+    return (
+      session.isFree &&
+      this.deliveryCount === 0 &&
+      this.unsaved.isEmpty &&
+      !!run &&
+      !isWorking(run) &&
+      !this.hasOpenApproval() &&
+      store.listPendingForms(chatId).length === 0 &&
+      store.listPendingMessages(chatId).length === 0
+    );
+  }
+
+  /** Сессии runtime больше нет, но чат продолжит её со следующим сообщением. */
+  private release(): void {
+    this.subscription?.unsubscribe();
+    if (this.session) this.released.push(this.closeSession(this.session));
+    this.subscription = null;
+    this.session = null;
+    this.opening = null;
+    this.hasSent = false;
+    this.isIdSaved = false;
   }
 
   private async open(): Promise<AgentSession> {
     if (this.session) return this.session;
 
+    // Две сессии с одним id мешали бы друг другу.
+    await Promise.all(this.released);
+    // Пока ждали, работу могли остановить, и закрыть новую было бы некому.
+    if (this.isClosed) throw new Error('The chat was closed');
     this.opening = this.openRuntime();
     const session = await this.opening;
     if (this.isClosed) return session;
@@ -252,7 +339,7 @@ export class ChatSession {
     this.subscription = session.events.subscribe({
       next: (event) => this.receive(event),
       error: (error) => this.fail(error),
-      complete: () => this.fail(new Error('The runtime closed the session')),
+      complete: () => this.release(),
     });
     return session;
   }
@@ -286,8 +373,16 @@ export class ChatSession {
   private recordLostSession(): void {
     const { chatId, store } = this.options;
     store.forgetRuntimeSession(chatId);
+    this.recordNotice(ChatItemKind.SessionLost);
+  }
+
+  /** Вызывается внутри `store.write()`. */
+  private recordNotice(
+    kind: typeof ChatItemKind.SessionLost | typeof ChatItemKind.WorkStopped,
+  ): void {
+    const { chatId, store } = this.options;
     store.addItem({
-      kind: ChatItemKind.SessionLost,
+      kind,
       id: crypto.randomUUID(),
       chatId,
       runId: this.latestRun().id,
@@ -306,12 +401,29 @@ export class ChatSession {
       if (this.isClosed || this.hasOpenApproval()) return;
       if (!isMarked) continue;
 
-      await this.pass(session, message.text, () => {
-        const sent = store.findItem(message.id) as AccountMessageDto;
-        store.saveItem({ ...sent, delivery: MessageDelivery.Delivered });
-      });
+      try {
+        await this.pass(session, message.text, () =>
+          this.saveDelivery(message.id, MessageDelivery.Delivered),
+        );
+      } catch (error) {
+        // Агент его точно не получил, поэтому повторить можно без спроса.
+        if (error instanceof RuntimeUpdating && !this.isClosed)
+          await this.unsaved.add(() =>
+            store.write(() =>
+              this.saveDelivery(message.id, MessageDelivery.Pending),
+            ),
+          );
+        throw error;
+      }
       if (this.isClosed) return;
     }
+  }
+
+  /** Вызывается внутри `store.write()`. */
+  private saveDelivery(messageId: string, delivery: MessageDelivery): void {
+    const { store } = this.options;
+    const message = store.findItem(messageId) as AccountMessageDto;
+    store.saveItem({ ...message, delivery });
   }
 
   /**
@@ -391,6 +503,7 @@ export class ChatSession {
 
   private receive(event: AgentEvent): void {
     if (this.isClosed) return;
+    this.lastActiveAt = Date.now();
     void this.unsaved.add(() => {
       this.saveSessionId();
       this.record(event);
@@ -503,9 +616,10 @@ export class ChatSession {
   private closeCurrentRun(result: RunResult): void {
     const latestRun = this.latestRun();
     if (isWorking(latestRun))
-      closeRun(this.options.store, latestRun, result, (messageId) =>
-        this.streamedText(messageId),
-      );
+      closeRun(this.options.store, latestRun, result, {
+        readStreamedText: (messageId) => this.streamedText(messageId),
+        isSessionOpen: true,
+      });
   }
 
   private appendToMessage(runtimeId: string, text: string): void {
@@ -630,6 +744,14 @@ export class ChatSession {
   }
 
   private fail(error: unknown): void {
+    if (error instanceof PermissionsTightened) {
+      this.logger.warn(error.message);
+      return this.end({
+        status: RunStatus.Failed,
+        failureReason: null,
+        failureCode: RunFailureCode.PermissionsTightened,
+      });
+    }
     this.end({ status: RunStatus.Failed, failureReason: reasonOf(error) });
   }
 
@@ -643,9 +765,13 @@ export class ChatSession {
     this.close();
     void this.unsaved.add(
       () =>
-        store.write(() =>
-          settleChat(store, chatId, result, (id) => this.streamedText(id)),
-        ),
+        store.write(() => {
+          // Основной run уже закончился: без записи субагент пропал бы молча.
+          const isSilent =
+            'failureCode' in result && !isWorking(this.latestRun());
+          settleChat(store, chatId, result, (id) => this.streamedText(id));
+          if (isSilent) this.recordNotice(ChatItemKind.WorkStopped);
+        }),
       { isRequired: true },
     );
   }

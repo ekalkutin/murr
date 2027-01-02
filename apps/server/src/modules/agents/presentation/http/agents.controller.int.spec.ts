@@ -12,6 +12,7 @@ import {
   AgentsLimits,
   AgentsValidation,
   AvatarKind,
+  PermissionMode,
   type AgentDto,
   type CreateAgentDto,
   type UpdateAgentDto,
@@ -275,8 +276,44 @@ it('updates an agent', async () => {
 
   expect(response.status).toBe(200);
   const updated = agentSchema.parse(await response.json());
-  expect(updated).toEqual({ id: agent.id, ...changes });
+  expect(updated).toEqual({
+    id: agent.id,
+    permissionMode: PermissionMode.Ask,
+    folders: [],
+    ...changes,
+  });
   expect(await listAgents(owner)).toContainEqual(updated);
+});
+
+it('asks for permissions until the user allows to decide without them', async () => {
+  const agent = await createAgent();
+  expect(agent.permissionMode).toBe(PermissionMode.Ask);
+
+  await update(owner, agent, { permissionMode: PermissionMode.Auto });
+  const response = await request('PUT', agentPath(agent.id), {
+    cookie: owner.cookie,
+    body: {
+      name: agent.name,
+      description: 'Renamed by a client that does not know about the mode',
+      instructions: '',
+      avatar: generated,
+      runtimeId: agent.runtimeId,
+    },
+  });
+
+  expect(await response.json()).toMatchObject({
+    permissionMode: PermissionMode.Auto,
+  });
+});
+
+it('accepts only full paths to folders and keeps each of them once', async () => {
+  const folders = ['/home/ann/murr', 'C:\\projects', '/home/ann/murr'];
+
+  expect((await createAgent({ folders })).folders).toEqual([
+    '/home/ann/murr',
+    'C:\\projects',
+  ]);
+  expect((await create(owner, { folders: ['../murr'] })).status).toBe(400);
 });
 
 it('does not rename an agent to a taken name', async () => {

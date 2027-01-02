@@ -1,5 +1,6 @@
 import type { Provider } from '@nestjs/common';
 
+import { AskUserToolCommand } from './ask-user-tool.command.js';
 import { ChatCommand } from './chat.command.js';
 import { PairCommand } from './pair.command.js';
 import {
@@ -18,4 +19,5 @@ export const COMMANDS: Provider[] = [
   UninstallServiceCommand,
   UpdateCommand,
   ChatCommand,
+  AskUserToolCommand,
 ];

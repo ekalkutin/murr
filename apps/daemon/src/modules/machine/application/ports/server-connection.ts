@@ -1,6 +1,7 @@
 import type { BehaviorSubject, Observable } from 'rxjs';
 
 import type {
+  MachineAgentsDto,
   MachineUpdateStatus,
   ReportedRuntimeDto,
   RuntimeKind,
@@ -13,6 +14,10 @@ export type ConnectOptions = Readonly<{
   updateStatus: BehaviorSubject<MachineUpdateStatus | null>;
   /** Последнее значение сервер получает при каждом подключении. */
   runtimes: Observable<ReportedRuntimeDto[]>;
+  /** Приходит при каждом подключении и после каждого изменения. */
+  onAgents: (agents: MachineAgentsDto) => void;
+  /** Id агентов, от которых на машине ничего не осталось. */
+  deletedAgents: Observable<string>;
   /** Пользователь попросил обновить или установить runtime. */
   onUpdateRuntime: (kind: RuntimeKind) => void;
   /** Пользователь передумал, пока обновление ждёт агентов. */

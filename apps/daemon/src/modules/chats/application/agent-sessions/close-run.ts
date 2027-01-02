@@ -26,14 +26,31 @@ export const closeForms = (
   for (const form of forms) store.saveItem({ ...form, status });
 };
 
-/** Вызывается внутри `store.write()`. */
+/**
+ * Вызывается внутри `store.write()`. Одобрения закрывает, только если закончилась
+ * и сессия: иначе ответа может ждать субагент, который работает в фоне. Сам
+ * runtime сообщит, когда запрос ему больше не нужен.
+ */
 export const closeRun = (
   store: ChatStore,
   { id, chatId, position, startedAt }: RunDto,
   result: RunResult,
-  readStreamedText: ReadStreamedText = () => undefined,
+  {
+    readStreamedText = () => undefined,
+    isSessionOpen = false,
+  }: Readonly<{
+    readStreamedText?: ReadStreamedText;
+    isSessionOpen?: boolean;
+  }> = {},
 ): void => {
-  closeItems(store, chatId, result, readStreamedText);
+  closeItems(
+    store,
+    store
+      .listOpenItems(chatId)
+      .filter(({ kind }) => !isSessionOpen || kind !== ChatItemKind.Approval),
+    result,
+    readStreamedText,
+  );
 
   // Агент мог закончить run, не дожидаясь ответа: он ещё пригодится.
   if (result.status !== RunStatus.Completed)
@@ -49,7 +66,7 @@ export const closeRun = (
 
 const closeItems = (
   store: ChatStore,
-  chatId: string,
+  items: readonly OpenItem[],
   result: RunResult,
   readStreamedText: ReadStreamedText,
 ): void => {
@@ -58,7 +75,7 @@ const closeItems = (
       ? { ...item, text: readStreamedText(item.id) ?? item.text }
       : item;
 
-  for (const item of store.listOpenItems(chatId))
+  for (const item of items)
     store.saveItem(closeItem(withStreamedText(item), result.status));
 };
 
@@ -74,8 +91,8 @@ export const settleChat = (
 ): void => {
   giveUpDelivery(store, store.listPendingMessages(chatId));
   const run = store.findLatestRun(chatId);
-  if (run && isWorking(run)) closeRun(store, run, result, readStreamedText);
-  else closeItems(store, chatId, result, readStreamedText);
+  if (run && isWorking(run)) closeRun(store, run, result, { readStreamedText });
+  else closeItems(store, store.listOpenItems(chatId), result, readStreamedText);
   closeForms(store, store.listPendingForms(chatId), QuestionFormStatus.Expired);
 };
 

@@ -1,5 +1,11 @@
 import type { Observable } from 'rxjs';
 
+import type {
+  QuestionAnswerDto,
+  QuestionDto,
+} from '@murr/contracts/daemon/chats';
+import type { PermissionMode } from '@murr/contracts/server/agents';
+
 export const RuntimeSessionEventType = {
   RunStarted: 'run-started',
   RunWaiting: 'run-waiting',
@@ -10,6 +16,8 @@ export const RuntimeSessionEventType = {
   Action: 'action',
   ApprovalRequested: 'approval-requested',
   ApprovalClosed: 'approval-closed',
+  QuestionsAsked: 'questions-asked',
+  QuestionsClosed: 'questions-closed',
   BackgroundWork: 'background-work',
 } as const;
 
@@ -29,11 +37,13 @@ export const ActionStatus = {
 } as const;
 export type ActionStatus = (typeof ActionStatus)[keyof typeof ActionStatus];
 
+/**
+ * Только про один запрос. Вариант «всегда» не показываем: runtime не говорит,
+ * забудет ли он его вместе с сессией или запишет в свои настройки.
+ */
 export const ApprovalOptionKind = {
-  ApproveOnce: 'approve-once',
-  ApproveAlways: 'approve-always',
-  RejectOnce: 'reject-once',
-  RejectAlways: 'reject-always',
+  Approve: 'approve',
+  Reject: 'reject',
 } as const;
 export type ApprovalOptionKind =
   (typeof ApprovalOptionKind)[keyof typeof ApprovalOptionKind];
@@ -81,25 +91,46 @@ export type RuntimeSessionEvent = Readonly<
       approval: Approval;
     }
   | { type: typeof RuntimeSessionEventType.ApprovalClosed; approvalId: string }
+  | {
+      type: typeof RuntimeSessionEventType.QuestionsAsked;
+      formId: string;
+      questions: QuestionDto[];
+    }
+  /** На вопросы ответили, или агенту ответ больше не нужен. */
+  | { type: typeof RuntimeSessionEventType.QuestionsClosed; formId: string }
   /**
-   * Субагенты и команды, которые продолжают работать после run. Приходит до
+   * Все субагенты и команды, которые продолжают работать после run. Приходит до
    * `RunFinished`.
    */
   | {
       type: typeof RuntimeSessionEventType.BackgroundWork;
-      isActive: boolean;
+      workIds: readonly string[];
     }
 >;
 
 export abstract class RuntimeSession {
   /** По нему сессию продолжают, даже после перезапуска daemon. */
   public abstract readonly id: string;
-  /** Завершается после `close()`, а если runtime упал — ошибкой. */
+  /**
+   * Завершается, когда сессию закрыли, в том числе перед обновлением runtime:
+   * её можно продолжить по `id`. Если runtime упал, завершается ошибкой.
+   */
   public abstract readonly events: Observable<RuntimeSessionEvent>;
 
   /** Во время работы агента сообщение дополняет текущий run. */
   public abstract send(text: string): Promise<void>;
   public abstract stop(): Promise<void>;
   public abstract answerApproval(approvalId: string, optionId: string): void;
+  /** `null` — пользователь не стал отвечать, агент при этом продолжает работу. */
+  public abstract answerQuestions(
+    formId: string,
+    answers: readonly QuestionAnswerDto[] | null,
+  ): void;
+  /**
+   * Действует сразу, даже посреди работы. Бросает ошибку, если агент продолжил бы
+   * работать без вопросов, хотя просили спрашивать.
+   */
+  public abstract setPermissionMode(mode: PermissionMode): Promise<void>;
+  /** Бросает ошибку, если процессы runtime не завершились. */
   public abstract close(): Promise<void>;
 }

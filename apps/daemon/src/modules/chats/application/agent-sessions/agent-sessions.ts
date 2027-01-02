@@ -6,9 +6,11 @@ import type { MessageChunkDto } from '@murr/contracts/daemon/chats';
 import { AgentRuntime, ChatStore } from '../ports/index.js';
 
 import { ChatSession } from './chat-session.js';
+import { findExcessive } from './idle-sessions.js';
 import { settlesWithin } from './settles-within.js';
 
 const SHUTDOWN_TIMEOUT_MS = 15_000;
+const IDLE_CHECK_MS = 30_000;
 
 /** Открытые сессии runtime, не больше одной на чат. */
 @Injectable()
@@ -21,10 +23,14 @@ export class AgentSessions {
   /** Чаты, процессы которых runtime так и не завершил. */
   private readonly withProcessesLeft = new Set<string>();
 
+  private readonly idleTimer: NodeJS.Timeout;
+
   constructor(
     private readonly store: ChatStore,
     private readonly runtime: AgentRuntime,
-  ) {}
+  ) {
+    this.idleTimer = setInterval(() => this.closeIdle(), IDLE_CHECK_MS).unref();
+  }
 
   public find(chatId: string): ChatSession | undefined {
     return this.sessions.get(chatId);
@@ -77,13 +83,33 @@ export class AgentSessions {
     );
   }
 
+  /** Чатов больше нет: закрывает все сессии и ничего не записывает. */
+  public async discardAll(): Promise<void> {
+    clearInterval(this.idleTimer);
+    const sessions = this.all();
+    for (const session of sessions) session.discard();
+    await Promise.all(sessions.map(({ closed }) => closed));
+  }
+
   /** Записывает всё, что успели агенты, прерывает их run и закрывает сессии. */
   public async shutDown(): Promise<void> {
+    clearInterval(this.idleTimer);
     for (const session of this.sessions.values()) session.interrupt();
 
     const closed = Promise.all([...this.closing].map(({ closed }) => closed));
     if (!(await settlesWithin(closed, SHUTDOWN_TIMEOUT_MS)))
       this.logger.warn('Some chats were not saved or closed in time');
+  }
+
+  private closeIdle(): void {
+    try {
+      const idle = [...this.sessions.values()].flatMap(
+        ({ idle }) => idle ?? [],
+      );
+      for (const session of findExcessive(idle)) session.close();
+    } catch (error) {
+      this.logger.warn(`Could not close idle sessions: ${error}`);
+    }
   }
 
   private all(): ChatSession[] {

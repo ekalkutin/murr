@@ -31,6 +31,8 @@ export default {
     descriptionTooLong: 'Не длиннее {{agents.descriptionMaxLength}} символов.',
     instructionsTooLong:
       'Не длиннее {{agents.instructionsMaxLength}} символов.',
+    folderInvalid: 'Введите полный путь к папке.',
+    tooManyFolders: 'Не больше {{agents.foldersMaxCount}} папок.',
     runtimeRequired: 'Выберите runtime.',
     runtimeNotFound: 'Этот runtime больше не доступен. Выберите другой.',
     avatarImageNotFound: 'Это изображение уже заменили. Выберите другое.',

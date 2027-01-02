@@ -1,5 +1,3 @@
-import { hostname } from 'node:os';
-
 import { Command, CommandRunner, Option } from 'nest-commander';
 
 import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
@@ -10,8 +8,8 @@ import { PairMachineUseCase } from '../../modules/machine/index.js';
 const { code: codeSchema, name: nameSchema } = pairMachineSchema.shape;
 
 type PairOptions = Readonly<{
-  name: string;
-  server: string;
+  name?: string;
+  server?: string;
   replace: boolean;
 }>;
 
@@ -30,9 +28,9 @@ export class PairCommand extends CommandRunner {
     args: string[],
     options: PairOptions,
   ): Promise<void> {
-    const { name, server, replace } = options;
+    const { name = null, server = null, replace } = options;
 
-    await this.pairMachine.execute({
+    const machine = await this.pairMachine.execute({
       code: this.parseCode(args),
       name,
       serverUrl: server,
@@ -40,14 +38,14 @@ export class PairCommand extends CommandRunner {
     });
 
     process.stdout.write(
-      `Paired as "${name}". Run "murr service install" to keep it online.\n`,
+      `Paired as "${machine.name}". Run "murr service install" to keep it online.\n`,
     );
   }
 
   @Option({
     flags: '--name <name>',
-    description: 'machine name',
-    defaultValue: hostname(),
+    description:
+      'machine name (default: the one it already has, or the name of the computer)',
   })
   public parseName(value: string): string {
     const name = nameSchema.safeParse(value);
@@ -59,8 +57,7 @@ export class PairCommand extends CommandRunner {
 
   @Option({
     flags: '--server <url>',
-    description: 'server address',
-    defaultValue: DEFAULT_SERVER_URL,
+    description: `server address (default: the one this machine is paired with, or ${DEFAULT_SERVER_URL})`,
   })
   public parseServer(value: string): string {
     const url = URL.parse(value);
@@ -74,7 +71,8 @@ export class PairCommand extends CommandRunner {
 
   @Option({
     flags: '--replace',
-    description: 'drop the previous pairing',
+    description:
+      'drop the previous pairing and delete its chats on this machine',
     defaultValue: false,
   })
   public parseReplace(): boolean {

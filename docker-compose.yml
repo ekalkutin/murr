@@ -1,12 +1,12 @@
 services:
   web:
-    image: ekalkutin/murr-web:latest
+    image: ekalkutin/murr-web:${MURR_TAG:-latest}
     restart: unless-stopped
     ports:
       - '${CONTAINER_PORT_WEB:-8080}:80'
 
   server:
-    image: ekalkutin/murr-server:latest
+    image: ekalkutin/murr-server:${MURR_TAG:-latest}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}
@@ -24,7 +24,7 @@ services:
       start_period: 10s
 
   migrate:
-    image: ekalkutin/murr-server:latest
+    image: ekalkutin/murr-server:${MURR_TAG:-latest}
     command: node build/migrate.js
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}

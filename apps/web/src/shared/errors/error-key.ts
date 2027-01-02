@@ -13,7 +13,9 @@ import { apiErrorOf, errorKind, type ErrorKind } from '../api';
 /** Answers to the pairing request, which only the daemon sends. */
 type DaemonErrorCode =
   | typeof MachinesErrorCode.PairingCodeInvalid
-  | typeof MachinesErrorCode.MachineKeyInvalid;
+  | typeof MachinesErrorCode.MachineKeyInvalid
+  | typeof MachinesErrorCode.MachineOfAnotherAccount
+  | typeof MachinesErrorCode.MachineNotRestorable;
 
 export type ServerErrorCode =
   | IdentityErrorCode

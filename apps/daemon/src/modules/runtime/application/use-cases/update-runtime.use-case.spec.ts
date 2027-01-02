@@ -46,6 +46,7 @@ const release = vi.fn<RuntimeLock['release']>();
 const closeIdle = vi.spyOn(RuntimeSessions.prototype, 'closeIdle');
 let watchRuntimes: WatchRuntimesUseCase;
 let updateRuntime: UpdateRuntimeUseCase;
+let sessions: RuntimeSessions;
 let reports: ReportedRuntimeDto[];
 
 beforeEach(async () => {
@@ -57,12 +58,12 @@ beforeEach(async () => {
   const locks = { lockForWork: () => null, lockForUpdate };
   const states = new RuntimeStates();
   watchRuntimes = new WatchRuntimesUseCase([{ kind, detect }], states);
+  sessions = new RuntimeSessions(locks);
   updateRuntime = new UpdateRuntimeUseCase(
     [{ kind, update }],
     watchRuntimes,
     states,
-    locks,
-    new RuntimeSessions(locks),
+    sessions,
   );
   reports = [];
   watchRuntimes.runtimes.subscribe(([runtime]) => reports.push(runtime!));
@@ -274,4 +275,16 @@ it('finishes an update that has started before it was cancelled', async () => {
   installed.resolve();
   await updating;
   expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
+it('does not start while Murr itself is being updated', async () => {
+  sessions.pause(true);
+  const updating = updateRuntime.execute(kind);
+  await watchRuntimes.check();
+  expect(reports.at(-1)?.updateStatus).toBe(RuntimeUpdateStatus.Waiting);
+  expect(lockForUpdate).not.toHaveBeenCalled();
+
+  sessions.pause(false);
+  await updating;
+  expect(update).toHaveBeenCalledOnce();
 });

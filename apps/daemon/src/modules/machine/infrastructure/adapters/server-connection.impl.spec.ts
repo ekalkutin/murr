@@ -3,13 +3,19 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { Logger } from '@nestjs/common';
-import { BehaviorSubject, ReplaySubject, type Subscription } from 'rxjs';
+import {
+  BehaviorSubject,
+  ReplaySubject,
+  Subject,
+  type Subscription,
+} from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
 import {
   DaemonEvent,
   daemonEventSchema,
+  MACHINE_UNPAIRED_REASON,
   machineAuthenticationText,
   MachineCloseCode,
   MachineUpdateStatus,
@@ -54,6 +60,7 @@ beforeEach(async () => {
     name: 'home-pc',
     serverUrl: `http://localhost:${port}`,
     key: MachineKey.generate(),
+    accountId: null,
   });
 });
 
@@ -64,11 +71,15 @@ afterEach(() => {
   server.close();
 });
 
+const onAgents = vi.fn<ConnectOptions['onAgents']>();
+const deletedAgents = new Subject<string>();
 const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
 
 const options = () => ({
   updateStatus,
   runtimes,
+  onAgents,
+  deletedAgents,
   onUpdateRuntime,
   onCancelRuntimeUpdate,
   onUnsupportedProtocol,
@@ -136,20 +147,25 @@ it('ignores events it does not know', async () => {
 });
 
 it.each([
-  [MachineCloseCode.Unpaired, MachineUnpaired],
-  [MachineCloseCode.ConnectedElsewhere, MachineConnectedElsewhere],
-])('does not reconnect after close code %i', async (code, exception) => {
-  const { onError, socket } = await connect();
-  socket.close(code);
+  [MachineCloseCode.Unpaired, MACHINE_UNPAIRED_REASON, MachineUnpaired],
+  [MachineCloseCode.ConnectedElsewhere, '', MachineConnectedElsewhere],
+])(
+  'does not reconnect after close code %i',
+  async (code, reason, exception) => {
+    const { onError, socket } = await connect();
+    socket.close(code, reason);
 
-  await vi.waitFor(() =>
-    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(exception)),
-  );
-});
+    await vi.waitFor(() =>
+      expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(exception)),
+    );
+  },
+);
 
 it.each([
   ['the server went away', 1001],
   ['a protocol mismatch', MachineCloseCode.UnsupportedProtocol],
+  ['the server did not recognize it', MachineCloseCode.Unknown],
+  ['an older server did not recognize it', MachineCloseCode.Unpaired],
 ])('connects again after %s', async (_, code) => {
   const { onError, socket } = await connect();
   const reconnected = once(server, 'connection');
@@ -169,6 +185,28 @@ it('keeps trying while the server is unreachable', async () => {
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('takes the agents from the server and tells when one is gone', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const agentId = crypto.randomUUID();
+  const agents = {
+    agents: [],
+    deletedAgentIds: [agentId],
+    projectFolders: [],
+    accountId: crypto.randomUUID(),
+  };
+  send(socket, { event: ServerEvent.Agents, data: agents });
+  await vi.waitFor(() => expect(onAgents).toHaveBeenCalledWith(agents));
+
+  const confirmation = receive(socket);
+  deletedAgents.next(agentId);
+
+  expect(await confirmation).toEqual({
+    event: DaemonEvent.ConfirmAgentDeleted,
+    data: { agentId },
+  });
 });
 
 it('passes on that the user cancelled an update', async () => {

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,14 +43,18 @@ const writeAdapter = async (code: string): Promise<string> => {
 const start = async (code: string) =>
   new AdapterProcess(await writeAdapter(code), process.env, STOP_TIMEOUT_MS);
 
-/** Адаптер с «CLI», который сам не завершается. Пишет в stderr его номер. */
+const pidFile = (): string => join(folder, 'pid');
+/** Номер процесса, который записал адаптер. */
+const readPid = (): number => Number(readFileSync(pidFile(), 'utf8'));
+
+/** Адаптер с «CLI», который сам не завершается. Записывает его номер. */
 const adapterWithCli = (code: string, cliCode = ''): string => {
   const cli = `${cliCode}; console.log('ready'); setInterval(() => {}, 1000)`;
   return `
     const { spawn } = require('node:child_process');
     const cli = spawn(process.execPath, ['-e', ${JSON.stringify(cli)}]);
     cli.stdout.once('data', () => {
-      process.stderr.write(String(cli.pid));
+      require('node:fs').writeFileSync(${JSON.stringify(pidFile())}, String(cli.pid));
       ${code}
     });
   `;
@@ -60,7 +64,7 @@ const startWithCli = async (code: string, cliCode?: string) => {
   const adapter = await start(adapterWithCli(code, cliCode));
   cliPid = await vi.waitFor(
     () => {
-      const pid = Number(adapter.lastOutput());
+      const pid = readPid();
       expect(pid).toBeGreaterThan(0);
       return pid;
     },
@@ -74,40 +78,30 @@ it('lets the adapter finish by itself', async () => {
     `process.stdin.resume().on('end', () => process.exit(3))`,
   );
 
-  expect(await adapter.stop()).toBe('exited with code 3');
-  expect(await adapter.stop()).toBe('exited with code 3');
+  expect((await adapter.stop()).outcome).toBe('exited with code 3');
+  expect((await adapter.stop()).outcome).toBe('exited with code 3');
 });
 
 it('stops the CLI together with an adapter that hangs', async () => {
   const adapter = await startWithCli('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGTERM');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGTERM');
   await vi.waitFor(() => expect(isAlive(cliPid!)).toBe(false));
 });
 
 it('stops the CLI that a crashed adapter left', async () => {
   const adapter = await startWithCli('process.exit(1);');
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
   await vi.waitFor(() => expect(isAlive(cliPid!)).toBe(false));
 });
 
-it('hides secrets in the output of the adapter', async () => {
-  const adapter = await start(
-    `process.stderr.write('token=abcdef123456 was rejected');`,
-  );
-  await adapter.stop();
+it('does not stop an adapter that prints a lot', async () => {
+  const adapter = await start(`
+    process.stderr.write('y'.repeat(1_000_000), () => process.exit(4));
+  `);
 
-  expect(adapter.lastOutput()).toBe('token=[hidden] was rejected');
-});
-
-it('hides a secret far from the end of the output', async () => {
-  const adapter = await start(
-    `process.stderr.write('token=${'s'.repeat(60)}\\n' + 'y'.repeat(9_970));`,
-  );
-  await adapter.stop();
-
-  expect(adapter.lastOutput()).toMatch(/^token=\[hidden\]\ny+…y+$/);
+  expect((await adapter.stop()).outcome).toBe('exited with code 4');
 });
 
 it('does not put the home folder into a start error', async () => {
@@ -117,7 +111,7 @@ it('does not put the home folder into a start error', async () => {
   const adapter = new AdapterProcess('adapter.cjs', process.env);
   process.execPath = execPath;
 
-  expect(await adapter.stop()).toBe(
+  expect((await adapter.stop()).outcome).toBe(
     'did not start, Error: spawn ~/node ENOENT',
   );
 });
@@ -126,18 +120,19 @@ it('leaves no guard when the CLI ends by itself after the adapter', async () => 
   const path = await writeAdapter(`
     const { spawn } = require('node:child_process');
     spawn(process.execPath, ['-e', 'setTimeout(() => {}, 300)']);
-    process.stderr.write(String(process.pid), () => process.exit(1));
+    require('node:fs').writeFileSync(${JSON.stringify(pidFile())}, String(process.pid));
+    process.exit(1);
   `);
   const adapter = new AdapterProcess(path, process.env);
   const pid = await vi.waitFor(() => {
-    expect(adapter.lastOutput()).not.toBe('');
-    return adapter.lastOutput();
+    expect(readPid()).toBeGreaterThan(0);
+    return readPid();
   });
   const findGuard = () =>
     spawnSync('pgrep', ['-f', `kill -TERM .* sh ${pid}$`]).stdout.toString();
   expect(findGuard()).not.toBe('');
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
   await vi.waitFor(() => expect(findGuard()).toBe(''));
 });
 
@@ -154,7 +149,7 @@ it('kills the CLI that ignores the request to stop', async () => {
 it('tells that the adapter did not start', async () => {
   const adapter = new AdapterProcess(join(folder, 'adapter.cjs'), {});
 
-  expect(await adapter.stop()).toBe('exited with code 1');
+  expect((await adapter.stop()).outcome).toBe('exited with code 1');
 });
 
 it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGKILL'] as const)(
@@ -165,12 +160,7 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGKILL'] as const)(
     await writeFile(
       input,
       `import { AdapterProcess } from ${JSON.stringify(join(import.meta.dirname, 'adapter-process.ts'))};
-      const adapter = new AdapterProcess(process.argv[2], process.env);
-      const timer = setInterval(() => {
-        if (!adapter.lastOutput()) return;
-        clearInterval(timer);
-        console.log(adapter.lastOutput());
-      }, 20);`,
+      new AdapterProcess(process.argv[2], process.env);`,
     );
     await build({
       input,
@@ -184,10 +174,9 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGKILL'] as const)(
 
     const murr = spawn(process.execPath, [murrPath, adapterPath], {
       detached: true,
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: ['ignore', 'ignore', 'inherit'],
     });
-    const [output] = await once(murr.stdout, 'data');
-    cliPid = Number(output);
+    cliPid = await vi.waitFor(readPid, { timeout: 5_000 });
     expect(isAlive(cliPid)).toBe(true);
     // Как терминал: всей группе сразу.
     process.kill(-murr.pid!, signal);
@@ -211,7 +200,7 @@ it('stops the whole tree in Windows, where there are no groups', async () => {
   );
   const adapter = await startWithCli('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGKILL');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGKILL');
   expect(await readFile(join(folder, 'log'), 'utf8')).toMatch(
     /^\/pid \d+ \/T \/F\n$/,
   );
@@ -223,5 +212,5 @@ it('stops the adapter in Windows even without taskkill', async () => {
   vi.stubEnv('SystemRoot', folder);
   const adapter = await start('setInterval(() => {}, 1000);');
 
-  expect(await adapter.stop()).toBe('killed by SIGKILL');
+  expect((await adapter.stop()).outcome).toBe('killed by SIGKILL');
 });

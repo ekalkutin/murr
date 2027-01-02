@@ -1,7 +1,11 @@
 import { CircleAlertIcon, CircleStopIcon, RotateCcwIcon } from 'lucide-react';
 import type React from 'react';
 
-import { RunStatus, type RunDto } from '@murr/contracts/daemon/chats';
+import {
+  RunFailureCode,
+  RunStatus,
+  type RunDto,
+} from '@murr/contracts/daemon/chats';
 import { Button } from '@murr/ui/primitives/button';
 
 import { useMessages } from '../../../shared/i18n';
@@ -25,7 +29,10 @@ export const RunOutcome: React.FC<Props> = (props) => {
       </p>
     );
 
-  const isFailed = run.status === RunStatus.Failed;
+  const isTightened =
+    run.status === RunStatus.Failed &&
+    run.failureCode === RunFailureCode.PermissionsTightened;
+  const isFailed = run.status === RunStatus.Failed && !isTightened;
   const Icon = isFailed ? CircleAlertIcon : RotateCcwIcon;
 
   return (
@@ -35,7 +42,15 @@ export const RunOutcome: React.FC<Props> = (props) => {
       <div className='flex min-w-0 gap-2 py-1.5 pr-2'>
         <Icon aria-hidden className='mt-0.5 size-4 shrink-0' />
         <div className='min-w-0'>
-          <p>{t(isFailed ? 'runFailed' : 'runInterrupted')}</p>
+          <p>
+            {t(
+              isTightened
+                ? 'permissionsTightened'
+                : isFailed
+                  ? 'runFailed'
+                  : 'runInterrupted',
+            )}
+          </p>
           {run.status === RunStatus.Failed && run.failureReason && (
             <p className='mt-0.5 text-[13px]/5 wrap-anywhere text-description'>
               {run.failureReason}

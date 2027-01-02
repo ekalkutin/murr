@@ -33,6 +33,7 @@ const outdated = Runtime.create({
 const connectionStub = () => ({
   isOpen: () => true,
   updateRuntime: vi.fn<MachineConnection['updateRuntime']>(),
+  sendAgents: () => {},
   close: () => {},
   cancelRuntimeUpdate: () => {},
 });

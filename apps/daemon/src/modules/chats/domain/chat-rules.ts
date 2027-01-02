@@ -13,6 +13,7 @@ import {
   type QuestionAnswerDto,
   type QuestionFormDto,
   type RunDto,
+  type RunFailureCode,
 } from '@murr/contracts/daemon/chats';
 
 const TITLE_MAX_LENGTH = 80;
@@ -24,7 +25,11 @@ export type RunResult = Readonly<
         | typeof RunStatus.Cancelled
         | typeof RunStatus.Interrupted;
     }
-  | { status: typeof RunStatus.Failed; failureReason: string | null }
+  | {
+      status: typeof RunStatus.Failed;
+      failureReason: string | null;
+      failureCode?: RunFailureCode;
+    }
 >;
 
 /**
@@ -66,6 +71,7 @@ export const isOpenItem = (item: ChatItemDto): item is OpenItem => {
       return item.status === ApprovalStatus.Pending;
     case ChatItemKind.QuestionForm:
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return false;
   }
 };

@@ -7,6 +7,10 @@ import { ChatsLimits } from './validation.ts';
 export const ChatCommand = {
   Subscribe: 'subscribe',
   LoadItems: 'load-items',
+  /**
+   * With `mainChatIdOf(agentId)` starts the main chat. If another device has
+   * already started it, the message goes there as with `send-message`.
+   */
   CreateChat: 'create-chat',
   /**
    * Joins the current run if there is one, otherwise starts a run in the same

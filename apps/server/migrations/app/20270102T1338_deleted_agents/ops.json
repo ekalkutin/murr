@@ -1,0 +1,448 @@
+[
+  {
+    "id": "dropTable.agent_deletion",
+    "label": "Drop table \"agent_deletion\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "table",
+        "name": "agent_deletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"agent_deletion\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_deletion\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"agent_deletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop table \"agent_deletion\"",
+        "sql": "DROP TABLE \"agents\".\"agent_deletion\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"agent_deletion\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_deletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"agent_deletion\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.deleted_agent",
+    "label": "Create table \"deleted_agent\"",
+    "summary": "Creates table \"deleted_agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "table",
+        "name": "deleted_agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"deleted_agent\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"deleted_agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"deleted_agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"deleted_agent\"",
+        "sql": "CREATE TABLE \"agents\".\"deleted_agent\" (\n  \"folders\" json DEFAULT '[]'::json NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"deleted_agent\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"agents\".\"deleted_agent\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"deleted_agent\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.deletion_confirmation",
+    "label": "Create table \"deletion_confirmation\"",
+    "summary": "Creates table \"deletion_confirmation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "table",
+        "name": "deletion_confirmation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"deletion_confirmation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"deletion_confirmation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"deletion_confirmation\"",
+        "sql": "CREATE TABLE \"agents\".\"deletion_confirmation\" (\n  \"agentId\" uuid NOT NULL,\n  \"machineId\" uuid NOT NULL,\n  PRIMARY KEY (\"agentId\", \"machineId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"deletion_confirmation\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"deletion_confirmation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.deleted_agent.deleted_agent_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"deleted_agent_ownerId_idx_e2d0c1ef\" on \"deleted_agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "index",
+        "name": "deleted_agent_ownerId_idx_e2d0c1ef",
+        "table": "deleted_agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"deleted_agent_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"deleted_agent_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"deleted_agent_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"deleted_agent_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"deleted_agent_ownerId_idx_e2d0c1ef\" ON \"agents\".\"deleted_agent\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"deleted_agent_ownerId_idx_e2d0c1ef\" exists on \"deleted_agent\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"agents\".\"deleted_agent_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"agents\".\"deleted_agent\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.deletion_confirmation.deletion_confirmation_agentId_idx_8d0ba4f0",
+    "label": "Create index \"deletion_confirmation_agentId_idx_8d0ba4f0\" on \"deletion_confirmation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "index",
+        "name": "deletion_confirmation_agentId_idx_8d0ba4f0",
+        "table": "deletion_confirmation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"deletion_confirmation_agentId_idx_8d0ba4f0\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation_agentId_idx_8d0ba4f0\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"deletion_confirmation_agentId_idx_8d0ba4f0\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"deletion_confirmation_agentId_idx_8d0ba4f0\"",
+        "sql": "CREATE INDEX \"deletion_confirmation_agentId_idx_8d0ba4f0\" ON \"agents\".\"deletion_confirmation\" (\"agentId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"deletion_confirmation_agentId_idx_8d0ba4f0\" exists on \"deletion_confirmation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation_agentId_idx_8d0ba4f0\"",
+          "i",
+          "I",
+          "\"agents\".\"deletion_confirmation\"",
+          "btree",
+          "[\"agentId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.deletion_confirmation.deletion_confirmation_machineId_idx_285fc70b",
+    "label": "Create index \"deletion_confirmation_machineId_idx_285fc70b\" on \"deletion_confirmation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "index",
+        "name": "deletion_confirmation_machineId_idx_285fc70b",
+        "table": "deletion_confirmation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"deletion_confirmation_machineId_idx_285fc70b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation_machineId_idx_285fc70b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"deletion_confirmation_machineId_idx_285fc70b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"deletion_confirmation_machineId_idx_285fc70b\"",
+        "sql": "CREATE INDEX \"deletion_confirmation_machineId_idx_285fc70b\" ON \"agents\".\"deletion_confirmation\" (\"machineId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"deletion_confirmation_machineId_idx_285fc70b\" exists on \"deletion_confirmation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"agents\".\"deletion_confirmation_machineId_idx_285fc70b\"",
+          "i",
+          "I",
+          "\"agents\".\"deletion_confirmation\"",
+          "btree",
+          "[\"machineId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.deleted_agent.deleted_agent_ownerId_fkey",
+    "label": "Add foreign key \"deleted_agent_ownerId_fkey\" on \"deleted_agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "deleted_agent_ownerId_fkey",
+        "table": "deleted_agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"deleted_agent_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "deleted_agent_ownerId_fkey",
+          "agents",
+          "\"agents\".\"deleted_agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"deleted_agent_ownerId_fkey\" on \"deleted_agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"deleted_agent_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"deleted_agent\"\nADD CONSTRAINT \"deleted_agent_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"identity\".\"account\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"deleted_agent_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "deleted_agent_ownerId_fkey",
+          "agents",
+          "\"agents\".\"deleted_agent\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"identity\".\"account\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.deletion_confirmation.deletion_confirmation_agentId_fkey",
+    "label": "Add foreign key \"deletion_confirmation_agentId_fkey\" on \"deletion_confirmation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "deletion_confirmation_agentId_fkey",
+        "table": "deletion_confirmation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"deletion_confirmation_agentId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "deletion_confirmation_agentId_fkey",
+          "agents",
+          "\"agents\".\"deletion_confirmation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"deletion_confirmation_agentId_fkey\" on \"deletion_confirmation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"deletion_confirmation_agentId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"deletion_confirmation\"\nADD CONSTRAINT \"deletion_confirmation_agentId_fkey\"\nFOREIGN KEY (\"agentId\")\nREFERENCES \"agents\".\"deleted_agent\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"deletion_confirmation_agentId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "deletion_confirmation_agentId_fkey",
+          "agents",
+          "\"agents\".\"deletion_confirmation\"",
+          "f",
+          "[\"agentId\"]",
+          "\"agents\".\"deleted_agent\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.deletion_confirmation.deletion_confirmation_machineId_fkey",
+    "label": "Add foreign key \"deletion_confirmation_machineId_fkey\" on \"deletion_confirmation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "deletion_confirmation_machineId_fkey",
+        "table": "deletion_confirmation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"deletion_confirmation_machineId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "deletion_confirmation_machineId_fkey",
+          "agents",
+          "\"agents\".\"deletion_confirmation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"deletion_confirmation_machineId_fkey\" on \"deletion_confirmation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"deletion_confirmation_machineId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"deletion_confirmation\"\nADD CONSTRAINT \"deletion_confirmation_machineId_fkey\"\nFOREIGN KEY (\"machineId\")\nREFERENCES \"machines\".\"machine\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"deletion_confirmation_machineId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "deletion_confirmation_machineId_fkey",
+          "agents",
+          "\"agents\".\"deletion_confirmation\"",
+          "f",
+          "[\"machineId\"]",
+          "\"machines\".\"machine\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

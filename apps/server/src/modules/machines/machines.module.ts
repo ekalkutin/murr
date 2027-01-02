@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
-import { CheckRuntimeOwnerUseCase } from './application/use-cases/index.js';
+import { MachineAgentsChannel } from './application/machine-agents-channel.js';
+import {
+  CheckRuntimeOwnerUseCase,
+  FindMachineUseCase,
+  FindOwnerMachinesUseCase,
+} from './application/use-cases/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
 import {
   PRESENTATION_CONTROLLERS,
@@ -15,6 +20,11 @@ import {
     ...INFRASTRUCTURE_PROVIDERS,
     ...PRESENTATION_PROVIDERS,
   ],
-  exports: [CheckRuntimeOwnerUseCase],
+  exports: [
+    CheckRuntimeOwnerUseCase,
+    FindMachineUseCase,
+    FindOwnerMachinesUseCase,
+    MachineAgentsChannel,
+  ],
 })
 export class MachinesModule {}

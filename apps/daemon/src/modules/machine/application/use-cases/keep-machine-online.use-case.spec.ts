@@ -1,8 +1,19 @@
 import { Logger } from '@nestjs/common';
-import { BehaviorSubject, NEVER, Subject, throwError } from 'rxjs';
-import { beforeEach, expect, it, vi } from 'vitest';
+import {
+  BehaviorSubject,
+  firstValueFrom,
+  NEVER,
+  Subject,
+  throwError,
+} from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MachineUpdateStatus } from '@murr/contracts/server/machines';
+
+import { KnownAgents } from '../../../agents/index.js';
+import type { Chats, LocalClients } from '../../../chats/index.js';
 import type {
+  RuntimeSessions,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,
 } from '../../../runtime/index.js';
@@ -29,12 +40,14 @@ const createMachine = () =>
     name: 'home-pc',
     serverUrl: 'https://murr.test',
     key: MachineKey.generate(),
+    accountId: null,
   });
 const machine = createMachine();
 
 const pairingStore = {
   load: vi.fn<PairingStore['load']>(),
   save: vi.fn<PairingStore['save']>(),
+  rememberAccount: vi.fn<PairingStore['rememberAccount']>(),
   delete: vi.fn<PairingStore['delete']>(),
 };
 const server = {
@@ -47,7 +60,7 @@ const lock = {
   release: vi.fn<DaemonLock['release']>(),
 };
 const updates = {
-  status: new BehaviorSubject(null),
+  status: new BehaviorSubject<MachineUpdateStatus | null>(null),
   start: vi.fn<KeepMurrUpdatedUseCase['start']>(),
   checkNow: vi.fn<KeepMurrUpdatedUseCase['checkNow']>(),
 };
@@ -56,9 +69,24 @@ const watchRuntimes = {
   start: vi.fn<WatchRuntimesUseCase['start']>(),
 };
 const updateRuntime = {
-  isUpdating: NEVER,
   execute: vi.fn<UpdateRuntimeUseCase['execute']>(),
   stop: vi.fn<UpdateRuntimeUseCase['stop']>(),
+};
+const isWorking = new BehaviorSubject(false);
+const isRunning = new BehaviorSubject(false);
+const pause = vi.fn<RuntimeSessions['pause']>();
+const isUpdating = new BehaviorSubject(false);
+const agents = new KnownAgents();
+const chats = {
+  open: vi.fn<Chats['open']>(),
+  close: vi.fn<Chats['close']>(),
+  deleteAgent: vi.fn<Chats['deleteAgent']>(),
+  deleteAll: vi.fn<Chats['deleteAll']>(),
+  restoreAgents: vi.fn<Chats['restoreAgents']>(),
+};
+const localClients = {
+  start: vi.fn<LocalClients['start']>(),
+  stop: vi.fn<LocalClients['stop']>(),
 };
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
@@ -66,7 +94,11 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   server,
   updates as unknown as KeepMurrUpdatedUseCase,
   watchRuntimes as unknown as WatchRuntimesUseCase,
-  updateRuntime as unknown as UpdateRuntimeUseCase,
+  { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
+  { isRunning, isWorking, pause } as unknown as RuntimeSessions,
+  agents,
+  chats as unknown as Chats,
+  localClients as unknown as LocalClients,
 );
 
 const start = () => {
@@ -78,6 +110,8 @@ beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(machine);
+  pairingStore.rememberAccount.mockResolvedValue();
+  chats.restoreAgents.mockResolvedValue();
   updates.start.mockImplementation(() => NEVER.subscribe());
   watchRuntimes.start.mockImplementation(() => NEVER.subscribe());
 });
@@ -104,6 +138,102 @@ it('forgets the pairing once the server drops it', async () => {
   await start().finished;
 
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
+  expect(chats.deleteAll).toHaveBeenCalledBefore(pairingStore.delete);
+});
+
+it('keeps the key of an unpaired machine until its chats are deleted', async () => {
+  chats.deleteAll.mockRejectedValue(new Error('busy'));
+  server.connect.mockReturnValue(throwError(() => new MachineUnpaired()));
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(chats.deleteAll).toHaveBeenCalled());
+  stop.abort();
+  await finished;
+
+  expect(pairingStore.delete).not.toHaveBeenCalled();
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('confirms a deleted agent only when nothing is left of it', async () => {
+  const accountId = crypto.randomUUID();
+  const [gone, stuck] = [crypto.randomUUID(), crypto.randomUUID()];
+  chats.deleteAgent.mockImplementation(async (id) => id === gone);
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+  const { deletedAgents, onAgents } = server.connect.mock.lastCall![1];
+  const confirmed: string[] = [];
+  deletedAgents.subscribe((id) => confirmed.push(id));
+
+  onAgents({
+    agents: [],
+    deletedAgentIds: [stuck, gone],
+    projectFolders: [],
+    accountId,
+  });
+  await vi.waitFor(() => expect(confirmed).toEqual([gone]));
+  expect(pairingStore.rememberAccount).toHaveBeenCalledWith(machine, accountId);
+
+  stop.abort();
+  await finished;
+});
+
+it('tells what an update of Murr would interrupt', async () => {
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(updates.start).toHaveBeenCalled());
+  const work = updates.start.mock.lastCall![0];
+  const now = async () => [
+    await firstValueFrom(work.isBusy),
+    await firstValueFrom(work.isRunning),
+  ];
+
+  expect(await now()).toEqual([false, false]);
+  isWorking.next(true);
+  expect(await now()).toEqual([true, false]);
+  isRunning.next(true);
+  expect(await now()).toEqual([true, true]);
+  isWorking.next(false);
+  isRunning.next(false);
+  isUpdating.next(true);
+  expect(await now()).toEqual([true, true]);
+  isUpdating.next(false);
+
+  stop.abort();
+  await finished;
+});
+
+it('starts no new work once Murr is being updated', async () => {
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(pause).toHaveBeenLastCalledWith(false));
+
+  updates.status.next(MachineUpdateStatus.Updating);
+  expect(pause).toHaveBeenLastCalledWith(true);
+  updates.status.next(MachineUpdateStatus.Failed);
+  expect(pause).toHaveBeenLastCalledWith(false);
+
+  updates.status.next(null);
+  stop.abort();
+  await finished;
+});
+
+it('closes the chats before another daemon may open them', async () => {
+  const closed = Promise.withResolvers<void>();
+  chats.close.mockReturnValue(closed.promise);
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() =>
+    expect(chats.open).toHaveBeenCalledWith(machine.id, lock),
+  );
+
+  stop.abort();
+  await vi.waitFor(() => expect(chats.close).toHaveBeenCalledOnce());
+  expect(lock.release).not.toHaveBeenCalled();
+
+  closed.resolve();
+  await finished;
+  expect(lock.release).toHaveBeenCalledOnce();
 });
 
 it('switches to the machine that replaced the unpaired one', async () => {
@@ -159,6 +289,43 @@ it('switches to the new pairing while the old machine is being unpaired', async 
     replacement,
     expect.anything(),
   );
+});
+
+describe('when the pairing changes under a running daemon', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const replaceWith = async (replacement: Machine) => {
+    server.connect.mockReturnValue(NEVER);
+    const { finished, stop } = start();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(server.connect).toHaveBeenCalledOnce();
+
+    pairingStore.load.mockResolvedValue(replacement);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(server.connect).toHaveBeenCalledTimes(2);
+    expect(server.connect.mock.lastCall![0]).toBe(replacement);
+    stop.abort();
+    await finished;
+  };
+
+  it('switches to the machine that replaced a forgotten one', async () => {
+    const replacement = createMachine();
+
+    await replaceWith(replacement);
+
+    expect(chats.deleteAll).toHaveBeenCalledOnce();
+    expect(chats.open).toHaveBeenLastCalledWith(replacement.id, lock);
+  });
+
+  it('follows the server to a new address without touching the chats', async () => {
+    await replaceWith(
+      new Machine({ ...machine, serverUrl: 'https://new.murr.test' }),
+    );
+
+    expect(chats.deleteAll).not.toHaveBeenCalled();
+    expect(chats.open).toHaveBeenCalledOnce();
+  });
 });
 
 it('does not hide unexpected errors', async () => {

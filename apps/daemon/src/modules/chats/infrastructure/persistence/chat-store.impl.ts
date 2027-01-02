@@ -16,6 +16,7 @@ import {
   type ChatItemDto,
   type ChatsCursorDto,
   type ChatsErrorCode,
+  type LatestMessageDto,
   type RunDto,
 } from '@murr/contracts/daemon/chats';
 
@@ -37,7 +38,7 @@ import {
 } from '../../domain/chat-rules.js';
 
 import { removeBackup } from './database-files.js';
-import { eraseDeleted } from './erase-deleted.js';
+import { DeletedChatsEraser } from './erase-deleted.js';
 import { inTransaction } from './in-transaction.js';
 import { toChat, toItem, toItemFields, toRun, type Row } from './rows.js';
 import { isBusy, isUnavailable } from './sqlite-errors.js';
@@ -47,6 +48,7 @@ const ITEMS_PER_PAGE = 50;
 const CATCH_UP_LIMIT = 1000;
 const HISTORY_ITEMS = 200;
 const HISTORY_ACTIONS = 100;
+const PREVIEW_LENGTH = 200;
 /** Дольше очистка за раз не занимает, не считая записи на диск. */
 const ERASE_TIME_MS = 8;
 
@@ -87,12 +89,13 @@ const affectsChat = (item: NewChatItem | ChatItemDto): boolean => {
     case ChatItemKind.Message:
       return item.author === MessageAuthor.Agent
         ? item.status !== MessageStatus.Streaming
-        : item.delivery === MessageDelivery.Unknown;
+        : true;
     case ChatItemKind.Approval:
     case ChatItemKind.QuestionForm:
       return true;
     case ChatItemKind.Action:
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return false;
   }
 };
@@ -106,28 +109,24 @@ export class ChatStoreImpl extends ChatStore {
    * Новый при каждом запуске: иначе базу, восстановленную из копии, клиент
    * принял бы за прежнюю и не заметил бы, что часть истории пропала.
    */
-  private storeId = crypto.randomUUID();
+  private readonly storeId = crypto.randomUUID();
   /** Что изменила текущая транзакция. */
   private readonly changes = new Map<string, Change>();
-  private isEmptied = false;
+  private readonly eraser: DeletedChatsEraser;
   private readonly statements = new Map<string, StatementSync>();
 
   constructor(private readonly database: DatabaseSync) {
     super();
+    this.eraser = new DeletedChatsEraser(database);
   }
 
   public write<T>(work: () => T): T {
     this.changes.clear();
-    this.isEmptied = false;
 
     const { result, saved } = this.inTransaction(() => ({
       result: work(),
       saved: [...this.changes.values()].map((change) => this.record(change)),
     }));
-    if (this.isEmptied) {
-      this.storeId = crypto.randomUUID();
-      this.events.next(this.snapshot());
-    }
     for (const event of saved) this.events.next(event);
     return result;
   }
@@ -190,6 +189,7 @@ export class ChatStoreImpl extends ChatStore {
     const needsAnswerPosition = this.needsAnswerPosition(id);
     return toChat(row, {
       latestRun,
+      latestMessage: this.latestMessage(id),
       unknownMessageId: this.unknownMessageId(latestRun.id),
       latestAgentMessagePosition: this.latestAgentMessagePosition(id),
       needsAnswer: needsAnswerPosition !== null,
@@ -274,9 +274,11 @@ export class ChatStoreImpl extends ChatStore {
 
   public saveRun(run: RunDto): void {
     this.run(
-      'UPDATE run SET status = ?, failure_reason = ?, ended_at = ? WHERE id = ?',
+      `UPDATE run SET status = ?, failure_reason = ?, failure_code = ?,
+         ended_at = ? WHERE id = ?`,
       run.status,
       run.status === RunStatus.Failed ? run.failureReason : null,
+      (run.status === RunStatus.Failed && run.failureCode) || null,
       run.endedAt,
       run.id,
     );
@@ -561,9 +563,12 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public isAgentDeleted(agentId: string): boolean {
+    return !!this.get('SELECT 1 FROM deleted_agent WHERE id = ?', agentId);
+  }
+
+  public hasUnerasedChats(agentId: string): boolean {
     return !!this.get(
-      `SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM machine)
-         OR EXISTS (SELECT 1 FROM deleted_agent WHERE id = ?)`,
+      'SELECT 1 FROM chat WHERE agent_id = ? AND is_deleted = 1',
       agentId,
     );
   }
@@ -576,23 +581,18 @@ export class ChatStoreImpl extends ChatStore {
     }
   }
 
-  public deleteAll(): void {
-    this.run('UPDATE chat SET is_deleted = 1');
-    this.run('DELETE FROM command');
-    this.run('DELETE FROM machine');
-    this.changes.clear();
-    this.isEmptied = true;
-  }
-
-  public setMachine(machineId: string): void {
-    const machine = this.get('SELECT id FROM machine');
-    if (machine && machine.id !== machineId)
-      throw new Error('Delete the chats of the previous machine first');
-    this.run('INSERT OR IGNORE INTO machine (id) VALUES (?)', machineId);
+  public restoreAgent(agentId: string): void {
+    this.run('DELETE FROM deleted_agent WHERE id = ?', agentId);
+    // Основной чат агента получит тот же номер.
+    this.run(
+      'DELETE FROM change WHERE entity = ? AND entity_id = ?',
+      Entity.DeletedChat,
+      agentId,
+    );
   }
 
   public eraseDeleted(): boolean {
-    return withStoreErrors(() => eraseDeleted(this.database, ERASE_TIME_MS));
+    return withStoreErrors(() => this.eraser.erase(ERASE_TIME_MS));
   }
 
   public truncateLog(): boolean {
@@ -602,6 +602,11 @@ export class ChatStoreImpl extends ChatStore {
   public deleteBackup(): void {
     const file = this.database.location();
     if (file) removeBackup(file);
+  }
+
+  public close(): void {
+    this.events.complete();
+    this.database.close();
   }
 
   private inTransaction<T>(work: () => T): T {
@@ -651,6 +656,23 @@ export class ChatStoreImpl extends ChatStore {
     return Number(row?.position ?? 0);
   }
 
+  private latestMessage(chatId: string): LatestMessageDto | undefined {
+    const row = this.get(
+      `SELECT author, substr(text, 1, ${PREVIEW_LENGTH}) AS text, created_at
+       FROM item WHERE chat_id = ? AND author IS NOT NULL AND status <> ?
+       ORDER BY position DESC LIMIT 1`,
+      chatId,
+      MessageStatus.Streaming,
+    );
+    return (
+      row && {
+        author: row.author as MessageAuthor,
+        text: String(row.text),
+        createdAt: String(row.created_at),
+      }
+    );
+  }
+
   private needsAnswerPosition(chatId: string): number | null {
     const row = this.get(
       `SELECT min(position) AS position FROM item
@@ -672,8 +694,8 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   /**
-   * От законченных сообщений агента, одобрений, вопросов и неизвестной доставки
-   * зависят отметки чата.
+   * От законченных сообщений, одобрений, вопросов и неизвестной доставки зависят
+   * отметки чата и его строка в списке.
    */
   private touchItem(item: NewChatItem | ChatItemDto): void {
     const { id, chatId } = item;

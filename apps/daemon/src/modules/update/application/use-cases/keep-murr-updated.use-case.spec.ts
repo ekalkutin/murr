@@ -15,11 +15,12 @@ const HOUR_MS = 60 * MINUTE_MS;
 const latest = vi.fn<ReleaseSource['latest']>();
 const run = vi.fn<BackgroundUpdate['run']>();
 let isBusy: BehaviorSubject<boolean>;
+let isRunning: BehaviorSubject<boolean>;
 let subscription: Subscription | undefined;
 
 const start = async ({ isSupported = true, version = '1.0.0' } = {}) => {
   const updates = new KeepMurrUpdatedUseCase({ latest }, { isSupported, run });
-  subscription = updates.start(isBusy, version);
+  subscription = updates.start({ isBusy, isRunning }, version);
   await vi.advanceTimersByTimeAsync(0);
 
   return updates;
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
   isBusy = new BehaviorSubject(false);
+  isRunning = new BehaviorSubject(false);
   latest.mockResolvedValue({ version: '1.1.0', installer: '' });
   run.mockReturnValue(new Promise(() => {}));
 });
@@ -55,6 +57,30 @@ it('waits until the daemon is not busy', async () => {
   expect(updates.status.value).toBeNull();
 
   isBusy.next(false);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(run).toHaveBeenCalledOnce();
+});
+
+it('does not wait forever for an agent nobody can answer', async () => {
+  isBusy.next(true);
+  await start();
+
+  await vi.advanceTimersByTimeAsync(4 * HOUR_MS - 1);
+  expect(run).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(run).toHaveBeenCalledOnce();
+});
+
+it('never cuts a run, however long it takes', async () => {
+  isBusy.next(true);
+  isRunning.next(true);
+  await start();
+
+  await vi.advanceTimersByTimeAsync(24 * HOUR_MS);
+  expect(run).not.toHaveBeenCalled();
+
+  // Остался только вопрос без ответа или работа в фоне.
+  isRunning.next(false);
   await vi.advanceTimersByTimeAsync(0);
   expect(run).toHaveBeenCalledOnce();
 });

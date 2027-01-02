@@ -51,6 +51,12 @@ export class ProcessGroup {
     return hasEnded;
   }
 
+  /** Убивает сразу и не ждёт. */
+  public kill(): void {
+    if (isWindows()) void this.killWindowsTree();
+    else this.signal('SIGKILL');
+  }
+
   public async hasEnded(timeoutMs: number): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (this.isRunning()) {

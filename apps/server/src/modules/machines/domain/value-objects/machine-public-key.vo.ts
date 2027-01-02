@@ -1,6 +1,13 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 
+import {
+  machineAuthenticationText,
+  machineRestorationText,
+} from '@murr/contracts/server/machines';
+
 import { MachineKeyInvalid } from '../exceptions/index.js';
+
+import type { MachineId } from './machine-id.vo.js';
 
 const parseKey = (value: string): KeyObject => {
   try {
@@ -23,7 +30,32 @@ export class MachinePublicKey {
     if (this.key.asymmetricKeyType !== 'ed25519') throw new MachineKeyInvalid();
   }
 
-  public verify(text: string, signature: string): boolean {
+  /** Проверяет, что строку `nonce` этим ключом подписала машина `machineId`. */
+  public hasAuthenticated(
+    machineId: MachineId,
+    nonce: string,
+    signature: string,
+  ): boolean {
+    return this.verify(
+      machineAuthenticationText(machineId.value, nonce),
+      signature,
+    );
+  }
+
+  /** То же для запроса вернуть машину, которую сервер забыл. */
+  public hasAskedToRestore(
+    machineId: MachineId,
+    code: string,
+    accountId: string | null,
+    signature: string,
+  ): boolean {
+    return this.verify(
+      machineRestorationText(machineId.value, code, accountId),
+      signature,
+    );
+  }
+
+  private verify(text: string, signature: string): boolean {
     return verify(
       null,
       Buffer.from(text),
