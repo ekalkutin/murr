@@ -25,9 +25,12 @@
     "node-datachannel": "0.33.7",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
+    "tar-stream": "^3.3.0",
+    "yaml": "^2.9.1",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/tar-stream": "^3.1.5",
     "@types/ws": "^8.18.1",
     "rolldown": "^1.6.0",
     "vitest": "^5.1.2",

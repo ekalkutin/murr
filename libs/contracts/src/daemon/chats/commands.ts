@@ -9,6 +9,12 @@ import {
 } from './dto/mcp-server.dto.ts';
 import { memoryFileSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { questionAnswersSchema } from './dto/question-form.dto.ts';
+import {
+  skillFilePathSchema,
+  SkillLimits,
+  skillNameSchema,
+  skillSourceSchema,
+} from './dto/skill.dto.ts';
 import { ChatsLimits } from './validation.ts';
 
 export const ChatCommand = {
@@ -101,6 +107,27 @@ export const ChatCommand = {
    * them. Answered with `mcp-server-updated`.
    */
   SignOutMcpServer: 'sign-out-mcp-server',
+  /**
+   * Only the skills added here, not those of the user and of projects. Nothing
+   * about skills is saved with the chats. Answered with `skills-listed`.
+   */
+  ListSkills: 'list-skills',
+  /**
+   * The machine downloads the repository without the login of the user. Answered
+   * with `skills-found`, which has at least one skill.
+   */
+  FindSkills: 'find-skills',
+  /** What the user has to see before `install-skill`. Answered with `skill-previewed`. */
+  PreviewSkill: 'preview-skill',
+  /** Answered with `skill-file-loaded`. */
+  LoadSkillFile: 'load-skill-file',
+  /**
+   * Works from the next message in every chat of the agent. Answered with
+   * `skill-installed`, also if the agent already has this skill from this commit.
+   */
+  InstallSkill: 'install-skill',
+  /** Answered with `skill-removed`, also if there is no such skill. */
+  RemoveSkill: 'remove-skill',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -241,6 +268,38 @@ export const finishMcpSignInSchema = z.object({
 });
 export type FinishMcpSignInDto = z.infer<typeof finishMcpSignInSchema>;
 
+export const listSkillsSchema = z.object({ agentId: z.uuid() });
+
+export const findSkillsSchema = z.object({
+  /**
+   * To a repository, or to a folder or `SKILL.md` on a branch or tag. Not to a
+   * commit: GitHub also shows commits of forks there, as if they were from the
+   * repository itself.
+   */
+  link: z.string().max(SkillLimits.linkMaxLength),
+});
+
+export const previewSkillSchema = z.object({ source: skillSourceSchema });
+
+export const loadSkillFileSchema = z.object({
+  source: skillSourceSchema,
+  file: skillFilePathSchema,
+});
+export type LoadSkillFileDto = z.infer<typeof loadSkillFileSchema>;
+
+export const installSkillSchema = z.object({
+  agentId: z.uuid(),
+  /** From the preview the user has seen. */
+  source: skillSourceSchema,
+});
+export type InstallSkillDto = z.infer<typeof installSkillSchema>;
+
+export const removeSkillSchema = z.object({
+  agentId: z.uuid(),
+  name: skillNameSchema,
+});
+export type RemoveSkillDto = z.infer<typeof removeSkillSchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The same `id` with other data is rejected with `ID_TAKEN`.
@@ -338,6 +397,30 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.SignOutMcpServer),
     data: mcpServerIdSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ListSkills),
+    data: listSkillsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.FindSkills),
+    data: findSkillsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.PreviewSkill),
+    data: previewSkillSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.LoadSkillFile),
+    data: loadSkillFileSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.InstallSkill),
+    data: installSkillSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RemoveSkill),
+    data: removeSkillSchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

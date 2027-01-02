@@ -19,6 +19,12 @@ const chatIdOf = (
     case ChatCommand.StartMcpSignIn:
     case ChatCommand.FinishMcpSignIn:
     case ChatCommand.SignOutMcpServer:
+    case ChatCommand.ListSkills:
+    case ChatCommand.FindSkills:
+    case ChatCommand.PreviewSkill:
+    case ChatCommand.LoadSkillFile:
+    case ChatCommand.InstallSkill:
+    case ChatCommand.RemoveSkill:
       return null;
     case ChatCommand.StopRun:
     case ChatCommand.ContinueRun: {

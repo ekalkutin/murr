@@ -106,6 +106,12 @@ export class ChatsClient {
       case ChatEvent.McpServerRemoved:
       case ChatEvent.McpServerChecked:
       case ChatEvent.McpSignInStarted:
+      case ChatEvent.SkillsListed:
+      case ChatEvent.SkillsFound:
+      case ChatEvent.SkillPreviewed:
+      case ChatEvent.SkillFileLoaded:
+      case ChatEvent.SkillInstalled:
+      case ChatEvent.SkillRemoved:
         this.unanswered.delete(event.data.commandId);
         break;
       case ChatEvent.Snapshot:

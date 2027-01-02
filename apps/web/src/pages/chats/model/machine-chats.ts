@@ -200,6 +200,12 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
     case ChatEvent.McpServerChecked:
     case ChatEvent.McpSignInStarted:
     case ChatEvent.McpServersChanged:
+    case ChatEvent.SkillsListed:
+    case ChatEvent.SkillsFound:
+    case ChatEvent.SkillPreviewed:
+    case ChatEvent.SkillFileLoaded:
+    case ChatEvent.SkillInstalled:
+    case ChatEvent.SkillRemoved:
       return state;
   }
 };

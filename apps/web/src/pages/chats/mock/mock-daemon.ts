@@ -171,6 +171,12 @@ export class MockDaemon {
       case ChatCommand.StartMcpSignIn:
       case ChatCommand.FinishMcpSignIn:
       case ChatCommand.SignOutMcpServer:
+      case ChatCommand.ListSkills:
+      case ChatCommand.FindSkills:
+      case ChatCommand.PreviewSkill:
+      case ChatCommand.LoadSkillFile:
+      case ChatCommand.InstallSkill:
+      case ChatCommand.RemoveSkill:
         throw new Rejection(ChatsErrorCode.InvalidCommand);
     }
   }

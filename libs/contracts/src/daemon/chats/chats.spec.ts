@@ -14,6 +14,9 @@ import {
   memorySizeOf,
   protocolVersionSchema,
   saveMcpServerSchema,
+  skillFilePathSchema,
+  skillNameSchema,
+  skillSourceSchema,
 } from './index.ts';
 
 const id = '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11';
@@ -397,5 +400,58 @@ describe('MCP servers', () => {
     expect(machineIdOfMcpReturn(`?code=a&state=${state}&iss=b`)).toBe(id);
     expect(machineIdOfMcpReturn('?code=a&state=foreign')).toBe(null);
     expect(machineIdOfMcpReturn('?code=a')).toBe(null);
+  });
+});
+
+describe('skills', () => {
+  it.each(['SKILL.md', 'scripts/run me.py', 'docs/описание.md'])(
+    'takes the file %s',
+    (path) => expect(skillFilePathSchema.safeParse(path).success).toBe(true),
+  );
+
+  it.each([
+    '',
+    '/etc/passwd',
+    '../SKILL.md',
+    'a/../b',
+    'a//b',
+    './a',
+    'a/',
+    'a\\b',
+    'C:/a',
+    'a\nb',
+    'a\u202Egpj.sh',
+    'a./b',
+    'a ',
+  ])('refuses the file %j', (path) => {
+    expect(skillFilePathSchema.safeParse(path).success).toBe(false);
+  });
+
+  it.each(['..', 'PDF', 'a/b', '-a', 'a--b', '.claude', 'a'.repeat(65)])(
+    'refuses the name %s',
+    (name) => expect(skillNameSchema.safeParse(name).success).toBe(false),
+  );
+
+  it('takes only a whole commit of a repository on GitHub', () => {
+    const source = {
+      owner: 'anthropics',
+      repo: 'skills',
+      commit: 'a'.repeat(40),
+      path: '.claude/skills/pdf',
+    };
+    const isValid = (changed: object) =>
+      skillSourceSchema.safeParse({ ...source, ...changed }).success;
+
+    expect(isValid({})).toBe(true);
+    expect(isValid({ path: '' })).toBe(true);
+    for (const wrong of [
+      { commit: 'main' },
+      { commit: 'a'.repeat(7) },
+      { owner: 'evil.com/x' },
+      { repo: '..' },
+      { repo: 'a/b' },
+      { path: '../x' },
+    ])
+      expect(isValid(wrong)).toBe(false);
   });
 });

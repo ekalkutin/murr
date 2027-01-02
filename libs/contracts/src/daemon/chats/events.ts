@@ -10,6 +10,11 @@ import {
 } from './dto/mcp-server.dto.ts';
 import { memoryFileInfoSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { runSchema } from './dto/run.dto.ts';
+import {
+  foundSkillSchema,
+  installedSkillSchema,
+  skillPreviewSchema,
+} from './dto/skill.dto.ts';
 import { ChatsErrorCode } from './errors.ts';
 
 /**
@@ -48,6 +53,12 @@ export const ChatEvent = {
   McpServerRemoved: 'mcp-server-removed',
   McpServerChecked: 'mcp-server-checked',
   McpSignInStarted: 'mcp-sign-in-started',
+  SkillsListed: 'skills-listed',
+  SkillsFound: 'skills-found',
+  SkillPreviewed: 'skill-previewed',
+  SkillFileLoaded: 'skill-file-loaded',
+  SkillInstalled: 'skill-installed',
+  SkillRemoved: 'skill-removed',
 } as const;
 export type ChatEvent = (typeof ChatEvent)[keyof typeof ChatEvent];
 
@@ -136,6 +147,34 @@ export const mcpSignInStartedSchema = z.object({
   url: z.url({ protocol: /^https?$/ }),
 });
 
+export const skillsListedSchema = z.object({
+  commandId: z.uuid(),
+  /** By name. */
+  skills: z.array(installedSkillSchema),
+});
+
+export const skillsFoundSchema = z.object({
+  commandId: z.uuid(),
+  /** By path, not more than `skillsPerLinkMaxCount`. */
+  skills: z.array(foundSkillSchema).min(1),
+});
+
+export const skillPreviewedSchema = z.object({
+  commandId: z.uuid(),
+  skill: skillPreviewSchema,
+});
+
+export const skillFileLoadedSchema = z.object({
+  commandId: z.uuid(),
+  /** `null` if it is not text or is over `shownFileMaxBytes`. */
+  text: z.string().nullable(),
+});
+
+export const skillInstalledSchema = z.object({
+  commandId: z.uuid(),
+  skill: installedSkillSchema,
+});
+
 export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.ProtocolUnsupported),
@@ -212,6 +251,30 @@ export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.McpSignInStarted),
     data: mcpSignInStartedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillsListed),
+    data: skillsListedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillsFound),
+    data: skillsFoundSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillPreviewed),
+    data: skillPreviewedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillFileLoaded),
+    data: skillFileLoadedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillInstalled),
+    data: skillInstalledSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.SkillRemoved),
+    data: z.object({ commandId: z.uuid() }),
   }),
 ]);
 export type ChatEventDto = z.infer<typeof chatEventSchema>;
