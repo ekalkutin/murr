@@ -526,3 +526,25 @@ describe('the memory', () => {
     expect(session.memoryHash).toBe(memoryHash);
   });
 });
+
+it('opens the session again once the skills have changed', async () => {
+  const session = await open();
+  expect(session.isOutdated).toBe(false);
+
+  const skill = join(personalFolder, '.claude/skills/pdf');
+  mkdirSync(skill, { recursive: true });
+  expect(session.isOutdated).toBe(false);
+
+  writeFileSync(
+    join(skill, '.murr-skill.json'),
+    JSON.stringify({
+      name: 'pdf',
+      description: 'Reads PDF',
+      allowedTools: [],
+      hasHooks: false,
+      source: { owner: 'ann', repo: 'kit', commit: 'a'.repeat(40), path: '' },
+      installedAt: new Date().toISOString(),
+    }),
+  );
+  expect(session.isOutdated).toBe(true);
+});

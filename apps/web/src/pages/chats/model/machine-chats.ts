@@ -259,6 +259,12 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
     case ChatEvent.MemoryListed:
     case ChatEvent.MemoryLoaded:
     case ChatEvent.MemorySaved:
+    case ChatEvent.SkillsListed:
+    case ChatEvent.SkillsFound:
+    case ChatEvent.SkillPreviewed:
+    case ChatEvent.SkillFileLoaded:
+    case ChatEvent.SkillInstalled:
+    case ChatEvent.SkillRemoved:
       return state;
   }
 };

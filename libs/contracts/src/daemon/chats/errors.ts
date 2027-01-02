@@ -36,6 +36,26 @@ export const ChatsErrorCode = {
   MemoryFull: 'MEMORY_FULL',
   /** Something else is in place of the file or folder, for example a link. */
   MemoryUnreadable: 'MEMORY_UNREADABLE',
+  /** Not a link to a repository, folder or `SKILL.md` on github.com. */
+  SkillLinkInvalid: 'SKILL_LINK_INVALID',
+  /** No such repository, branch or tag, or the repository is private. */
+  SkillSourceNotFound: 'SKILL_SOURCE_NOT_FOUND',
+  /** GitHub did not answer as expected. Worth trying again. */
+  SkillSourceUnavailable: 'SKILL_SOURCE_UNAVAILABLE',
+  /** The repository is too large to download. */
+  SkillSourceTooLarge: 'SKILL_SOURCE_TOO_LARGE',
+  /** No usable `SKILL.md` there: it needs a name and a description. */
+  SkillNotFound: 'SKILL_NOT_FOUND',
+  /** See `SkillLimits`. */
+  SkillTooLarge: 'SKILL_TOO_LARGE',
+  /** It has links or names that could lead out of its folder or hide a file. */
+  SkillUnsafe: 'SKILL_UNSAFE',
+  /** The agent has another skill with this name, maybe its own. */
+  SkillNameTaken: 'SKILL_NAME_TAKEN',
+  /** The agent already has `skillsPerAgentMaxCount` skills. */
+  SkillsFull: 'SKILLS_FULL',
+  /** Something else is in place of the folder for skills, for example a link. */
+  SkillsUnreadable: 'SKILLS_UNREADABLE',
 } as const;
 export type ChatsErrorCode =
   (typeof ChatsErrorCode)[keyof typeof ChatsErrorCode];
