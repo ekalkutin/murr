@@ -3,17 +3,17 @@ import {
   fsyncSync,
   openSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import { ChatsBackupFailed } from './chats-database.exceptions.js';
-
-export const OWNER_ONLY_FILE = 0o600;
-
-const backupPath = (path: string): string => `${path}.backup`;
-const unfinishedPath = (path: string): string => `${path}.backup-unfinished`;
+import {
+  backupPath,
+  OWNER_ONLY_FILE,
+  removeUnfinishedBackup,
+  unfinishedBackupPath,
+} from './database-files.js';
 
 /**
  * Копия одна, новая заменяет прежнюю. То, что ещё лежит в WAL, в неё входит.
@@ -21,28 +21,23 @@ const unfinishedPath = (path: string): string => `${path}.backup-unfinished`;
  * Вызывается внутри транзакции миграции, чтобы базу никто не изменил между ними.
  * Поэтому соединение своё: `VACUUM` внутри транзакции не работает.
  */
-export const createBackup = (path: string): void => {
-  const unfinished = unfinishedPath(path);
+export const createBackup = (file: string): void => {
+  const unfinished = unfinishedBackupPath(file);
   try {
-    rmSync(unfinished, { force: true });
+    removeUnfinishedBackup(file);
     // SQLite сам создал бы файл, который могут читать другие пользователи.
     writeFileSync(unfinished, '', { mode: OWNER_ONLY_FILE });
-    copy(path, unfinished);
+    copy(file, unfinished);
     flush(unfinished);
-    renameSync(unfinished, backupPath(path));
+    renameSync(unfinished, backupPath(file));
   } catch (error) {
-    rmSync(unfinished, { force: true });
-    throw new ChatsBackupFailed(path, error);
+    removeUnfinishedBackup(file);
+    throw new ChatsBackupFailed(file, error);
   }
 };
 
-export const deleteBackup = (path: string): void => {
-  for (const file of [backupPath(path), unfinishedPath(path)])
-    rmSync(file, { force: true });
-};
-
-const copy = (path: string, target: string): void => {
-  const database = new DatabaseSync(path, { readOnly: true });
+const copy = (file: string, target: string): void => {
+  const database = new DatabaseSync(file, { readOnly: true });
   try {
     database.prepare('VACUUM INTO ?').run(target);
   } finally {
@@ -51,11 +46,11 @@ const copy = (path: string, target: string): void => {
 };
 
 /** Без этого копия могла бы не пережить отключение питания, а миграция — да. */
-const flush = (path: string): void => {
-  const file = openSync(path, 'r+');
+const flush = (file: string): void => {
+  const descriptor = openSync(file, 'r+');
   try {
-    fsyncSync(file);
+    fsyncSync(descriptor);
   } finally {
-    closeSync(file);
+    closeSync(descriptor);
   }
 };

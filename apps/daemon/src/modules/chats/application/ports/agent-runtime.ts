@@ -78,7 +78,11 @@ export abstract class AgentSession {
     formId: string,
     answers: QuestionAnswerDto[] | null,
   ): void;
-  /** Ждёт, пока завершатся все процессы: потом папку агента могут удалить. */
+  /**
+   * Завершает процессы и ждёт их конца: потом папку агента могут удалить. Если
+   * какие-то остались, бросает ошибку. Процесс, который агент запустил в своей
+   * сессии ОС (`setsid`), runtime не видит.
+   */
   public abstract close(): Promise<void>;
 }
 

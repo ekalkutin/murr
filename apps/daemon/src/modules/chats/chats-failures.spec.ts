@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { Logger } from '@nestjs/common';
+import { NEVER, startWith } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
@@ -31,8 +32,15 @@ import {
   RuntimeSessionNotFound,
   type AgentEvent,
 } from './application/ports/index.js';
-import { ChatsOfAnotherMachine } from './infrastructure/index.js';
-import { TestDaemon, type TestClient } from './testing/chats-harness.js';
+import {
+  ChatsOfAnotherMachine,
+  ChatStoreImpl,
+} from './infrastructure/index.js';
+import {
+  MACHINE_ID,
+  TestDaemon,
+  type TestClient,
+} from './testing/chats-harness.js';
 import type { FakeAgentSession } from './testing/fake-agent-runtime.js';
 
 const agentId = crypto.randomUUID();
@@ -207,6 +215,94 @@ it('gives up a change the store never accepts and frees the chat', async () => {
   expect(daemon.runtime.session.sent).toEqual(['Go on']);
 });
 
+it('never gives up the outcome that closes a run', async () => {
+  const chatId = await createChat();
+  const disk = breakDisk(new Error('constraint failed'));
+  finish();
+  await wait(60_000);
+  expect(runOf(chatId).status).toBe(RunStatus.Running);
+
+  disk.mockRestore();
+  await wait(5000);
+  expect(runOf(chatId).status).toBe(RunStatus.Failed);
+});
+
+it('closes the run when the database is busy first and broken later', async () => {
+  const chatId = await createChat();
+  const busy = breakDisk(new ChatsNotSaved(true, new Error('locked')));
+  finish();
+  busy.mockRestore();
+  const disk = breakDisk(new Error('constraint failed'));
+  await wait(60_000);
+
+  disk.mockRestore();
+  await wait(5000);
+  expect(runOf(chatId).status).toBe(RunStatus.Failed);
+});
+
+it('accepts clients only after it has interrupted the work of the last start', async () => {
+  const chatId = await createChat();
+  daemon.crash();
+  const disk = vi
+    .spyOn(ChatStoreImpl.prototype, 'write')
+    .mockImplementation(() => {
+      throw new ChatsNotSaved(false, new Error('full'));
+    });
+  daemon = new TestDaemon(path);
+  let isStarted = false;
+  void daemon.started.then(() => (isStarted = true));
+
+  await wait(60_000);
+  expect(isStarted).toBe(false);
+  expect(() => daemon.openClient()).toThrow('Start chats');
+
+  disk.mockRestore();
+  await wait(1000);
+  expect(isStarted).toBe(true);
+  expect(runOf(chatId).status).toBe(RunStatus.Interrupted);
+  daemon.openClient();
+});
+
+it('tries again when only some of the work could be interrupted', async () => {
+  const chatIds = [await createChat(), await createChat()];
+  daemon.crash();
+  const { write: save } = ChatStoreImpl.prototype;
+  let writes = 0;
+  const disk = vi
+    .spyOn(ChatStoreImpl.prototype, 'write')
+    .mockImplementation(function (this: ChatStoreImpl, work) {
+      writes += 1;
+      if (writes > 2) throw new ChatsNotSaved(true, new Error('locked'));
+      return save.call(this, work) as never;
+    });
+  daemon = new TestDaemon(path);
+  expect(daemon.startChats.isReady).toBe(false);
+
+  disk.mockRestore();
+  await wait(1000);
+
+  expect(daemon.startChats.isReady).toBe(true);
+  expect(chatIds.map((id) => runOf(id).status)).toEqual([
+    RunStatus.Interrupted,
+    RunStatus.Interrupted,
+  ]);
+});
+
+it('starts when one chat cannot be interrupted', async () => {
+  const damaged = await createChat('Damaged');
+  const kept = await createChat('Kept');
+  const other = new DatabaseSync(path);
+  other.exec(`CREATE TRIGGER broken BEFORE UPDATE ON run
+    WHEN OLD.chat_id = '${damaged}'
+    BEGIN SELECT RAISE(ABORT, 'damaged'); END`);
+  other.close();
+
+  restart();
+
+  expect(runOf(kept).status).toBe(RunStatus.Interrupted);
+  expect(runOf(damaged).status).toBe(RunStatus.Running);
+});
+
 it('keeps the agent working while another program holds the database', async () => {
   const chatId = await createChat();
   const other = new DatabaseSync(path);
@@ -254,10 +350,17 @@ it('does not show chats to another machine and lets a new one in after unpairing
     }),
   ).toBe(ChatsErrorCode.AgentNotFound);
 
+  await daemon.startChats.execute(other);
+  const ownChatId = await createChat();
+  await daemon.startChats.execute(other);
+  await expect(daemon.startChats.execute(MACHINE_ID)).rejects.toThrow(
+    'previous machine',
+  );
+
   daemon.crash();
   daemon = new TestDaemon(path, other);
   client = daemon.openClient();
-  await createChat();
+  expect(daemon.store.findChat(ownChatId)).not.toBeNull();
 });
 
 it.each([
@@ -296,15 +399,47 @@ it('finishes deleting only after every process of the chat is gone', async () =>
   await wait();
 
   let isDeleted = false;
-  const deleting = daemon.deleteAgentChats
-    .execute(agentId)
-    .then(() => (isDeleted = true));
+  const deleting = daemon.deleteAgentChats.execute(agentId).then((result) => {
+    isDeleted = true;
+    return result;
+  });
   await wait();
   expect(daemon.store.findChat(chatId)).toBeNull();
   expect(isDeleted).toBe(false);
 
   oldClosed.resolve();
-  await deleting;
+  expect(await deleting).toEqual({ areProcessesEnded: true });
+});
+
+it.each([
+  ['hangs', () => new Promise<void>(() => {})],
+  ['fails', () => Promise.reject(new Error('still running'))],
+])(
+  'tells that processes may be left when closing the runtime %s',
+  async (_, close) => {
+    await createChat();
+    daemon.runtime.session.close = close;
+    const deleting = daemon.deleteAgentChats.execute(agentId);
+    await wait(12_000);
+    expect(await deleting).toEqual({ areProcessesEnded: false });
+  },
+);
+
+it('remembers that an earlier session of a deleted chat has left processes', async () => {
+  const chatId = await createChat();
+  const old = daemon.runtime.session;
+  old.close = () => Promise.reject(new Error('still running'));
+  old.events.error(new Error('crashed'));
+  await wait();
+  say(chatId, 'Again');
+  await wait();
+
+  const deleteOther = () =>
+    daemon.deleteAgentChats.execute(crypto.randomUUID());
+  expect(await deleteOther()).toEqual({ areProcessesEnded: true });
+  expect(await daemon.deleteAgentChats.execute(agentId)).toEqual({
+    areProcessesEnded: false,
+  });
 });
 
 it('keeps nothing unsaved of a deleted chat', async () => {
@@ -492,6 +627,94 @@ it('does not remember a session that has got nothing', async () => {
   );
 });
 
+it('returns to the session of an agent that worked before sending failed', async () => {
+  openWith((session) => {
+    session.send = async () => {
+      session.events.next({
+        type: AgentEventType.Message,
+        messageId: 'a',
+        text: 'Started',
+      });
+      throw new Error('closed');
+    };
+  });
+  const chatId = await createChat();
+  expect(daemon.store.findRuntimeSessionId(chatId)).toBe('native-1');
+
+  openWith(() => {});
+  say(chatId, 'Again');
+  await wait();
+  expect(daemon.runtime.opened.at(-1)?.sessionId).toBe('native-1');
+});
+
+it('does not save a session for events that came before any message', async () => {
+  openWith((session) => {
+    session.send = () => Promise.reject(new Error('closed'));
+    Object.assign(session, {
+      events: NEVER.pipe(startWith({ type: AgentEventType.RunResumed })),
+    });
+  });
+  const chatId = await createChat();
+  expect(daemon.store.findRuntimeSessionId(chatId)).toBeNull();
+});
+
+it('treats the session as lost when the agent worked but its id is unknown', async () => {
+  const chatId = await createChat();
+  reply('Fixed');
+  const other = new DatabaseSync(path);
+  other.exec('UPDATE chat SET runtime_session_id = NULL');
+  other.close();
+  restart();
+
+  say(chatId, 'And the tests');
+  await wait();
+
+  expect(daemon.runtime.opened).toEqual([{ agentId, sessionId: null }]);
+  expect(daemon.runtime.session.sent[0]).toMatch(
+    /User: Fix the build\nYou: Fixed\n[^]*And the tests$/,
+  );
+  expect(itemsOf(chatId).at(-1)?.kind).toBe(ChatItemKind.SessionLost);
+});
+
+it('tells a new session the task after hundreds of actions', async () => {
+  const chatId = await createChat('Fix the build');
+  for (let index = 0; index < 500; index += 1)
+    emit({
+      type: AgentEventType.Action,
+      actionId: `${index}`,
+      title: `step ${index}`,
+      status: ActionStatus.Completed,
+    });
+  restart();
+  loseSession();
+  say(chatId, 'And the tests');
+  await wait();
+
+  const [sent] = daemon.runtime.session.sent;
+  expect(sent).toContain('User: Fix the build');
+  expect(sent).toContain('step 499');
+  expect(sent).not.toContain('step 300');
+  expect(sent).toContain('omitted');
+});
+
+it('tells a new session the first and the last request after a long reply', async () => {
+  const chatId = await createChat('Fix the build');
+  say(chatId, 'And the tests');
+  await wait();
+  for (let index = 0; index < 250; index += 1) reply(`part ${index}`);
+  restart();
+  loseSession();
+  say(chatId, 'Thanks');
+  await wait();
+
+  const [sent] = daemon.runtime.session.sent;
+  expect(sent).toContain('User: Fix the build');
+  expect(sent).toContain('User: And the tests');
+  expect(sent).toContain('part 249');
+  expect(sent).not.toContain('part 40\n');
+  expect(sent).toContain('omitted');
+});
+
 it('rejects another command with the id of an earlier one', async () => {
   const chatId = await createChat();
   const id = crypto.randomUUID();
@@ -648,18 +871,100 @@ const storedBytes = () =>
     .map((file) => readFileSync(join(folder, file), 'utf8'))
     .join();
 
+const nextPortion = () => new Promise(setImmediate);
+const fillChat = (chatId: string, count: number) => {
+  const other = new DatabaseSync(path);
+  other.exec(`
+    PRAGMA secure_delete = ON;
+    WITH RECURSIVE number (n) AS (
+      SELECT 1 UNION ALL SELECT n + 1 FROM number WHERE n < ${count}
+    )
+    INSERT INTO item (id, chat_id, run_id, position, kind, status, created_at, title)
+      SELECT '${chatId}-' || n, chat_id, id, 1000 + n, 'action', 'completed',
+        started_at, 'Secret step ' || n || printf('%1000s', '')
+      FROM run, number WHERE chat_id = '${chatId}'`);
+  other.close();
+};
+const countItems = () => {
+  const other = new DatabaseSync(path);
+  const row = other.prepare('SELECT count(*) AS count FROM item').get();
+  other.close();
+  return Number(row?.count);
+};
+
+it('hides a deleted chat at once, erases it in portions and goes on after a restart', async () => {
+  const chatId = await createChat();
+  const kept = await createChat('Kept', crypto.randomUUID());
+  const runId = runOf(chatId).id;
+  const itemId = itemsOf(chatId)[0]!.id;
+  const { cursor } = client;
+  fillChat(chatId, 20_000);
+
+  const deleting = daemon.deleteAgentChats.execute(agentId);
+  const stopped = expect(deleting).rejects.toThrow('stopped');
+  await nextPortion();
+  expect(client.of(ChatEvent.ChatDeleted)).toHaveLength(1);
+  expect(countItems()).toBeGreaterThan(10);
+
+  const expectHidden = () => {
+    expect(daemon.store.findChat(chatId)).toBeNull();
+    expect(daemon.store.findRun(runId)).toBeNull();
+    expect(daemon.store.findLatestRun(chatId)).toBeNull();
+    expect(daemon.store.findItem(itemId)).toBeNull();
+    expect(daemon.store.findItem(`${chatId}-1`)).toBeNull();
+    expect(itemsOf(chatId)).toEqual([]);
+    expect(daemon.store.listAgentChatIds(agentId)).toEqual([]);
+    expect(daemon.store.listUnsettledChatIds()).not.toContain(chatId);
+    expect(daemon.store.isChatIdUsed(chatId)).toBe(true);
+    const [snapshot] = daemon.openClient().of(ChatEvent.Snapshot);
+    expect(snapshot!.data.chats.map(({ id }) => id)).toEqual([kept]);
+  };
+  expectHidden();
+  const missed = daemon.openClient({ ...cursor, seq: 0 });
+  expect(missed.of(ChatEvent.ChatDeleted)).toHaveLength(1);
+  expect(
+    missed.of(ChatEvent.RunChanged).map(({ data }) => data.run.chatId),
+  ).not.toContain(chatId);
+
+  await daemon.shutDownChats.execute();
+  await stopped;
+  restart();
+  expect(countItems()).toBeGreaterThan(10);
+  expectHidden();
+  await vi.waitUntil(
+    () => countItems() === 1 && !storedBytes().includes('Secret step'),
+    { timeout: 20_000, interval: 50 },
+  );
+  expect(textsOf(kept)[0]?.[0]).toBe('Kept');
+}, 30_000);
+
+it('waits for an earlier deletion and erases its own chats too', async () => {
+  const other = crypto.randomUUID();
+  fillChat(await createChat('Secret one'), 500);
+  await createChat('Secret two', other);
+
+  const first = daemon.deleteAgentChats.execute(agentId);
+  await daemon.deleteAgentChats.execute(other);
+
+  expect(countItems()).toBe(0);
+  expect(storedBytes()).not.toContain('Secret');
+  await first;
+});
+
 it('erases deleted text once another program stops reading', async () => {
   await createChat('Secret plan');
   const other = new DatabaseSync(path);
   other.exec('BEGIN');
   other.prepare('SELECT * FROM chat').all();
 
-  await daemon.deleteAgentChats.execute(agentId);
+  const deleting = daemon.deleteAgentChats.execute(agentId);
+  await nextPortion();
   expect(storedBytes()).toContain('Secret plan');
 
   other.exec('ROLLBACK');
   other.close();
-  await wait(30_000);
+  await wait(5000);
+  await deleting;
   expect(storedBytes()).not.toContain('Secret plan');
 });
 

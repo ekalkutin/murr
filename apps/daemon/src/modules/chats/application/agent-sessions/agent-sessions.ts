@@ -18,6 +18,8 @@ export class AgentSessions {
   private readonly sessions = new Map<string, ChatSession>();
   /** Ещё не закрылись или не всё записали. */
   private readonly closing = new Set<ChatSession>();
+  /** Чаты, процессы которых runtime так и не завершил. */
+  private readonly withProcessesLeft = new Set<string>();
 
   constructor(
     private readonly store: ChatStore,
@@ -60,15 +62,19 @@ export class AgentSessions {
   }
 
   /**
-   * Закрывает сессии чатов, которых больше нет в хранилище. Завершается, когда
-   * не осталось их процессов, в том числе от прошлых сессий.
+   * Закрывает сессии чатов, которых больше нет в хранилище. Возвращает, завершил
+   * ли runtime все их процессы, в том числе от прошлых сессий.
    */
-  public async discardDeleted(): Promise<void> {
+  public async discardDeleted(): Promise<boolean> {
     const deleted = this.all().filter(
-      ({ chatId }) => !this.store.findLatestRun(chatId),
+      ({ chatId }) => !this.store.hasChat(chatId),
     );
     for (const session of deleted) session.discard();
     await Promise.all(deleted.map(({ closed }) => closed));
+
+    return [...this.withProcessesLeft].every((chatId) =>
+      this.store.hasChat(chatId),
+    );
   }
 
   /** Записывает всё, что успели агенты, прерывает их run и закрывает сессии. */
@@ -87,6 +93,9 @@ export class AgentSessions {
   private forget(session: ChatSession): void {
     this.sessions.delete(session.chatId);
     this.closing.add(session);
-    void session.closed.then(() => this.closing.delete(session));
+    void session.closed.then((areProcessesEnded) => {
+      if (!areProcessesEnded) this.withProcessesLeft.add(session.chatId);
+      this.closing.delete(session);
+    });
   }
 }

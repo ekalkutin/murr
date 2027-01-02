@@ -5,4 +5,8 @@ export {
   ChatsDatabaseTooNew,
   ChatsOfAnotherMachine,
 } from './persistence/chats-database.exceptions.js';
-export { openDatabase } from './persistence/open-database.js';
+export {
+  deleteDatabase,
+  openDatabase,
+  tryOpenDatabase,
+} from './persistence/open-database.js';

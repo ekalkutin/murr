@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,11 +24,16 @@ import {
   ChatsOfAnotherMachine,
 } from './chats-database.exceptions.js';
 import { MIGRATIONS } from './migrations.js';
-import { openDatabase } from './open-database.js';
+import {
+  deleteDatabase,
+  openDatabase,
+  tryOpenDatabase,
+} from './open-database.js';
 
+const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
 const open = (migrations?: readonly string[], file = path) =>
-  openDatabase(file, machineId, migrations);
+  openDatabase({ path: file, machineId, lock, migrations });
 
 let folder: string;
 let path: string;
@@ -156,9 +162,9 @@ it('neither opens nor changes the chats of another machine', () => {
   database.close();
 
   for (const migrations of [MIGRATIONS, migrated])
-    expect(() => openDatabase(path, crypto.randomUUID(), migrations)).toThrow(
-      ChatsOfAnotherMachine,
-    );
+    expect(() =>
+      openDatabase({ path, machineId: crypto.randomUUID(), lock, migrations }),
+    ).toThrow(ChatsOfAnotherMachine);
 
   const own = open();
   expect(count(own, 'chat')).toBe(1);
@@ -272,4 +278,142 @@ it('allows one active run in a chat', () => {
   addRun('first', 2);
   expect(() => addRun('second', 3)).toThrow('UNIQUE');
   database.close();
+});
+
+it('opens and deletes nothing without the lock', () => {
+  createStore();
+  const free = { isAcquired: false };
+  const options = { path, machineId, lock: free };
+
+  expect(() => openDatabase(options)).toThrow('DaemonLock');
+  expect(() => tryOpenDatabase(options)).toThrow('DaemonLock');
+  expect(() => deleteDatabase(path, free)).toThrow('DaemonLock');
+  expect(existsSync(path)).toBe(true);
+});
+
+it('tries again when another process holds the database', () => {
+  let isHeld = true;
+  const migrations = new Proxy(MIGRATIONS, {
+    get: (target, key) => {
+      if (key === 'length' && isHeld) {
+        isHeld = false;
+        throw Object.assign(new Error('database is locked'), { errcode: 5 });
+      }
+      return Reflect.get(target, key);
+    },
+  });
+
+  open(migrations).close();
+});
+
+const breakings: [string, () => void][] = [
+  ['newer', () => open(migrated).close()],
+  ['damaged', () => writeFileSync(path, 'damaged '.repeat(1000))],
+  ['missing', () => rmSync(path)],
+  ['without a folder', () => rmSync(dirname(path), { recursive: true })],
+];
+
+it.each(breakings)(
+  'returns the problem instead of throwing when the database is %s',
+  (name, damage) => {
+    createStore();
+    writeFileSync(`${path}.backup`, 'chats');
+    damage();
+    // На месте папки файл: создать базу негде.
+    if (name === 'without a folder') writeFileSync(dirname(path), '');
+
+    const { database, problem } = tryOpenDatabase({ path, machineId, lock });
+
+    expect(database).toBeNull();
+    expect(problem).toBeInstanceOf(Error);
+  },
+);
+
+it('opens the database when nothing is wrong', () => {
+  const { database, problem } = tryOpenDatabase({ path, machineId, lock });
+
+  expect(problem).toBeNull();
+  database?.close();
+});
+
+it.each(['missing', 'empty'])(
+  'does not start over when the database is %s but has a backup',
+  (state) => {
+    createStore();
+    open(migrated).close();
+    const backup = readFileSync(`${path}.backup`);
+    rmSync(path);
+    if (state === 'empty') writeFileSync(path, '');
+
+    expect(() => open(migrated)).toThrow(ChatsDatabaseMissing);
+
+    expect(existsSync(path)).toBe(state === 'empty');
+    expect(readFileSync(`${path}.backup`)).toEqual(backup);
+  },
+);
+
+it('restores the chats from a backup as the documentation says', () => {
+  createStore();
+  open(migrated).close();
+  for (const suffix of ['-wal', '-shm'])
+    rmSync(`${path}${suffix}`, { force: true });
+  copyFileSync(`${path}.backup`, path);
+
+  const database = open(migrated);
+
+  expect(database.prepare('SELECT id FROM deleted_agent').get()?.id).toBe(
+    'kept',
+  );
+  database.close();
+});
+
+it('deletes the chats of another machine with everything that belongs to them', () => {
+  createStore();
+  open(migrated).close();
+  for (const suffix of [
+    '-wal',
+    '-shm',
+    '.backup-unfinished',
+    '.backup-unfinished-journal',
+  ])
+    writeFileSync(`${path}${suffix}`, 'rest');
+  const settings = join(dirname(path), 'machine.json');
+  writeFileSync(settings, '{}');
+
+  deleteDatabase(path, lock);
+
+  expect(readdirSync(dirname(path))).toEqual(['machine.json']);
+  openDatabase({ path, machineId: crypto.randomUUID(), lock }).close();
+});
+
+it('keeps the files of a linked database next to the real one', () => {
+  const real = join(folder, 'disk', 'chats.db');
+  mkdirSync(dirname(real));
+  mkdirSync(dirname(path));
+  symlinkSync(real, path);
+
+  createStore();
+  open(migrated).close();
+  expect(existsSync(`${real}.backup`)).toBe(true);
+  expect(existsSync(`${path}.backup`)).toBe(false);
+
+  rmSync(real);
+  expect(() => open(migrated)).toThrow(ChatsDatabaseMissing);
+
+  deleteDatabase(path, lock);
+  expect(readdirSync(dirname(real))).toEqual([]);
+  expect(readdirSync(dirname(path))).toEqual([]);
+});
+
+it('leaves deleted chats out of the backup', () => {
+  const database = open();
+  addChat(database);
+  database.exec('UPDATE chat SET is_deleted = 1');
+  database.close();
+
+  open(migrated).close();
+
+  const backup = new DatabaseSync(`${path}.backup`);
+  expect(count(backup, 'item')).toBe(0);
+  backup.close();
 });
