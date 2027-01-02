@@ -21,7 +21,7 @@ export const MachineList: React.FC<Props> = (props) => {
   const t = useMessages('machinesPage');
 
   return (
-    <div className='overflow-y-auto px-4 py-6 md:px-6'>
+    <div className='overflow-y-auto px-4 py-6 select-none md:px-6'>
       {isStale && (
         <Notice variant='destructive' className='mx-auto mb-4 max-w-180'>
           {t('refreshFailed')}

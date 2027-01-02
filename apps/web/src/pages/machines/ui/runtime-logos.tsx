@@ -5,11 +5,9 @@ import {
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
 
+import { RUNTIME_NAMES, RuntimeLogo } from '../../../entities/machine';
 import { useMessages } from '../../../shared/i18n';
 import { runtimeState } from '../lib/runtime-state';
-import { RUNTIMES } from '../lib/runtimes';
-
-import { RuntimeLogo } from './runtime-logo';
 
 type Props = {
   runtimes: RuntimeDto[];
@@ -27,7 +25,7 @@ export const RuntimeLogos: React.FC<Props> = (props) => {
   return (
     <div className={`flex gap-2.5 pe-1.5 ${isKnown ? '' : 'opacity-50'}`}>
       {installed.map((runtime) => {
-        const { name } = RUNTIMES[runtime.kind];
+        const name = RUNTIME_NAMES[runtime.kind];
         const { text, needsAttention } = runtimeState(runtime);
 
         return (

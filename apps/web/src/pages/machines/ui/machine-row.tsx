@@ -18,7 +18,6 @@ import {
 
 import { useMessages } from '../../../shared/i18n';
 
-import { MachineMenu } from './machine-menu';
 import { MachineStatusText } from './machine-status-text';
 import { RowTile } from './row-tile';
 import { RuntimeLogos } from './runtime-logos';
@@ -32,7 +31,7 @@ type Props = {
 
 export const MachineRow: React.FC<Props> = (props) => {
   const { machine, isStale, isConnected, isExpanded } = props;
-  const { name, runtimes, version } = machine;
+  const { name, runtimes } = machine;
   const t = useMessages('machinesPage');
 
   const dotColor = () => {
@@ -53,12 +52,7 @@ export const MachineRow: React.FC<Props> = (props) => {
         />
       </RowTile>
       <ItemContent className='flex-1!'>
-        <ItemTitle className='flex-wrap items-baseline gap-x-2 gap-y-0'>
-          <span className='font-medium'>{name}</span>
-          <span className='text-[13px] text-muted-foreground tabular-nums'>
-            {version}
-          </span>
-        </ItemTitle>
+        <ItemTitle className='font-medium!'>{name}</ItemTitle>
         <ItemDescription className='relative z-1 w-fit text-[13px]'>
           <MachineStatusText machine={machine} isStale={isStale} />
         </ItemDescription>
@@ -67,23 +61,18 @@ export const MachineRow: React.FC<Props> = (props) => {
         {!isExpanded && (
           <RuntimeLogos runtimes={runtimes} isKnown={isConnected} />
         )}
-        <div className='relative z-1'>
-          <MachineMenu machine={machine} />
-        </div>
-        {runtimes.length > 0 && (
-          <CollapsibleTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon'
-                className='static text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground after:absolute after:-inset-x-4 after:inset-y-0 active:translate-none! [&>svg]:transition-[rotate] [&>svg]:duration-200 motion-reduce:[&>svg]:transition-none aria-[expanded=false]:[&>svg]:-rotate-90'
-                aria-label={t('runtimes', { name })}
-              />
-            }
-          >
-            <ChevronDownIcon />
-          </CollapsibleTrigger>
-        )}
+        <CollapsibleTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon'
+              className='static text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground after:absolute after:-inset-x-4 after:inset-y-0 active:translate-none! [&>svg]:transition-[rotate] [&>svg]:duration-200 motion-reduce:[&>svg]:transition-none aria-[expanded=false]:[&>svg]:-rotate-90'
+              aria-label={t('details', { name })}
+            />
+          }
+        >
+          <ChevronDownIcon />
+        </CollapsibleTrigger>
       </ItemActions>
     </Item>
   );

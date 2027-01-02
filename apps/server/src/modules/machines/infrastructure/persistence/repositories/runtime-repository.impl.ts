@@ -4,6 +4,7 @@ import {
   Database,
   restoreAggregate,
 } from '../../../../../shared/database/index.js';
+import type { RuntimeId } from '../../../../../shared/kernel/index.js';
 import { RuntimeRepository } from '../../../application/ports/index.js';
 import { Runtime } from '../../../domain/entities/index.js';
 import type { MachineId } from '../../../domain/value-objects/index.js';
@@ -27,6 +28,14 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
       },
       update: { status, version },
     });
+  }
+
+  public override async findById(id: RuntimeId): Promise<Runtime | null> {
+    const row = await this.database.reader.orm.machines.Runtime.where({
+      id: id.value,
+    }).first();
+
+    return row ? restoreAggregate(() => Runtime.reconstitute(row)) : null;
   }
 
   public override async findByMachines(ids: MachineId[]): Promise<Runtime[]> {

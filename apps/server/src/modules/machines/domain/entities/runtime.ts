@@ -5,8 +5,8 @@ import {
   type RuntimeStatus,
 } from '@murr/contracts/server/machines';
 
-import { Aggregate } from '../../../../shared/kernel/index.js';
-import { MachineId, RuntimeId } from '../value-objects/index.js';
+import { Aggregate, RuntimeId } from '../../../../shared/kernel/index.js';
+import { MachineId } from '../value-objects/index.js';
 
 type CreateProps = Readonly<{
   machineId: MachineId;

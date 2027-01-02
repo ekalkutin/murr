@@ -1,3 +1,4 @@
+import { AgentsLimits } from '@murr/contracts/server/agents';
 import type { ApiErrorDto } from '@murr/contracts/server/errors';
 import { IdentityLimits } from '@murr/contracts/server/identity';
 
@@ -5,7 +6,7 @@ import { useMessages } from '../i18n';
 
 import type { ErrorKey } from './error-key';
 
-const limits = { identity: IdentityLimits };
+const limits = { identity: IdentityLimits, agents: AgentsLimits };
 const unknownKey: ErrorKey = 'common.invalidValue';
 
 export type FormError = {

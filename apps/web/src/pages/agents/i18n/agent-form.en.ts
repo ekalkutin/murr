@@ -1,0 +1,81 @@
+export default {
+  newTitle: 'New agent',
+  editTitle: 'Edit agent',
+  cancel: 'Cancel',
+  color: 'Avatar color',
+  face: 'Avatar face',
+  faceOption: 'Face {{number}}',
+  colors: {
+    rouge: 'Red',
+    orange: 'Orange',
+    ambre: 'Amber',
+    vert: 'Green',
+    turquoise: 'Turquoise',
+    bleu: 'Blue',
+    violet: 'Violet',
+    rose: 'Pink',
+    brun: 'Brown',
+    gris: 'Gray',
+  },
+  uploadImage: 'Upload your own',
+  replaceImage: 'Replace',
+  name: 'Name',
+  nameHint: 'You will call the agent by this name in chats: @{{name}}',
+  nameExample: 'Kitty',
+  description: 'Description',
+  descriptionPlaceholder: 'Who it is and what it is for, like “reviews code”',
+  instructions: 'Instructions',
+  optional: 'optional',
+  instructionsPlaceholder:
+    'How the agent works and talks, what it may and may not do',
+  runtime: 'Runtime',
+  chooseRuntime: 'Choose',
+  offline: '{{name}} · offline',
+  runtimeOutdated: 'Outdated',
+  runtimeSignedOut: 'Signed out',
+  runtimeFailed: 'Couldn’t check',
+  runtimeNotInstalled: 'Not installed',
+  noRuntimes: 'No machine with Claude Code or Codex',
+  openMachines: 'Open machines',
+  create: 'Create agent',
+  save: 'Save',
+  templates: 'Or start with an example',
+  templateTexts: {
+    reviewer: {
+      name: 'Reviewer',
+      description: 'Finds bugs in changes before they are merged',
+      instructions:
+        'Review changes like a careful colleague. Look for mistakes in logic, security and data handling first, then everything else. For each finding give the file, the line and a case where the code breaks. Don’t nitpick style, and don’t change the code yourself until asked.',
+    },
+    debugger: {
+      name: 'Detective',
+      description: 'Finds the cause of a bug instead of hiding it',
+      instructions:
+        'Reproduce the bug first, then find its cause and show the evidence. Don’t suggest a fix until the cause is confirmed. Fix it with the smallest change and add a test that fails without it.',
+    },
+    tester: {
+      name: 'Tester',
+      description: 'Writes tests for what really breaks',
+      instructions:
+        'Test behavior, not the structure of the code. Start with boundaries, errors and concurrent actions. Follow the test style the project already has. Run the tests when you finish and report honestly what failed.',
+    },
+    researcher: {
+      name: 'Researcher',
+      description: 'Studies a question and compares the options',
+      instructions:
+        'Look for answers in primary sources: documentation, code and specifications. Separate facts from assumptions and give links. Start with the conclusion, then explain how the options differ and what you couldn’t verify.',
+    },
+    writer: {
+      name: 'Editor',
+      description: 'Makes texts shorter and clearer',
+      instructions:
+        'Write simply and briefly. Keep the meaning and the author’s voice, remove jargon and repetition. Don’t make up facts: if something is missing, ask. Along with the text, briefly explain the main edits.',
+    },
+    planner: {
+      name: 'Planner',
+      description: 'Breaks a big task into clear steps',
+      instructions:
+        'Find out the goal and the limits first, and study what already exists. Suggest a plan of small steps, each of which can be checked. Name the risks and the decisions a person has to make. Don’t start working until the plan is approved.',
+    },
+  },
+};

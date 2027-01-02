@@ -33,8 +33,9 @@ export default {
   install: 'Install',
   update: 'Update',
   signIn: 'Sign in',
-  actions: 'Actions for {{name}}',
+  details: 'Details of “{{name}}”',
   unpair: 'Unpair',
   unpairTitle: 'Unpair “{{name}}”?',
-  unpairDescription: 'To bring the machine back, you will need a new code.',
+  unpairDescription:
+    'Its agents will stay but won’t be able to work. To bring the machine back, you will need a new code.',
 };

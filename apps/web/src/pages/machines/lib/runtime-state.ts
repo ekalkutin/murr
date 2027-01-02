@@ -3,11 +3,12 @@ import {
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
 
-import { RUNTIMES } from './runtimes';
+import { RUNTIME_COMMANDS } from './runtime-commands';
 
 /** What the row says and which command helps, the keys are messages. */
 export const runtimeState = ({ kind, status }: RuntimeDto) => {
-  const { installCommand, signInCommand, updateCommand } = RUNTIMES[kind];
+  const { installCommand, signInCommand, updateCommand } =
+    RUNTIME_COMMANDS[kind];
 
   switch (status) {
     case RuntimeStatus.Ready:

@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+
+import { MachinesModule } from '../machines/index.js';
+
+import { APPLICATION_PROVIDERS } from './application/index.js';
+import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
+import { PRESENTATION_CONTROLLERS } from './presentation/index.js';
+
+@Module({
+  imports: [MachinesModule],
+  controllers: PRESENTATION_CONTROLLERS,
+  providers: [...APPLICATION_PROVIDERS, ...INFRASTRUCTURE_PROVIDERS],
+})
+export class AgentsModule {}

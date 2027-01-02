@@ -3,6 +3,8 @@ export const Routes = {
   SignIn: '/sign-in',
   SignUp: '/sign-up',
   Agents: '/agents',
+  NewAgent: '/agents/new',
+  EditAgent: '/agents/:agentId/edit',
   Machines: '/machines',
   Settings: '/settings',
   GeneralSettings: '/settings/general',

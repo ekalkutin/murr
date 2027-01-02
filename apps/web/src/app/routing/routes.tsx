@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, type RouteObject } from 'react-router';
 
-import { AgentsPage } from '../../pages/agents';
+import { AgentsPage, EditAgentPage, NewAgentPage } from '../../pages/agents';
 import { AuthMode, AuthPage } from '../../pages/auth';
 import { ErrorPage } from '../../pages/error';
 import { MachinesPage } from '../../pages/machines';
@@ -44,6 +44,8 @@ export const routes: RouteObject[] = [
             Component: AppShell,
             children: [
               { path: Routes.Agents, Component: AgentsPage },
+              { path: Routes.NewAgent, Component: NewAgentPage },
+              { path: Routes.EditAgent, Component: EditAgentPage },
               { path: Routes.Machines, Component: MachinesPage },
               {
                 path: Routes.Settings,

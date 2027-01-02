@@ -29,4 +29,20 @@ export default {
   machines: {
     machineNotFound: 'This machine is already unpaired.',
   },
+  agents: {
+    agentNotFound: 'This agent is already deleted.',
+    nameRequired: 'Enter a name.',
+    nameTooLong: 'Use no more than {{agents.nameMaxLength}} characters.',
+    nameInvalid: 'Use letters and numbers, with “-” or “_” between them.',
+    nameTaken: 'You already have an agent with this name.',
+    descriptionRequired: 'Describe who this agent is and what it is for.',
+    descriptionTooLong:
+      'Use no more than {{agents.descriptionMaxLength}} characters.',
+    instructionsTooLong:
+      'Use no more than {{agents.instructionsMaxLength}} characters.',
+    runtimeRequired: 'Choose a runtime.',
+    runtimeNotFound: 'This runtime is no longer available. Choose another one.',
+    avatarImageNotFound: 'This image was already replaced. Choose another one.',
+    avatarImageInvalid: 'Couldn’t read this image. Choose another one.',
+  },
 } satisfies Texts;

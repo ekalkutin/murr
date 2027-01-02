@@ -35,8 +35,9 @@ export default {
   install: 'Установить',
   update: 'Обновить',
   signIn: 'Войти',
-  actions: 'Действия с {{name}}',
+  details: 'Подробности о «{{name}}»',
   unpair: 'Отвязать',
   unpairTitle: 'Отвязать «{{name}}»?',
-  unpairDescription: 'Чтобы вернуть машину, понадобится новый код.',
+  unpairDescription:
+    'Её агенты останутся, но работать не смогут. Чтобы вернуть машину, понадобится новый код.',
 } satisfies typeof en;

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
+import { CheckRuntimeOwnerUseCase } from './application/use-cases/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
 import {
   PRESENTATION_CONTROLLERS,
@@ -14,5 +15,6 @@ import {
     ...INFRASTRUCTURE_PROVIDERS,
     ...PRESENTATION_PROVIDERS,
   ],
+  exports: [CheckRuntimeOwnerUseCase],
 })
 export class MachinesModule {}

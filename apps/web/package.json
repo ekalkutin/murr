@@ -16,6 +16,7 @@
     "@murr/platform": "workspace:*",
     "@murr/ui": "workspace:*",
     "@reduxjs/toolkit": "^2.17.0",
+    "bloub-react": "1.0.1",
     "i18next": "^27.2.17",
     "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",

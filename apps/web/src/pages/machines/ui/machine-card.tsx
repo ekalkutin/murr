@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 
 import {
   MachineStatus,
@@ -9,10 +9,12 @@ import {
   CollapsibleContent,
 } from '@murr/ui/primitives/collapsible';
 import { ItemGroup } from '@murr/ui/primitives/item';
+import { Separator } from '@murr/ui/primitives/separator';
 
 import { useMessages } from '../../../shared/i18n';
 import { useExpanded } from '../lib/use-expanded';
 
+import { MachineFooter } from './machine-footer';
 import { MachineRow } from './machine-row';
 import { RuntimeRow } from './runtime-row';
 
@@ -37,23 +39,32 @@ export const MachineCard: React.FC<Props> = (props) => {
           isConnected={isConnected}
           isExpanded={isExpanded}
         />
-        {runtimes.length > 0 && (
-          <CollapsibleContent className='-mx-4 h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none'>
-            <div
-              role='list'
-              aria-label={t('runtimes', { name })}
-              className='mx-4 border-t border-border py-1'
-            >
-              {runtimes.map((runtime) => (
-                <RuntimeRow
-                  key={runtime.id}
-                  runtime={runtime}
-                  isKnown={isConnected}
-                />
-              ))}
+        <CollapsibleContent className='-mx-4 h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none'>
+          <div className='px-4'>
+            {runtimes.length > 0 && (
+              <React.Fragment>
+                <Separator />
+                <div
+                  role='list'
+                  aria-label={t('runtimes', { name })}
+                  className='py-1'
+                >
+                  {runtimes.map((runtime) => (
+                    <RuntimeRow
+                      key={runtime.id}
+                      runtime={runtime}
+                      isKnown={isConnected}
+                    />
+                  ))}
+                </div>
+              </React.Fragment>
+            )}
+            <Separator />
+            <div className='py-1'>
+              <MachineFooter machine={machine} />
             </div>
-          </CollapsibleContent>
-        )}
+          </div>
+        </CollapsibleContent>
       </ItemGroup>
     </Collapsible>
   );

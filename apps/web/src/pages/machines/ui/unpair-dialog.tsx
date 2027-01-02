@@ -17,7 +17,7 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { errorKey, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
-import { useUnpairMachineMutation } from '../api/machines-api';
+import { useUnpairMachineMutation } from '../api/pairing-api';
 
 type Props = {
   machine: MachineDto;

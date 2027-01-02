@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { MachineDto } from '@murr/contracts/server/machines';
 
-import { useCreatePairingCodeMutation } from '../api/machines-api';
+import { useCreatePairingCodeMutation } from '../api/pairing-api';
 
 /** Gives out a code and finds the machine that appears while it is open. */
 export const usePairing = (machines: MachineDto[]) => {

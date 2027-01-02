@@ -1,3 +1,4 @@
+export { CheckRuntimeOwnerUseCase } from './check-runtime-owner.use-case.js';
 export {
   ConnectMachineUseCase,
   ConnectResult,

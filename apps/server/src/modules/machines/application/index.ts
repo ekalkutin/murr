@@ -1,6 +1,7 @@
 import type { Provider } from '@nestjs/common';
 
 import {
+  CheckRuntimeOwnerUseCase,
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,
   DisconnectMachineUseCase,
@@ -14,6 +15,7 @@ import {
 } from './use-cases/index.js';
 
 export const APPLICATION_PROVIDERS: Provider[] = [
+  CheckRuntimeOwnerUseCase,
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,
   DisconnectMachineUseCase,

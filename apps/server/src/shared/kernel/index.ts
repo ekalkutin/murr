@@ -5,5 +5,6 @@ export * from './domain/account-id.vo.js';
 export * from './domain/aggregate.js';
 export * from './domain/domain.exception.js';
 export * from './domain/entity-id.js';
+export * from './domain/runtime-id.vo.js';
 export * from './exception-kind.js';
 export * from './infrastructure/infrastructure.exception.js';

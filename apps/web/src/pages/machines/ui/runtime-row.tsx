@@ -11,12 +11,11 @@ import {
   ItemTitle,
 } from '@murr/ui/primitives/item';
 
+import { RUNTIME_NAMES, RuntimeLogo } from '../../../entities/machine';
 import { useMessages } from '../../../shared/i18n';
 import { runtimeState } from '../lib/runtime-state';
-import { RUNTIMES } from '../lib/runtimes';
 
 import { CommandPopover } from './command-popover';
-import { RuntimeLogo } from './runtime-logo';
 
 type Props = {
   runtime: RuntimeDto;
@@ -27,14 +26,14 @@ type Props = {
 export const RuntimeRow: React.FC<Props> = (props) => {
   const { runtime, isKnown } = props;
   const { kind, version } = runtime;
-  const { name } = RUNTIMES[kind];
+  const name = RUNTIME_NAMES[kind];
   const { text, needsAttention, fix } = runtimeState(runtime);
   const t = useMessages('machinesPage');
 
   return (
-    <Item role='listitem' size='sm'>
+    <Item role='listitem' size='sm' className='gap-x-4!'>
       <ItemMedia
-        className={`translate-y-0! self-center! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
+        className={`w-9 translate-y-0! self-center! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
       >
         <RuntimeLogo kind={kind} />
       </ItemMedia>

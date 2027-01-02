@@ -5,4 +5,8 @@ export const agentsNamespaces = {
     en: () => import('./agents-page.en'),
     ru: () => import('./agents-page.ru'),
   },
+  agentForm: {
+    en: () => import('./agent-form.en'),
+    ru: () => import('./agent-form.ru'),
+  },
 } satisfies NamespaceRegistry;

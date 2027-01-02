@@ -1,4 +1,8 @@
 import {
+  AgentsErrorCode,
+  type AgentsValidation,
+} from '@murr/contracts/server/agents';
+import {
   IdentityErrorCode,
   type IdentityValidation,
 } from '@murr/contracts/server/identity';
@@ -12,17 +16,25 @@ type DaemonErrorCode =
   | typeof MachinesErrorCode.MachineKeyInvalid;
 
 export type ServerErrorCode =
-  IdentityErrorCode | Exclude<MachinesErrorCode, DaemonErrorCode>;
+  | IdentityErrorCode
+  | Exclude<MachinesErrorCode, DaemonErrorCode>
+  | AgentsErrorCode;
 
 const keyByCode = {
   [IdentityErrorCode.Unauthenticated]: 'identity.unauthenticated',
   [IdentityErrorCode.InvalidCredentials]: 'identity.invalidCredentials',
   [IdentityErrorCode.EmailAlreadyTaken]: 'identity.emailAlreadyTaken',
   [MachinesErrorCode.MachineNotFound]: 'machines.machineNotFound',
+  [AgentsErrorCode.AgentNotFound]: 'agents.agentNotFound',
+  [AgentsErrorCode.AgentNameTaken]: 'agents.nameTaken',
+  [AgentsErrorCode.RuntimeNotFound]: 'agents.runtimeNotFound',
+  [AgentsErrorCode.AvatarImageInvalid]: 'agents.avatarImageInvalid',
+  [AgentsErrorCode.AvatarImageNotFound]: 'agents.avatarImageNotFound',
 } as const satisfies Record<ServerErrorCode, string>;
 
 export type ErrorKey =
   | IdentityValidation
+  | AgentsValidation
   | (typeof keyByCode)[ServerErrorCode]
   | `common.${ErrorKind | 'invalidValue'}`;
 

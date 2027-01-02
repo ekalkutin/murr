@@ -20,4 +20,19 @@ export default {
   machines: {
     machineNotFound: 'Эта машина уже отвязана.',
   },
+  agents: {
+    agentNotFound: 'Этого агента уже удалили.',
+    nameRequired: 'Введите имя.',
+    nameTooLong: 'Не длиннее {{agents.nameMaxLength}} символов.',
+    nameInvalid: 'Только буквы и цифры, между ними можно «-» и «_».',
+    nameTaken: 'Агент с таким именем уже есть.',
+    descriptionRequired: 'Опишите, кто этот агент и для чего он.',
+    descriptionTooLong: 'Не длиннее {{agents.descriptionMaxLength}} символов.',
+    instructionsTooLong:
+      'Не длиннее {{agents.instructionsMaxLength}} символов.',
+    runtimeRequired: 'Выберите runtime.',
+    runtimeNotFound: 'Этот runtime больше не доступен. Выберите другой.',
+    avatarImageNotFound: 'Это изображение уже заменили. Выберите другое.',
+    avatarImageInvalid: 'Не удалось прочитать изображение. Выберите другое.',
+  },
 } satisfies typeof en;

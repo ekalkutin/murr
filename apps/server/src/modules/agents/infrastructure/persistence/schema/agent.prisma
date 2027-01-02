@@ -1,0 +1,21 @@
+// use prisma-8
+
+namespace agents {
+  model Agent {
+    id           Uuid              @id @onCreate(uuid(7))
+    ownerId      Uuid
+    name         String
+    nameKey      String
+    description  String
+    instructions String
+    avatar       Json
+    runtimeId    Uuid?
+    createdAt    DateTime          @default(now())
+    avatarImage  AvatarImage?
+    owner        identity.Account  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+    runtime      machines.Runtime? @relation(fields: [runtimeId], references: [id], onDelete: SetNull)
+
+    @@unique([ownerId, nameKey])
+    @@map("agent")
+  }
+}
