@@ -10,6 +10,7 @@ import {
   merge,
   mergeMap,
   Observable,
+  race,
   retry,
   Subject,
   timer,
@@ -29,6 +30,11 @@ const CHECK_INTERVAL_MS = 6 * 60 * MINUTE_MS;
 const CHECK_RETRY = { count: 5, delay: MINUTE_MS };
 /** При несовпадении протокола daemon просит обновление раз в минуту. */
 const PAUSE_AFTER_FAILURE_MS = 60 * MINUTE_MS;
+/**
+ * Дольше не ждём: со старым протоколом сервер daemon не пустит, и на вопрос
+ * агента, которого мы ждём, никто не ответит.
+ */
+const BUSY_LIMIT_MS = 4 * 60 * MINUTE_MS;
 
 @Injectable()
 export class KeepMurrUpdatedUseCase {
@@ -71,7 +77,9 @@ export class KeepMurrUpdatedUseCase {
 
     return this.latestRelease().pipe(
       filter(({ version }) => isNewerVersion(version, currentVersion)),
-      delayWhen(() => isBusy.pipe(filter((busy) => !busy))),
+      delayWhen(() =>
+        race(isBusy.pipe(filter((busy) => !busy)), timer(BUSY_LIMIT_MS)),
+      ),
       mergeMap(async ({ version }) => {
         if (this.background.isSupported) await this.updateTo(version);
         else this.announce(version);

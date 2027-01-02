@@ -28,13 +28,18 @@ export class DeleteAgentChatsUseCase {
    */
   public async execute(agentId: string): Promise<DeletionResult> {
     // Сначала копия: после сбоя посередине удалённые чаты остались бы в ней.
-    if (this.store.listAgentChatIds(agentId).length) this.store.deleteBackup();
+    const hasChats =
+      this.store.listAgentChatIds(agentId).length > 0 ||
+      this.store.hasUnerasedChats(agentId);
+    if (hasChats) this.store.deleteBackup();
     this.store.write(() => this.store.deleteAgent(agentId));
 
     const [areProcessesEnded] = await Promise.all([
       this.sessions.discardDeleted(),
       this.eraseDeletedChats.execute(),
     ]);
+    if (this.store.hasUnerasedChats(agentId))
+      throw new Error(`Some chats of agent ${agentId} could not be erased`);
     return { areProcessesEnded };
   }
 }

@@ -4,6 +4,7 @@ import type {
   QuestionAnswerDto,
   QuestionDto,
 } from '@murr/contracts/daemon/chats';
+import type { PermissionMode } from '@murr/contracts/server/agents';
 
 export const RuntimeSessionEventType = {
   RunStarted: 'run-started',
@@ -125,6 +126,11 @@ export abstract class RuntimeSession {
     formId: string,
     answers: readonly QuestionAnswerDto[] | null,
   ): void;
+  /**
+   * Действует сразу, даже посреди работы. Бросает ошибку, если агент продолжил бы
+   * работать без вопросов, хотя просили спрашивать.
+   */
+  public abstract setPermissionMode(mode: PermissionMode): Promise<void>;
   /** Бросает ошибку, если процессы runtime не завершились. */
   public abstract close(): Promise<void>;
 }

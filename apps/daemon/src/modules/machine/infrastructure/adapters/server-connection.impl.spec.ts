@@ -3,7 +3,12 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { Logger } from '@nestjs/common';
-import { BehaviorSubject, ReplaySubject, type Subscription } from 'rxjs';
+import {
+  BehaviorSubject,
+  ReplaySubject,
+  Subject,
+  type Subscription,
+} from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
@@ -25,6 +30,7 @@ import {
   MachineConnectedElsewhere,
   MachineUnpaired,
 } from '../../application/exceptions/index.js';
+import type { ConnectOptions } from '../../application/ports/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import { ConnectionLost } from '../connection/connection-lost.exception.js';
@@ -64,9 +70,14 @@ afterEach(() => {
   server.close();
 });
 
+const onAgents = vi.fn<ConnectOptions['onAgents']>();
+const deletedAgents = new Subject<string>();
+
 const options = () => ({
   updateStatus,
   runtimes,
+  onAgents,
+  deletedAgents,
   onUpdateRuntime,
   onUnsupportedProtocol,
 });
@@ -171,6 +182,23 @@ it('keeps trying while the server is unreachable', async () => {
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('takes the agents from the server and tells when one is gone', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const agentId = crypto.randomUUID();
+  const agents = { agents: [], deletedAgentIds: [agentId], projectFolders: [] };
+  send(socket, { event: ServerEvent.Agents, data: agents });
+  await vi.waitFor(() => expect(onAgents).toHaveBeenCalledWith(agents));
+
+  const confirmation = receive(socket);
+  deletedAgents.next(agentId);
+
+  expect(await confirmation).toEqual({
+    event: DaemonEvent.ConfirmAgentDeleted,
+    data: { agentId },
+  });
 });
 
 it('asks for an update after a protocol mismatch', async () => {

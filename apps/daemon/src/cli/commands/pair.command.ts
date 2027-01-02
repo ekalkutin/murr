@@ -74,7 +74,8 @@ export class PairCommand extends CommandRunner {
 
   @Option({
     flags: '--replace',
-    description: 'drop the previous pairing',
+    description:
+      'drop the previous pairing and delete its chats on this machine',
     defaultValue: false,
   })
   public parseReplace(): boolean {

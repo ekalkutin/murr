@@ -25,6 +25,7 @@ export class CodexLauncher extends AcpLauncher {
       [PermissionMode.Ask]: 'read-only',
       [PermissionMode.Auto]: 'agent',
     },
+    appliesModeToNextRun: true,
     setup: {
       mcpServers: [
         {

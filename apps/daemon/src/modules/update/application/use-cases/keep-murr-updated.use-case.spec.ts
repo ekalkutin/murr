@@ -59,6 +59,16 @@ it('waits until the daemon is not busy', async () => {
   expect(run).toHaveBeenCalledOnce();
 });
 
+it('does not wait forever for an agent nobody can answer', async () => {
+  isBusy.next(true);
+  await start();
+
+  await vi.advanceTimersByTimeAsync(4 * HOUR_MS - 1);
+  expect(run).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(run).toHaveBeenCalledOnce();
+});
+
 it('finds a version released later', async () => {
   latest.mockResolvedValueOnce({ version: '1.0.0', installer: '' });
   await start();

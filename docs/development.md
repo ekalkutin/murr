@@ -47,9 +47,23 @@ pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
 pnpm --filter @murr/daemon daemon start
 ```
 
-Поговорить с runtime в текущей папке, без сервера и привязки: `node apps/daemon/build/murr.js chat claude-code` или `chat codex`. Сессию продолжает `--resume <id>`.
+Поговорить с runtime в текущей папке, без чатов, сервера и привязки: `node apps/daemon/build/murr.js chat claude-code` или `chat codex`. Сессию продолжает `--resume <id>`.
 
 В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
+
+### Чаты без Web
+
+Пока Web к ним не подключён, с чатами работающего daemon можно говорить через файл сокета. Каждая строка — команда или событие из [@murr/contracts/daemon/chats](../libs/contracts/src/daemon/chats) в JSON:
+
+```sh
+MURR_CHATS_SOCKET=/tmp/murr.sock pnpm --filter @murr/daemon daemon start
+nc -U /tmp/murr.sock
+{"id":"0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11","command":"subscribe","data":{"protocolVersion":1,"cursor":null}}
+```
+
+Путь должен быть короче 108 символов. Сокет открывает только эта переменная, доступ к нему есть только у вашего пользователя.
+
+Чтобы проверка не задела ваши данные, задайте свои `MURR_HOME`, `XDG_DATA_HOME` и `HOME`: личные папки агентов лежат в `~/Murr`.
 
 ### Обновление ACP-адаптеров
 

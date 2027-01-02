@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
 import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
+import type { PermissionMode } from '@murr/contracts/server/agents';
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import { RuntimeUpdatingException } from '../exceptions/index.js';
@@ -98,6 +99,10 @@ export class GuardedSession extends RuntimeSession {
     answers: readonly QuestionAnswerDto[] | null,
   ): void {
     this.session.answerQuestions(formId, answers);
+  }
+
+  public override setPermissionMode(mode: PermissionMode): Promise<void> {
+    return this.session.setPermissionMode(mode);
   }
 
   public override close(): Promise<void> {

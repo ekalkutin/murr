@@ -1,7 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { fromEvent, lastValueFrom, takeUntil } from 'rxjs';
+import { setTimeout as wait } from 'node:timers/promises';
 
+import { Injectable, Logger } from '@nestjs/common';
 import {
+  combineLatest,
+  fromEvent,
+  lastValueFrom,
+  map,
+  Subject,
+  takeUntil,
+} from 'rxjs';
+
+import type { MachineAgentsDto } from '@murr/contracts/server/machines';
+
+import { KnownAgents } from '../../../agents/index.js';
+import { Chats, LocalClients } from '../../../chats/index.js';
+import {
+  OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,
 } from '../../../runtime/index.js';
@@ -14,9 +28,13 @@ import {
 } from '../exceptions/index.js';
 import { DaemonLock, PairingStore, ServerConnection } from '../ports/index.js';
 
+/** Чаты отвязанной машины нельзя оставить, а ключ нужен, чтобы повторить. */
+const DELETION_RETRY_MS = 5_000;
+
 @Injectable()
 export class KeepMachineOnlineUseCase {
   private readonly logger = new Logger('Daemon');
+  private readonly deletedAgents = new Subject<string>();
 
   constructor(
     private readonly pairingStore: PairingStore,
@@ -25,6 +43,10 @@ export class KeepMachineOnlineUseCase {
     private readonly updates: KeepMurrUpdatedUseCase,
     private readonly watchRuntimes: WatchRuntimesUseCase,
     private readonly updateRuntime: UpdateRuntimeUseCase,
+    private readonly openRuntimeSession: OpenRuntimeSessionUseCase,
+    private readonly agents: KnownAgents,
+    private readonly chats: Chats,
+    private readonly localClients: LocalClients,
   ) {}
 
   public async execute(stop: AbortSignal): Promise<void> {
@@ -32,14 +54,20 @@ export class KeepMachineOnlineUseCase {
     if (!machine) throw new MachineNotPaired();
 
     await this.lock.acquire();
-    const background = this.updates.start(this.updateRuntime.isUpdating);
+    const isBusy = combineLatest([
+      this.updateRuntime.isUpdating,
+      this.openRuntimeSession.isWorking,
+    ]).pipe(map((reasons) => reasons.includes(true)));
+    const background = this.updates.start(isBusy);
     background.add(this.watchRuntimes.start());
     try {
+      await this.localClients.start();
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
     } finally {
       background.unsubscribe();
-      await this.updateRuntime.stop();
+      await this.localClients.stop();
+      await Promise.all([this.chats.close(), this.updateRuntime.stop()]);
       await this.lock.release();
     }
   }
@@ -49,13 +77,15 @@ export class KeepMachineOnlineUseCase {
     machine: Machine,
     stop: AbortSignal,
   ): Promise<Machine | null> {
+    this.chats.open(machine.id, this.lock);
     try {
       await this.stayConnected(machine, stop);
       return null;
     } catch (error) {
-      if (error instanceof MachineUnpaired)
+      if (error instanceof MachineUnpaired) {
+        if (!(await this.deleteChats(stop))) return null;
         await this.pairingStore.delete(machine);
-      else if (!(error instanceof MachineConnectedElsewhere)) throw error;
+      } else if (!(error instanceof MachineConnectedElsewhere)) throw error;
     }
 
     const current = await this.pairingStore.load();
@@ -70,7 +100,39 @@ export class KeepMachineOnlineUseCase {
       );
       return null;
     }
-    return current;
+    // Её заменили через `--replace`, и чаты прежней привязки больше не нужны.
+    return (await this.deleteChats(stop)) ? current : null;
+  }
+
+  /**
+   * Возвращает `false`, если daemon остановили раньше. Тогда ключ остаётся, и
+   * следующий запуск снова узнает об отвязке.
+   */
+  private async deleteChats(stop: AbortSignal): Promise<boolean> {
+    for (;;)
+      try {
+        await this.chats.deleteAll(this.lock);
+        this.agents.replace([]);
+        return true;
+      } catch (error) {
+        this.logger.error('Could not delete the chats of this machine', error);
+        await wait(DELETION_RETRY_MS, undefined, { signal: stop }).catch(
+          () => {},
+        );
+        if (stop.aborted) return false;
+      }
+  }
+
+  private syncAgents({
+    agents,
+    deletedAgentIds,
+    projectFolders,
+  }: MachineAgentsDto): void {
+    this.agents.replace(agents, projectFolders);
+    for (const id of deletedAgentIds)
+      void this.chats.deleteAgent(id).then((isDeleted) => {
+        if (isDeleted) this.deletedAgents.next(id);
+      });
   }
 
   private async stayConnected(
@@ -81,6 +143,8 @@ export class KeepMachineOnlineUseCase {
       .connect(machine, {
         updateStatus: this.updates.status,
         runtimes: this.watchRuntimes.runtimes,
+        onAgents: (agents) => this.syncAgents(agents),
+        deletedAgents: this.deletedAgents,
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })

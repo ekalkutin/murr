@@ -4,7 +4,7 @@
  */
 export const MIGRATIONS: readonly string[] = [
   `
-  -- Чьи это чаты. Строка одна, после отвязки машины её нет.
+  -- Чьи это чаты. Строка одна.
   CREATE TABLE machine (
     id TEXT PRIMARY KEY
   ) STRICT;
@@ -66,6 +66,8 @@ export const MIGRATIONS: readonly string[] = [
     WHERE status IN ('pending', 'running', 'streaming');
   CREATE INDEX item_of_agent ON item (chat_id, position)
     WHERE author = 'agent';
+  CREATE INDEX item_message ON item (chat_id, position)
+    WHERE author IS NOT NULL;
   CREATE INDEX item_unknown ON item (run_id) WHERE status = 'unknown';
 
   -- Одна строка на чат, run или запись: новое изменение заменяет прежнее.

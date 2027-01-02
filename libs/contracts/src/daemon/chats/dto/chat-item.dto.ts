@@ -65,10 +65,11 @@ export const ActionStatus = {
 export type ActionStatus = (typeof ActionStatus)[keyof typeof ActionStatus];
 
 export const ApprovalStatus = {
+  /** May outlive its run: a subagent can go on working after it. */
   Pending: 'pending',
   Approved: 'approved',
   Rejected: 'rejected',
-  /** The run ended or the runtime withdrew it before anyone answered. */
+  /** The session ended or the runtime withdrew it before anyone answered. */
   Expired: 'expired',
 } as const;
 export type ApprovalStatus =

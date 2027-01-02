@@ -3,7 +3,6 @@ export {
   DeleteAgentChatsUseCase,
   type DeletionResult,
 } from './delete-agent-chats.use-case.js';
-export { DeleteAllChatsUseCase } from './delete-all-chats.use-case.js';
 export { EraseDeletedChatsUseCase } from './erase-deleted-chats.use-case.js';
 export { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
 export { ShutDownChatsUseCase } from './shut-down-chats.use-case.js';

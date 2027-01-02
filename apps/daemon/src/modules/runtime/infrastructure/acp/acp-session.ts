@@ -54,6 +54,8 @@ type Adapter = Pick<AdapterProcess, 'stream' | 'stop'>;
 /** Чем отличаются сессии разных адаптеров. */
 export type AcpProfile = Readonly<{
   permissionModes: Record<PermissionMode, string>;
+  /** Начатая работа закончится в прежнем режиме. */
+  appliesModeToNextRun?: boolean;
   setup?: Pick<NewSessionRequest, 'mcpServers' | '_meta'>;
 }>;
 
@@ -171,6 +173,32 @@ export class AcpSession extends RuntimeSession {
     answers: readonly QuestionAnswerDto[] | null,
   ): void {
     this.forms.get(formId)?.(answers);
+  }
+
+  public override async setPermissionMode(mode: PermissionMode): Promise<void> {
+    const isTooLate =
+      mode === PermissionMode.Ask &&
+      this.profile.appliesModeToNextRun &&
+      this.hasAgentsAtWork;
+    if (isTooLate)
+      throw new RuntimeSessionFailedException(
+        'the work was stopped, because it could not start asking for permissions halfway',
+      );
+
+    try {
+      const { configOptions } = await this.connection.agent.request(
+        methods.agent.session.setConfigOption,
+        {
+          sessionId: this.id,
+          configId: MODE_CONFIG_ID,
+          type: 'id',
+          value: this.profile.permissionModes[mode],
+        },
+      );
+      this.checkMode(mode, configOptions);
+    } catch (error) {
+      throw await this.failure(error);
+    }
   }
 
   public override async close(): Promise<void> {
@@ -305,6 +333,14 @@ export class AcpSession extends RuntimeSession {
       this.events.next({ type: RuntimeSessionEventType.RunWaiting });
     if (!isWaiting && previous === 'waiting')
       this.events.next({ type: RuntimeSessionEventType.RunResumed });
+  }
+
+  /** Команда в фоне новых действий не начнёт, а субагент может. */
+  private get hasAgentsAtWork(): boolean {
+    return (
+      !!this.runStatus ||
+      this.backgroundWork.some((id) => !id.startsWith('terminal:'))
+    );
   }
 
   private handleBackground(update: StateUpdate): void {
