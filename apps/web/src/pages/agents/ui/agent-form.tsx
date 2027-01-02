@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React from 'react';
+import React, { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
@@ -28,6 +28,7 @@ import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { AgentAvatar, PageHeader, PagePanel } from '../../../shared/ui';
+import { withoutUnchangedAccess } from '../lib/without-unchanged-access';
 import { findRuntime } from '../model/usable-runtimes';
 import { useFolderDraft } from '../model/use-folder-draft';
 
@@ -97,6 +98,8 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
 
   const changeFolders = (folders: string[]) =>
     setValue('folders', folders, { shouldDirty: true, shouldValidate: true });
+  // The agent may be loaded again while the form is open.
+  const [openedWith] = useState(defaultValues);
   const folderDraft = useFolderDraft(
     () => getValues('folders') ?? [],
     changeFolders,
@@ -104,7 +107,9 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
 
   const submit = async (agent: Agent) => {
     try {
-      await onSubmit(agent);
+      await onSubmit(
+        isExisting ? withoutUnchangedAccess(agent, openedWith) : agent,
+      );
       await navigate(Routes.Agents);
     } catch (error) {
       setApiError({ getValues, setError }, error, {
