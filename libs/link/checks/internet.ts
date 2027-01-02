@@ -23,7 +23,58 @@ const { values } = parseArgs({
 
 const SLOW_MS = 600;
 
+const NAMES: Record<string, string> = {
+  'one.stun.test': '198.51.100.1',
+  'two.stun.test': '203.0.113.1',
+};
+
+/** Knows only the STUN servers. */
+const serveDns = (host: string) => {
+  const socket = createSocket('udp4');
+  socket.on('message', (query, { address, port }) => {
+    const labels: string[] = [];
+    let offset = 12;
+    for (let length = query[offset]!; length; length = query[offset]!) {
+      labels.push(query.toString('latin1', offset + 1, offset + 1 + length));
+      offset += 1 + length;
+    }
+    const found = NAMES[labels.join('.').toLowerCase()];
+    const header = Buffer.from(query.subarray(0, 12));
+    header.writeUInt16BE(found ? 0x8180 : 0x8183, 2);
+    header.writeUInt16BE(found ? 1 : 0, 6);
+    header.fill(0, 8);
+    const answer = found
+      ? [
+          0xc0,
+          12,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          60,
+          0,
+          4,
+          ...found.split('.').map(Number),
+        ]
+      : [];
+    socket.send(
+      Buffer.concat([
+        header,
+        query.subarray(12, offset + 5),
+        Buffer.from(answer),
+      ]),
+      port,
+      address,
+    );
+  });
+  socket.bind(53, host);
+};
+
 const serveStun = () => {
+  serveDns('203.0.113.1');
   // DNS that never answers.
   createSocket('udp4').bind(53, '198.51.100.1');
   for (const host of ['198.51.100.1', '203.0.113.1']) {

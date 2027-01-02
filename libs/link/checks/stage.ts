@@ -176,8 +176,8 @@ export const withStage = async (
     udpPort: number | null;
     wifi: boolean;
     vpn: boolean;
-    /** STUN servers have names, and DNS of the machine is silent. */
-    silentDns: boolean;
+    /** STUN servers have names, and DNS servers of the machine are silent. */
+    silentDns: 'all' | 'first' | null;
     slowStun: boolean;
   },
   play: (stage: Stage) => Promise<void>,
@@ -269,7 +269,14 @@ export const withStage = async (
     ]);
     if (options.silentDns) {
       const file = join(directory, 'resolv.conf');
-      await writeFile(file, 'nameserver 198.51.100.1\n');
+      const servers =
+        options.silentDns === 'first'
+          ? ['198.51.100.1', '203.0.113.1']
+          : ['198.51.100.1'];
+      await writeFile(
+        file,
+        servers.map((server) => `nameserver ${server}\n`).join(''),
+      );
       // Only in the namespace of this scenario.
       run(`mount --bind ${file} /etc/resolv.conf`);
     }

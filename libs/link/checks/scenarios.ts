@@ -22,7 +22,7 @@ type Scenario = {
   vpn?: boolean;
   intercept?: boolean;
   udpPort?: number;
-  silentDns?: boolean;
+  silentDns?: 'all' | 'first';
   slowStun?: boolean;
   play: (stage: Stage) => Promise<unknown>;
 };
@@ -158,8 +158,17 @@ export const scenarios: Record<string, Scenario> = {
   },
   'одна сеть Wi-Fi, DNS машины молчит': {
     wifi: true,
-    silentDns: true,
+    silentDns: 'all',
     play: (stage) => expectDirectPath(stage, 'over the local network'),
+  },
+  'домашний NAT, первый DNS машины молчит': {
+    silentDns: 'first',
+    play: async (stage) => {
+      const ms = await connect(stage);
+      const attempts = stage.daemonLog().match(/did not connect/g) ?? [];
+      expect(ms < 6000 && attempts.length === 0, 'С первой попытки', ms);
+      return `подключение ${ms} мс`;
+    },
   },
   'телефон вышел из Wi-Fi во время подключения': {
     wifi: true,

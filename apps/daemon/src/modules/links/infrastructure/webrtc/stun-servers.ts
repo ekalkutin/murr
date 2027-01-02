@@ -16,6 +16,8 @@ import { isPublicAddress } from './addresses.js';
 
 /** Вместе с поиском имён: без STUN связь внутри дома всё равно откроется. */
 const TIMEOUT_MS = 2_000;
+/** После него очередь следующего DNS-сервера, иначе первый занял бы всё время. */
+const DNS_TIMEOUT_MS = 500;
 const REPEAT_MS = 400;
 /** Ответы других серверов показывают, какой у машины NAT. */
 const MORE_ANSWERS_MS = 200;
@@ -154,7 +156,7 @@ export class StunServers {
     socket.bind(0);
     await once(socket, 'listening');
 
-    const resolver = new Resolver();
+    const resolver = new Resolver({ timeout: DNS_TIMEOUT_MS, tries: 2 });
     signal.addEventListener('abort', () => resolver.cancel());
 
     const answers: Answer[] = [];

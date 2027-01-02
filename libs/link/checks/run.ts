@@ -189,7 +189,7 @@ if (values.scenario) {
       udpPort: scenario.udpPort ?? null,
       wifi: scenario.wifi ?? false,
       vpn: scenario.vpn ?? false,
-      silentDns: scenario.silentDns ?? false,
+      silentDns: scenario.silentDns ?? null,
       slowStun: scenario.slowStun ?? false,
     },
     async (stage) => {
