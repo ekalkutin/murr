@@ -4,6 +4,7 @@ import {
   combineLatest,
   defer,
   EMPTY,
+  filter,
   ignoreElements,
   interval,
   lastValueFrom,
@@ -64,6 +65,8 @@ export class ServerConnectionImpl extends ServerConnection {
       onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
+      onDevices,
+      answerLink,
       onUnsupportedProtocol,
     }: ConnectOptions,
   ): Observable<void> {
@@ -86,7 +89,9 @@ export class ServerConnectionImpl extends ServerConnection {
             onAgentsSettled,
             onUpdateRuntime,
             onCancelRuntimeUpdate,
+            onDevices,
           }),
+          this.answerLinks(socket, answerLink),
         ),
       );
     }).pipe(
@@ -176,6 +181,9 @@ export class ServerConnectionImpl extends ServerConnection {
       case ServerEvent.AgentsSettled:
       case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
+      case ServerEvent.Devices:
+      // А это answerLinks().
+      case ServerEvent.OpenLink:
       case ServerEvent.Pong:
         return EMPTY;
     }
@@ -239,12 +247,14 @@ export class ServerConnectionImpl extends ServerConnection {
       onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
+      onDevices,
     }: Pick<
       ConnectOptions,
       | 'onAgents'
       | 'onAgentsSettled'
       | 'onUpdateRuntime'
       | 'onCancelRuntimeUpdate'
+      | 'onDevices'
     >,
   ): Observable<never> {
     return socket.events.pipe(
@@ -256,7 +266,25 @@ export class ServerConnectionImpl extends ServerConnection {
           onUpdateRuntime(event.data.kind);
         if (event.event === ServerEvent.CancelRuntimeUpdate)
           onCancelRuntimeUpdate(event.data.kind);
+        if (event.event === ServerEvent.Devices) onDevices(event.data);
       }),
+      ignoreElements(),
+    );
+  }
+
+  private answerLinks(
+    socket: ServerSocket,
+    answerLink: ConnectOptions['answerLink'],
+  ): Observable<never> {
+    return socket.events.pipe(
+      filter((event) => event.event === ServerEvent.OpenLink),
+      // Устройства не ждут друг друга.
+      mergeMap(async ({ data: { requestId, offer } }) =>
+        socket.send({
+          event: DaemonEvent.AnswerLink,
+          data: { requestId, answer: await answerLink(offer) },
+        }),
+      ),
       ignoreElements(),
     );
   }

@@ -1,7 +1,9 @@
 import type { BehaviorSubject, Observable } from 'rxjs';
 
+import type { LinkAnswerDto, LinkOfferDto } from '@murr/contracts/daemon/links';
 import type {
   MachineAgentsDto,
+  MachineDevicesDto,
   MachineUpdateStatus,
   OfferAgentsDto,
   ReportedRuntimeDto,
@@ -27,6 +29,10 @@ export type ConnectOptions = Readonly<{
   onUpdateRuntime: (kind: RuntimeKind) => void;
   /** Пользователь передумал, пока обновление ждёт агентов. */
   onCancelRuntimeUpdate: (kind: RuntimeKind) => void;
+  /** Приходит при каждом подключении и после каждого изменения. */
+  onDevices: (devices: MachineDevicesDto) => void;
+  /** Устройство хочет соединиться напрямую. Ошибок не бросает. */
+  answerLink: (offer: LinkOfferDto) => Promise<LinkAnswerDto>;
   /** Сервер говорит на другой версии протокола. */
   onUnsupportedProtocol: () => void;
 }>;

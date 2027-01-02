@@ -13,6 +13,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
 import {
+  LINK_PROTOCOL_VERSION,
+  LinkRefusal,
+  type LinkAnswerDto,
+} from '@murr/contracts/daemon/links';
+import {
   DaemonEvent,
   daemonEventSchema,
   MACHINE_UNPAIRED_REASON,
@@ -78,6 +83,9 @@ const offers = new Subject<OfferAgentsDto>();
 const onAgentsSettled = vi.fn<ConnectOptions['onAgentsSettled']>();
 const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
 
+const onDevices = vi.fn<ConnectOptions['onDevices']>();
+const answerLink = vi.fn<ConnectOptions['answerLink']>();
+
 const options = () => ({
   updateStatus,
   runtimes,
@@ -87,6 +95,8 @@ const options = () => ({
   onAgentsSettled,
   onUpdateRuntime,
   onCancelRuntimeUpdate,
+  onDevices,
+  answerLink,
   onUnsupportedProtocol,
 });
 
@@ -190,6 +200,40 @@ it('keeps trying while the server is unreachable', async () => {
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('takes the devices and answers every link offer with its own answer', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const devices = { publicKeys: ['AAAA'], revokedDeviceIds: [] };
+  send(socket, { event: ServerEvent.Devices, data: devices });
+  await vi.waitFor(() => expect(onDevices).toHaveBeenCalledWith(devices));
+
+  const slow = Promise.withResolvers<LinkAnswerDto>();
+  const refusal: LinkAnswerDto = {
+    status: 'refused',
+    reason: LinkRefusal.DeviceUnknown,
+    protocolVersion: LINK_PROTOCOL_VERSION,
+  };
+  answerLink.mockReturnValueOnce(slow.promise).mockResolvedValue(refusal);
+  const offer = {
+    protocolVersion: LINK_PROTOCOL_VERSION,
+    sessionId: crypto.randomUUID(),
+    deviceId: 'd'.repeat(43),
+    sdp: 'v=0',
+  };
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+  const answer = receive(socket);
+  for (const requestId of [first, second])
+    send(socket, { event: ServerEvent.OpenLink, data: { requestId, offer } });
+
+  expect(await answer).toEqual({
+    event: DaemonEvent.AnswerLink,
+    data: { requestId: second, answer: refusal },
+  });
+  const late = receive(socket);
+  slow.resolve(refusal);
+  expect(await late).toMatchObject({ data: { requestId: first } });
 });
 
 it('takes the agents from the server and tells when one is gone', async () => {
