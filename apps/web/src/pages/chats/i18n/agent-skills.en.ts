@@ -14,7 +14,7 @@ export default {
   link: 'GitHub link',
   linkHint: 'To a repository, a folder or SKILL.md. Not a private one.',
   find: 'Find',
-  finding: 'Looking. This can take up to two minutes.',
+  finding: 'Looking. This can take up to five minutes.',
   found: 'Skills found: {{count}}',
   filter: 'Filter by name',
   nothingMatches: 'Nothing matches',

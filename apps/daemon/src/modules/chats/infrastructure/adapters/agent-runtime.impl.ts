@@ -20,6 +20,7 @@ import {
   WaitForRuntimeUpdateUseCase,
   type RuntimeSession,
 } from '../../../runtime/index.js';
+import { SkillException, SkillsFolder } from '../../../skills/index.js';
 import { AgentNotHere } from '../../application/exceptions/index.js';
 import {
   AgentRuntime,
@@ -56,6 +57,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
     const folder = await this.folders.provide(agentId);
     const { available, missing } = await this.checkFolders(agent);
     const instructions = instructionsFor(agent);
+    const skills = new SkillsFolder(folder);
+    const skillsVersion = this.versionOf(skills, agent.name);
     const session = await this.openSession(
       agent,
       instructions,
@@ -79,7 +82,9 @@ export class AgentRuntimeImpl extends AgentRuntime {
       hasNewSettings: () => {
         const current = this.agents.find(agentId);
         return (
-          !current || !isDeepStrictEqual(toSettings(current), toSettings(agent))
+          !current ||
+          !isDeepStrictEqual(toSettings(current), toSettings(agent)) ||
+          this.versionOf(skills, agent.name) !== skillsVersion
         );
       },
       hasLostFolder: () => {
@@ -141,6 +146,17 @@ export class AgentRuntimeImpl extends AgentRuntime {
       const reason = error instanceof MemoryException ? error.message : error;
       this.logger.warn(`${name} works without its memory: ${reason}`);
       return undefined;
+    }
+  }
+
+  /** Новые skills Claude и Codex находят, только когда открывают сессию. */
+  private versionOf(skills: SkillsFolder, name: string): string | null {
+    try {
+      return skills.version();
+    } catch (error) {
+      const reason = error instanceof SkillException ? error.message : error;
+      this.logger.warn(`Could not read the skills of ${name}: ${reason}`);
+      return null;
     }
   }
 

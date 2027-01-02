@@ -17,7 +17,7 @@ export default {
   link: 'Ссылка на GitHub',
   linkHint: 'На репозиторий, папку или SKILL.md. Закрытые не подойдут.',
   find: 'Найти',
-  finding: 'Ищем. Может занять до двух минут.',
+  finding: 'Ищем. Может занять до пяти минут.',
   found: 'Найдено skills: {{count}}',
   filter: 'Найти по имени',
   nothingMatches: 'Ничего не подходит',

@@ -42,22 +42,13 @@ import {
 } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
-import type { MemoryCommandDto } from './execute-memory-command.use-case.js';
+import type { AgentFilesCommandDto } from './execute-agent-files-command.use-case.js';
 
 /** Команды, которые меняют чаты. */
 export type ChangingCommandDto = Exclude<
   ChatCommandDto,
-  | MemoryCommandDto
+  | AgentFilesCommandDto
   | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
-  | {
-      command:
-        | typeof ChatCommand.ListSkills
-        | typeof ChatCommand.FindSkills
-        | typeof ChatCommand.PreviewSkill
-        | typeof ChatCommand.LoadSkillFile
-        | typeof ChatCommand.InstallSkill
-        | typeof ChatCommand.RemoveSkill;
-    }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */
