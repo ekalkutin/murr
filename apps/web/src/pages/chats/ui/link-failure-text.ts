@@ -23,6 +23,7 @@ const TEXTS = {
   [LinkProblem.MachineNotVerified]: 'machineNotVerified',
   [LinkProblem.DeviceRefused]: 'deviceRefused',
   [LinkProblem.BrowserUnsupported]: 'browserUnsupported',
+  [LinkProblem.BrowserOutdated]: 'browserOutdated',
 } as const;
 
 const NO_PATH_TEXTS = {

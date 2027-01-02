@@ -5,6 +5,7 @@ export {
   type DeviceStore,
 } from './device-store.ts';
 export { dialMachine, type DialOptions } from './dial-machine.ts';
+export { forgetDevice } from './forget-device.ts';
 export {
   LinkFailed,
   LinkProblem,

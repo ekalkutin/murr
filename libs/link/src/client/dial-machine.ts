@@ -11,6 +11,7 @@ import { LinksErrorCode } from '@murr/contracts/server/links';
 import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
 import {
+  canVerifyMachine,
   proveDevice,
   VerificationFailed,
   type MachineIdentity,
@@ -69,6 +70,8 @@ export const dialMachine = async (
 ): Promise<MessageStream> => {
   const { store, accountId, machine } = options;
   if (!isSupported()) throw new LinkFailed(LinkProblem.BrowserUnsupported);
+  if (!(await canVerifyMachine()))
+    throw new LinkFailed(LinkProblem.BrowserOutdated);
   if (!(await store.trustMachine(accountId, machine.id, machine.publicKey)))
     throw new LinkFailed(LinkProblem.MachineNotVerified);
 

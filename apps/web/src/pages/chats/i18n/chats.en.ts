@@ -159,6 +159,8 @@ export default {
   deviceRefused: 'It did not accept this device. Sign out and sign in again.',
   browserUnsupported:
     'This browser cannot connect directly. Open Murr in Chrome, Edge, Firefox or Safari.',
+  browserOutdated:
+    'This browser is too old to verify the machine. Please update it.',
   localNetworkDenied:
     'The browser may not use the local network. Allow it in the settings of this site.',
   deviceUdpBlocked: 'The network of this device blocks direct connections.',

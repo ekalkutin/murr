@@ -7,6 +7,7 @@ import {
   createDeviceStore,
   createLinkServer,
   dialMachine,
+  forgetDevice,
   watchPage,
 } from '../src/client/index.ts';
 
@@ -53,9 +54,7 @@ const start = async (stunServers: string[]): Promise<void> => {
 
 const signOut = async (): Promise<void> => {
   const { data: account } = await api<{ id: string }>('GET', IdentityApi.Me);
-  const device = await store.find(account.id);
-  await server.revokeDevice(device!.id);
-  await store.clear();
+  await forgetDevice(server, store, account.id);
 };
 
 const check = {
