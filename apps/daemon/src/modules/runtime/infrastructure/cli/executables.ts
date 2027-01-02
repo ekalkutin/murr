@@ -26,6 +26,10 @@ export class Executables {
     return null;
   }
 
+  public forgetShellPath(): void {
+    this.shellPathReadAt = -Infinity;
+  }
+
   private async searchFolders(): Promise<string[]> {
     if (Date.now() - this.shellPathReadAt > SHELL_PATH_LIFETIME_MS) {
       this.shellPath = this.readShellPath();

@@ -7,8 +7,7 @@ import type { DetectedRuntime } from '../../domain/entities/index.js';
 import type { Executable } from './executable.js';
 import type { Executables } from './executables.js';
 import type { LatestVersions } from './latest-versions.js';
-
-const VERSION = /\d+\.\d+\.\d+/;
+import { readVersion } from './read-version.js';
 
 /** Runtime, который работает через CLI, установленный пользователем. */
 export abstract class CliDetector extends RuntimeDetector {
@@ -34,11 +33,7 @@ export abstract class CliDetector extends RuntimeDetector {
         availableVersion: null,
       };
 
-    const { stdout, stderr } = await cli.run('--version');
-    const version = VERSION.exec(stdout)?.[0];
-    if (!version)
-      throw new Error(`${cli.path} did not tell its version. ${stderr}`.trim());
-
+    const version = await readVersion(cli);
     const [status, availableVersion] = await Promise.all([
       this.statusOf(cli, version),
       this.versionNewerThan(version),

@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -24,21 +25,29 @@ class TestUpdater extends CliUpdater {
     shell: 'sh',
     environment: { QUIET: 'true' },
   } as const;
+  protected override readonly updateCommandSince = '2.0.0';
 }
 
-const update = () =>
-  new TestUpdater(new Executables(async () => home)).update();
+/** Сюда ставит установщик, а PATH меняет настройка shell. */
+let shellPath: () => string;
+
+const update = (signal = new AbortController().signal) =>
+  new TestUpdater(new Executables(async () => shellPath())).update(signal);
 
 const log = () => readFile(join(home, 'log'), 'utf8');
 
-const addCli = async (script: string) => {
+const addCli = async (script: string, version = '2.0.0') => {
   const path = join(home, 'murr-test-cli');
-  await writeFile(path, `#!/bin/sh\n${script}\n`);
+  await writeFile(
+    path,
+    `#!/bin/sh\nif [ "$1" = --version ]; then echo ${version}; exit; fi\n${script}\n`,
+  );
   await chmod(path, 0o755);
 };
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'murr-updater-'));
+  shellPath = () => home;
   vi.stubEnv('TEST_HOME', home);
   server = createServer((_, response) => {
     response.writeHead(installer.status).end(installer.script);
@@ -69,6 +78,33 @@ it('runs the official installer when there is no CLI', async () => {
   await update();
 
   expect(await log()).toBe('installed quiet:true\n');
+});
+
+const INSTALL_TO_NEW_FOLDER = `
+  echo "$0 $*" >> "$TEST_HOME/log"
+  mkdir "$TEST_HOME/new"
+  printf '#!/bin/sh\\necho 3.0.0\\n' > "$TEST_HOME/new/murr-test-cli"
+  chmod +x "$TEST_HOME/new/murr-test-cli"`;
+
+it('runs the installer when the CLI is too old to update itself', async () => {
+  await addCli('echo "$@" > "$TEST_HOME/log"', '1.9.0');
+  installer = { status: 200, script: INSTALL_TO_NEW_FOLDER };
+  shellPath = () =>
+    existsSync(join(home, 'new')) ? `${home}/new:${home}` : home;
+
+  await update();
+
+  expect(await log()).not.toContain('update');
+});
+
+it('fails when the old CLI stays first in PATH', async () => {
+  await addCli('', '1.9.0');
+  installer = { status: 200, script: INSTALL_TO_NEW_FOLDER };
+  shellPath = () => `${home}:${home}/new`;
+
+  await expect(update()).rejects.toThrow(
+    `${join(home, 'murr-test-cli')} is still 1.9.0`,
+  );
 });
 
 it('says why it failed', async () => {
