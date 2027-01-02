@@ -68,9 +68,10 @@ export const MessageBubble: React.FC<Props> = React.memo((props) => {
             className='max-w-chat-bubble!'
           >
             <BubbleContent
+              // The delay is for a message that is sent at once: it never turns pale.
               className={`rounded-chat-bubble! border-0 text-[15px]/relaxed ${
                 isOwn
-                  ? `whitespace-pre-wrap transition-colors ${isPale ? 'animate-chat-pale bg-chat-own-pale! text-chat-own-pale-foreground!' : 'bg-chat-own! text-chat-own-foreground!'}`
+                  ? `whitespace-pre-wrap transition-colors ${isPale ? 'bg-chat-own-pale! text-chat-own-pale-foreground! delay-300 starting:bg-chat-own! starting:text-chat-own-foreground!' : 'bg-chat-own! text-chat-own-foreground!'}`
                   : 'bg-chat-agent! text-foreground!'
               }`}
             >

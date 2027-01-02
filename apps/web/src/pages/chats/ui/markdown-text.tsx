@@ -4,7 +4,11 @@ import remarkGfm from 'remark-gfm';
 
 import { CodeBlock, CodeBlockContent } from '@murr/ui/primitives/code-block';
 
-import { isTooDeepToParse, limitTreeDepth } from '../lib/markdown-limits';
+import {
+  limitContainerDepth,
+  limitTableCells,
+  limitTreeDepth,
+} from '../lib/markdown-limits';
 import { isSafeUrl } from '../lib/safe-url';
 
 import { RenderBoundary } from './render-boundary';
@@ -18,7 +22,7 @@ type LinkProps = {
   children?: React.ReactNode;
 };
 
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS = [remarkGfm, limitContainerDepth, limitTableCells];
 const REHYPE_PLUGINS = [limitTreeDepth];
 
 const InsideLink = createContext(false);
@@ -56,14 +60,17 @@ const COMPONENTS: Components = {
 /** `SafeLink` checks addresses and still needs the original for its text. */
 const keepUrl = (url: string): string => url;
 
-/** The only place that knows how Markdown is parsed. */
+/**
+ * The only place that knows how Markdown is parsed.
+ * The limits throw, and then the message is shown as plain text.
+ */
 export const MarkdownText: React.FC<Props> = React.memo((props) => {
   const { children } = props;
-  const plainText = <p className='whitespace-pre-wrap'>{children}</p>;
 
-  if (isTooDeepToParse(children)) return plainText;
   return (
-    <RenderBoundary fallback={plainText}>
+    <RenderBoundary
+      fallback={<p className='whitespace-pre-wrap'>{children}</p>}
+    >
       <div className='chat-markdown'>
         <Markdown
           remarkPlugins={REMARK_PLUGINS}

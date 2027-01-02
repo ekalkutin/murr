@@ -1,12 +1,13 @@
 import { MessageCircleIcon, XIcon } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import { generatePath, NavLink } from 'react-router';
+import { generatePath, NavLink, useNavigate } from 'react-router';
 
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { IconPress, iconPress } from '../lib/icon-press';
 import { chatMark } from '../model/chat-status';
 
 import { MarkBadge } from './mark-badge';
@@ -25,7 +26,13 @@ const MIDDLE_BUTTON = 1;
 export const ChatTabs: React.FC<Props> = (props) => {
   const { agentId, tabs, openChatId, onClose } = props;
   const t = useMessages('chats');
+  const navigate = useNavigate();
   const listRef = useRef<HTMLUListElement>(null);
+  const openedAt = useRef(0);
+
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, [openChatId]);
 
   useEffect(() => {
     listRef.current
@@ -44,6 +51,9 @@ export const ChatTabs: React.FC<Props> = (props) => {
           const title = chat?.title ?? t('newChat');
           const mark = chat && chatMark(chat);
           const isOpen = chatId === openChatId;
+          const path = chatId
+            ? generatePath(Routes.Chat, { agentId, chatId })
+            : generatePath(Routes.NewChat, { agentId });
 
           return (
             <li
@@ -52,11 +62,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
             >
               {isOpen && <TabShape />}
               <NavLink
-                to={
-                  chatId
-                    ? generatePath(Routes.Chat, { agentId, chatId })
-                    : generatePath(Routes.NewChat, { agentId })
-                }
+                to={path}
                 title={title}
                 onAuxClick={(event) => {
                   if (event.button !== MIDDLE_BUTTON) return;
@@ -69,7 +75,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
                 className='flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-chat-quiet transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
               >
                 <span
-                  className={`grid w-5 shrink-0 place-items-center pointer-fine:group-focus-within/tab:invisible pointer-fine:group-hover/tab:invisible ${isOpen ? 'pointer-coarse:invisible' : ''}`}
+                  className={`grid w-5 shrink-0 place-items-center pointer-fine:group-focus-within/tab:invisible pointer-fine:group-hover/tab:invisible ${isOpen ? 'any-pointer-coarse:invisible' : ''}`}
                 >
                   {mark ? (
                     <MarkBadge mark={mark} />
@@ -82,9 +88,19 @@ export const ChatTabs: React.FC<Props> = (props) => {
               <button
                 type='button'
                 aria-label={t('closeTab', { title })}
-                onClick={() => onClose(chatId)}
+                onClick={({ nativeEvent }) => {
+                  const press = iconPress({
+                    isTouch:
+                      nativeEvent instanceof PointerEvent &&
+                      nativeEvent.pointerType === 'touch',
+                    isOpen,
+                    openForMs: performance.now() - openedAt.current,
+                  });
+                  if (press === IconPress.Close) onClose(chatId);
+                  if (press === IconPress.Open) void navigate(path);
+                }}
                 // Without a pointer to hover, a hidden button would close the tab by surprise.
-                className={`absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected ${isOpen ? 'pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5' : 'pointer-coarse:hidden'}`}
+                className={`absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected ${isOpen ? 'any-pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5' : 'pointer-coarse:hidden'}`}
               >
                 <XIcon aria-hidden className='size-3' />
               </button>
