@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<link rel="icon" href="data:," />
+<title>Murr</title>
+<h1>MCP-серверы</h1>
+<p id="status">…</p>
+<button id="sign-in">Войти</button>
+<button id="by-hand">Войти, вставив адрес</button>
+<form id="paste">
+  <input id="address" placeholder="Адрес последней страницы" /><button>
+    Готово
+  </button>
+</form>
+<script type="module">
+  // Адрес стираем первым делом: до запросов, истории и аналитики.
+  const callback =
+    location.pathname === '/mcp-callback' ? location.search : null;
+  if (callback !== null) history.replaceState(null, '', '/');
+
+  // В murr это прямой канал WebRTC. Здесь его заменяет запрос к daemon мимо сервера murr.
+  const machine =
+    new URLSearchParams(location.hash.slice(1)).get('machine') ??
+    localStorage.machine;
+  localStorage.machine = machine;
+  const send = async (type, body = {}) => {
+    const response = await fetch(`${machine}/channel`, {
+      method: 'POST',
+      body: JSON.stringify({ type, ...body }),
+    });
+    return response.json();
+  };
+
+  const show = (text) => (document.querySelector('#status').textContent = text);
+  const finish = async (query) => {
+    const { error } = await send('finish-sign-in', { query });
+    show(error ? `Не вышло: ${error}` : 'Вход выполнен');
+  };
+  const open = async (byHand) => {
+    const { url } = await send('start-sign-in', {
+      webOrigin: location.origin,
+      byHand,
+    });
+    location.href = url;
+  };
+  document.querySelector('#sign-in').onclick = () => open(false);
+  document.querySelector('#by-hand').onclick = () => open(true);
+  document.querySelector('#paste').onsubmit = (event) => {
+    event.preventDefault();
+    void finish(new URL(document.querySelector('#address').value).search);
+  };
+
+  if (callback) await finish(callback);
+  else show((await send('status')).status);
+</script>

@@ -1,0 +1,15 @@
+{
+  "name": "murr-prototype-mcp-oauth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sign-in": "node check-sign-in.mjs",
+    "agents": "node check-agents.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "playwright-core": "1.66.1",
+    "zod": "4.6.7"
+  }
+}
