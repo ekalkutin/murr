@@ -16,6 +16,11 @@ export const ChatsErrorCode = {
   ApprovalNotFound: 'APPROVAL_NOT_FOUND',
   /** Another client has answered it, or its run is over. */
   ApprovalClosed: 'APPROVAL_CLOSED',
+  QuestionFormNotFound: 'QUESTION_FORM_NOT_FOUND',
+  /** It has been answered or skipped, or the agent does not wait for it anymore. */
+  QuestionFormClosed: 'QUESTION_FORM_CLOSED',
+  /** A question or an option is not in the form, or it does not allow this answer. */
+  AnswerInvalid: 'ANSWER_INVALID',
 } as const;
 export type ChatsErrorCode =
   (typeof ChatsErrorCode)[keyof typeof ChatsErrorCode];

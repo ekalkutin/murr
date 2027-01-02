@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { questionAnswersSchema } from './dto/question-form.dto.ts';
 import { ChatsLimits } from './validation.ts';
 
 export const ChatCommand = {
@@ -10,6 +11,7 @@ export const ChatCommand = {
    * Joins the current run if there is one, otherwise starts a run in the same
    * runtime session. So a message also continues an interrupted work, without
    * `continue-run`, but leaves undelivered messages behind.
+   * Open questions of the agent become skipped first.
    */
   SendMessage: 'send-message',
   /** Accepted for a finished run too: it may end while the command is on its way. */
@@ -20,6 +22,7 @@ export const ChatCommand = {
    */
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',
+  AnswerQuestions: 'answer-questions',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -86,6 +89,13 @@ export const answerApprovalSchema = z.object({
 });
 export type AnswerApprovalDto = z.infer<typeof answerApprovalSchema>;
 
+export const answerQuestionsSchema = z.object({
+  formId: z.uuid(),
+  /** `null` skips the form. */
+  answers: questionAnswersSchema.nullable(),
+});
+export type AnswerQuestionsDto = z.infer<typeof answerQuestionsSchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The daemon rejects an invalid command by its `id`, and without an `id` it
@@ -130,6 +140,10 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.AnswerApproval),
     data: answerApprovalSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.AnswerQuestions),
+    data: answerQuestionsSchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

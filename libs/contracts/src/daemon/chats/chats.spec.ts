@@ -45,6 +45,26 @@ const approval = {
   options: [{ id: 'yes', kind: 'approve', name: 'Yes' }],
 };
 
+const answers = [{ questionId: 'scope', selected: ['All'], text: null }];
+const questionForm = {
+  ...item,
+  kind: 'question-form',
+  status: 'pending',
+  questions: [
+    {
+      id: 'scope',
+      header: 'Scope',
+      text: 'What should I check?',
+      options: [
+        { label: 'All', description: null },
+        { label: 'Daemon', description: 'Only the daemon' },
+      ],
+      multiSelect: false,
+      allowsOwnAnswer: true,
+    },
+  ],
+};
+
 const parseItem = (changed: object) =>
   chatEventSchema.safeParse({
     event: 'item-changed',
@@ -66,6 +86,8 @@ describe('commands', () => {
     ['stop-run', { runId: id }],
     ['continue-run', { runId: id }],
     ['answer-approval', { approvalId: id, optionId: 'yes' }],
+    ['answer-questions', { formId: id, answers }],
+    ['answer-questions', { formId: id, answers: null }],
   ])('accepts %s', (command, data) => {
     expect(chatCommandSchema.parse({ id, command, data })).toEqual({
       id,
@@ -91,6 +113,21 @@ describe('commands', () => {
     (text) => expect(parseText(text).success).toBe(false),
   );
 
+  it.each([
+    ['no answers', []],
+    ['an empty answer', [{ questionId: 'a', selected: [], text: null }]],
+    ['a blank text', [{ questionId: 'a', selected: [], text: ' ' }]],
+    ['two answers to one question', [...answers, ...answers]],
+  ])('rejects %s', (_, invalid) => {
+    const command = {
+      id,
+      command: 'answer-questions',
+      data: { formId: id, answers: invalid },
+    };
+
+    expect(chatCommandSchema.safeParse(command).success).toBe(false);
+  });
+
   it('reads the version of a client with another subscription', () => {
     const subscribe = {
       id,
@@ -113,7 +150,14 @@ describe('events', () => {
       'items-loaded',
       {
         commandId: id,
-        items: [accountMessage, agentMessage, action, approval],
+        items: [
+          accountMessage,
+          agentMessage,
+          action,
+          approval,
+          questionForm,
+          { ...questionForm, status: 'answered', answers },
+        ],
         runs: [run],
         hasMore: false,
       },
@@ -128,12 +172,12 @@ describe('events', () => {
   });
 
   it('keeps a page that has an item of a new kind', () => {
-    const question = { ...item, kind: 'question', text: 'Which one?' };
+    const plan = { ...item, kind: 'plan', steps: [] };
     const event = chatEventSchema.parse({
       event: 'items-loaded',
       data: {
         commandId: id,
-        items: [action, question],
+        items: [action, plan],
         runs: [],
         hasMore: false,
       },
@@ -156,6 +200,17 @@ describe('events', () => {
       { ...agentMessage, status: undefined },
     ],
     ['an answer without an option', { ...approval, status: 'approved' }],
+    [
+      'answered questions without answers',
+      { ...questionForm, status: 'answered' },
+    ],
+    [
+      'two questions with one id',
+      {
+        ...questionForm,
+        questions: [...questionForm.questions, ...questionForm.questions],
+      },
+    ],
   ])('rejects %s', (_, damaged) => {
     expect(parseItem(damaged).success).toBe(false);
   });

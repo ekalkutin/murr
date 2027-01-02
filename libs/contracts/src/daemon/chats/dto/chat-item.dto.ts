@@ -1,9 +1,16 @@
 import { z } from 'zod';
 
+import {
+  questionAnswersSchema,
+  QuestionFormStatus,
+  questionsSchema,
+} from './question-form.dto.ts';
+
 export const ChatItemKind = {
   Message: 'message',
   Action: 'action',
   Approval: 'approval',
+  QuestionForm: 'question-form',
   /** Never sent: an item of a newer daemon that this client cannot show. */
   Unknown: 'unknown',
 } as const;
@@ -130,10 +137,27 @@ export const approvalSchema = z.discriminatedUnion('status', [
 ]);
 export type ApprovalDto = z.infer<typeof approvalSchema>;
 
+const baseQuestionFormSchema = baseItemSchema.extend({
+  kind: z.literal(ChatItemKind.QuestionForm),
+  questions: questionsSchema,
+});
+
+export const questionFormSchema = z.discriminatedUnion('status', [
+  baseQuestionFormSchema.extend({
+    status: z.enum(QuestionFormStatus).exclude(['Answered']),
+  }),
+  baseQuestionFormSchema.extend({
+    status: z.literal(QuestionFormStatus.Answered),
+    answers: questionAnswersSchema,
+  }),
+]);
+export type QuestionFormDto = z.infer<typeof questionFormSchema>;
+
 export const chatItemSchema = z.discriminatedUnion('kind', [
   messageSchema,
   actionSchema,
   approvalSchema,
+  questionFormSchema,
 ]);
 export type ChatItemDto = z.infer<typeof chatItemSchema>;
 
@@ -141,6 +165,7 @@ const KNOWN_KINDS: ReadonlySet<string> = new Set([
   ChatItemKind.Message,
   ChatItemKind.Action,
   ChatItemKind.Approval,
+  ChatItemKind.QuestionForm,
 ]);
 
 const unknownItemSchema = baseItemSchema

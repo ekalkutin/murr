@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const RunStatus = {
   Running: 'running',
-  /** For an answer to an approval. */
+  /** For an answer to an approval or to questions. */
   Waiting: 'waiting',
   Completed: 'completed',
   Failed: 'failed',
