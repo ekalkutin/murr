@@ -23,7 +23,7 @@ export const AllChatsSectionTitle: React.FC<Props> = (props) => {
   return (
     <span className='flex h-7 items-center gap-1.5 px-2 text-[13px] font-medium text-muted-foreground'>
       {t(TITLES[section])}
-      <span className='font-normal tabular-nums'>{count}</span>
+      <span className='font-reading tabular-nums'>{count}</span>
     </span>
   );
 };
