@@ -59,15 +59,21 @@ export class RuntimeStates {
     distinctUntilChanged(),
   );
 
-  /** Возвращает `false`, если этот runtime уже обновляется. */
-  public startUpdate(kind: RuntimeKind): boolean {
-    const { updates } = this.state.value;
-    if (updates.get(kind) === RuntimeUpdateStatus.Updating) return false;
+  /** Обновление уже идёт или ждёт, пока агент закончит. */
+  public isUpdateRequested(kind: RuntimeKind): boolean {
+    const status = this.state.value.updates.get(kind);
+    return (
+      status === RuntimeUpdateStatus.Waiting ||
+      status === RuntimeUpdateStatus.Updating
+    );
+  }
 
-    this.change({
-      updates: new Map(updates).set(kind, RuntimeUpdateStatus.Updating),
-    });
-    return true;
+  public postponeUpdate(kind: RuntimeKind): void {
+    this.setUpdate(kind, RuntimeUpdateStatus.Waiting);
+  }
+
+  public startUpdate(kind: RuntimeKind): void {
+    this.setUpdate(kind, RuntimeUpdateStatus.Updating);
   }
 
   /**
@@ -102,11 +108,7 @@ export class RuntimeStates {
     kind: RuntimeKind,
     detected = this.state.value.detected,
   ): void {
-    const { updates } = this.state.value;
-    this.change({
-      detected,
-      updates: new Map(updates).set(kind, RuntimeUpdateStatus.Failed),
-    });
+    this.setUpdate(kind, RuntimeUpdateStatus.Failed, detected);
   }
 
   /** Забывает о неудаче, если версия сменилась: её обновили в терминале. */
@@ -124,6 +126,17 @@ export class RuntimeStates {
             status !== RuntimeUpdateStatus.Failed || !isFixed(kind),
         ),
       ),
+    });
+  }
+
+  private setUpdate(
+    kind: RuntimeKind,
+    status: RuntimeUpdateStatus,
+    detected = this.state.value.detected,
+  ): void {
+    this.change({
+      detected,
+      updates: new Map(this.state.value.updates).set(kind, status),
     });
   }
 

@@ -214,6 +214,31 @@ it('reports a run once, even if its state is repeated', async () => {
   ]);
 });
 
+it('reports the work in the background before the run ends', async () => {
+  const background = [{ type: 'subagent' as const, sessionId: 'child' }];
+  await open();
+  await update({ sessionUpdate: 'state_update', state: 'running' });
+  for (let count = 0; count < 2; count += 1)
+    await update({ sessionUpdate: 'state_update', state: 'idle', background });
+  await update({
+    sessionUpdate: 'state_update',
+    state: 'idle',
+    background: [],
+  });
+
+  await vi.waitFor(() => expect(events).toHaveLength(4));
+  expect(events).toEqual([
+    { type: RuntimeSessionEventType.RunStarted },
+    { type: RuntimeSessionEventType.BackgroundWork, isActive: true },
+    {
+      type: RuntimeSessionEventType.RunFinished,
+      result: RunResult.Completed,
+      reason: null,
+    },
+    { type: RuntimeSessionEventType.BackgroundWork, isActive: false },
+  ]);
+});
+
 it('reports a run that starts by waiting for the user', async () => {
   await open();
   for (let count = 0; count < 2; count += 1)

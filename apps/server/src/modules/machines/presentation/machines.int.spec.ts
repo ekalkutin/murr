@@ -541,11 +541,17 @@ it('asks the machine to update a runtime and follows the progress', async () => 
     updateStatus: RuntimeUpdateStatus.Updating,
   });
 
-  report({ ...codex, updateStatus: RuntimeUpdateStatus.Failed });
+  const { Waiting, Failed } = RuntimeUpdateStatus;
+  report({ ...codex, updateStatus: Waiting });
   await vi.waitFor(async () =>
-    expect(await findCodex()).toMatchObject({
-      updateStatus: RuntimeUpdateStatus.Failed,
-    }),
+    expect(await findCodex()).toMatchObject({ updateStatus: Waiting }),
+  );
+  expect((await update(owner)).status).toBe(202);
+  expect(await findCodex()).toMatchObject({ updateStatus: Waiting });
+
+  report({ ...codex, updateStatus: Failed });
+  await vi.waitFor(async () =>
+    expect(await findCodex()).toMatchObject({ updateStatus: Failed }),
   );
 
   socket.close();

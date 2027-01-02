@@ -68,6 +68,7 @@ export class AcpSession extends RuntimeSession {
   private readonly approvals = new Map<string, (optionId: string) => void>();
   private sessionId?: string;
   private runStatus: 'running' | 'waiting' | null = null;
+  private hasBackgroundWork = false;
   private isClosing = false;
 
   private constructor(private readonly adapter: Adapter) {
@@ -207,6 +208,7 @@ export class AcpSession extends RuntimeSession {
   /** ACP присылает снимки состояния, и один и тот же может прийти дважды. */
   private handleState(update: StateUpdate): void {
     const previous = this.runStatus;
+    this.handleBackground(update);
 
     if (StateUpdate.isIdle(update)) {
       this.runStatus = null;
@@ -225,6 +227,20 @@ export class AcpSession extends RuntimeSession {
       this.events.next({ type: RuntimeSessionEventType.RunWaiting });
     if (!isWaiting && previous === 'waiting')
       this.events.next({ type: RuntimeSessionEventType.RunResumed });
+  }
+
+  private handleBackground(update: StateUpdate): void {
+    const isActive =
+      'background' in update &&
+      Array.isArray(update.background) &&
+      update.background.length > 0;
+    if (isActive === this.hasBackgroundWork) return;
+
+    this.hasBackgroundWork = isActive;
+    this.events.next({
+      type: RuntimeSessionEventType.BackgroundWork,
+      isActive,
+    });
   }
 
   /** ACP присылает только изменившиеся поля. */

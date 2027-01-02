@@ -1,79 +1,37 @@
-import React from 'react';
+import type React from 'react';
 
 import {
   RuntimeUpdateStatus,
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
-import { WarningBadge } from '@murr/ui/components/warning-badge';
 import { Button } from '@murr/ui/primitives/button';
-import { Spinner } from '@murr/ui/primitives/spinner';
+import { ItemActions } from '@murr/ui/primitives/item';
 
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { useUpdateRuntimeMutation } from '../api/runtime-api';
 import { runtimeState } from '../lib/runtime-state';
 
-import { CommandHint } from './command-hint';
 import { CommandPopover } from './command-popover';
 
 type Props = {
   runtime: RuntimeDto;
+  onUpdate: () => void;
 };
 
 export const RuntimeActions: React.FC<Props> = (props) => {
-  const { runtime } = props;
-  const { id, kind, availableVersion, updateStatus } = runtime;
-  const name = RUNTIME_NAMES[kind];
-  const { text, needsAttention, update, signInCommand } = runtimeState(runtime);
-  const [updateRuntime, { isError, isLoading }] = useUpdateRuntimeMutation();
+  const { runtime, onUpdate } = props;
+  const name = RUNTIME_NAMES[runtime.kind];
+  const { update, signInCommand } = runtimeState(runtime);
+  const canUpdate =
+    update && runtime.updateStatus !== RuntimeUpdateStatus.Waiting;
   const t = useMessages('machinesPage');
 
-  if (isLoading || updateStatus === RuntimeUpdateStatus.Updating)
-    return (
-      <span
-        role='status'
-        className='flex items-center gap-2 text-[13px] text-muted-foreground'
-      >
-        <Spinner role='presentation' aria-hidden />
-        {t(update?.progress ?? 'updating')}
-      </span>
-    );
-
-  const hasFailed = isError || updateStatus === RuntimeUpdateStatus.Failed;
-
-  const statusText = () => {
-    if (hasFailed && update)
-      return (
-        <span className='text-[13px] text-destructive'>
-          <CommandHint command={update.command}>
-            {t(update.failure)}
-          </CommandHint>
-        </span>
-      );
-    if (!text) return null;
-    if (needsAttention) return <WarningBadge>{t(text)}</WarningBadge>;
-    return (
-      <span className='text-[13px] text-muted-foreground tabular-nums'>
-        {availableVersion
-          ? t('updateAvailable', { version: availableVersion })
-          : t(text)}
-      </span>
-    );
-  };
+  if (!signInCommand && !canUpdate) return null;
 
   return (
-    <React.Fragment>
-      {statusText()}
-      {update && (
-        <Button
-          variant='secondary'
-          size='sm'
-          aria-label={`${t(update.label)}: ${name}`}
-          onClick={() => void updateRuntime(id)}
-        >
-          {t(update.label)}
-        </Button>
-      )}
+    <ItemActions
+      className={`grow *:flex-1 ${signInCommand && canUpdate ? 'max-sm:basis-full' : ''}`}
+    >
       {signInCommand && (
         <CommandPopover
           command={signInCommand}
@@ -89,6 +47,16 @@ export const RuntimeActions: React.FC<Props> = (props) => {
           }
         />
       )}
-    </React.Fragment>
+      {canUpdate && (
+        <Button
+          variant='secondary'
+          size='sm'
+          aria-label={`${t(update.label)}: ${name}`}
+          onClick={onUpdate}
+        >
+          {t(update.label)}
+        </Button>
+      )}
+    </ItemActions>
   );
 };

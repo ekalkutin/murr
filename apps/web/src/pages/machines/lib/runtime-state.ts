@@ -1,5 +1,6 @@
 import {
   RuntimeStatus,
+  RuntimeUpdateStatus,
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
 
@@ -11,6 +12,7 @@ export const runtimeState = ({
   status,
   version,
   availableVersion,
+  updateStatus,
 }: RuntimeDto) => {
   const { installCommand, signInCommand } = RUNTIME_COMMANDS[kind];
   const install = {
@@ -44,6 +46,10 @@ export const runtimeState = ({
       return {
         text: 'runtimeSignedOut',
         needsAttention: true,
+        update:
+          availableVersion || updateStatus === RuntimeUpdateStatus.Failed
+            ? update
+            : undefined,
         signInCommand,
       } as const;
     case RuntimeStatus.Failed:

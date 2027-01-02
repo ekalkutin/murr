@@ -14,6 +14,7 @@ import {
   type RuntimeLauncher,
   type RuntimeSession,
 } from '../ports/index.js';
+import { RuntimeSessions } from '../sessions/index.js';
 
 @Injectable()
 export class OpenRuntimeSessionUseCase {
@@ -22,6 +23,7 @@ export class OpenRuntimeSessionUseCase {
     private readonly detectors: RuntimeDetector[],
     @Inject(RUNTIME_LAUNCHERS)
     private readonly launchers: RuntimeLauncher[],
+    private readonly sessions: RuntimeSessions,
   ) {}
 
   public async execute(
@@ -32,12 +34,14 @@ export class OpenRuntimeSessionUseCase {
     const launcher = this.launchers.find((item) => item.kind === kind);
     if (!detector || !launcher) throw new Error(`Nothing can open ${kind}`);
 
-    // Последняя проверка могла устареть: из runtime выходят и в терминале.
-    const status = await this.check(detector);
-    if (status !== RuntimeStatus.Ready)
-      throw new RuntimeNotReadyException(kind, status);
+    return this.sessions.open(kind, async () => {
+      // Последняя проверка могла устареть: из runtime выходят и в терминале.
+      const status = await this.check(detector);
+      if (status !== RuntimeStatus.Ready)
+        throw new RuntimeNotReadyException(kind, status);
 
-    return launcher.open(options);
+      return launcher.open(options);
+    });
   }
 
   private async check(detector: RuntimeDetector): Promise<RuntimeStatus> {

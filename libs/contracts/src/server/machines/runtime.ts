@@ -17,6 +17,8 @@ export type RuntimeStatus = (typeof RuntimeStatus)[keyof typeof RuntimeStatus];
 
 /** What the daemon is doing about a newer version of the runtime. */
 export const RuntimeUpdateStatus = {
+  /** Starts by itself once the agents of this runtime finish their work. */
+  Waiting: 'waiting',
   Updating: 'updating',
   Failed: 'failed',
 } as const;
