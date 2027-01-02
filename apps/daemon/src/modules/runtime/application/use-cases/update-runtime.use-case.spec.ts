@@ -94,6 +94,28 @@ it('forgets the failure once the runtime is updated by hand', async () => {
   expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
 });
 
+it('remembers the failure when a later check fails', async () => {
+  update.mockRejectedValue(new Error('no space left'));
+  await updateRuntime.execute(kind);
+
+  detect.mockRejectedValueOnce(new Error('timeout'));
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toMatchObject({
+    status: RuntimeStatus.Failed,
+    updateStatus: RuntimeUpdateStatus.Failed,
+  });
+
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toEqual({
+    ...outdated,
+    updateStatus: RuntimeUpdateStatus.Failed,
+  });
+
+  detect.mockResolvedValue(updated);
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
 it('stops offering a version that the update does not bring', async () => {
   const ready = { ...updated, availableVersion: '0.181.0' };
   detect.mockResolvedValue(ready);

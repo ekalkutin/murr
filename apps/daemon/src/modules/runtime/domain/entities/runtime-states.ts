@@ -21,6 +21,8 @@ export type DetectedRuntime = Omit<ReportedRuntimeDto, 'updateStatus'>;
 type State = Readonly<{
   /** `null`, пока не закончилась первая проверка. */
   detected: readonly DetectedRuntime[] | null;
+  /** Неудачная проверка версию не узнаёт, поэтому помним прежнюю. */
+  versions: ReadonlyMap<RuntimeKind, string | null>;
   updates: ReadonlyMap<RuntimeKind, RuntimeUpdateStatus>;
   /** Версии, которые обновление не приносит. */
   unreachableVersions: ReadonlyMap<RuntimeKind, string>;
@@ -37,6 +39,7 @@ const UNUSABLE_STATUSES: RuntimeStatus[] = [
 export class RuntimeStates {
   private readonly state = new BehaviorSubject<State>({
     detected: null,
+    versions: new Map(),
     updates: new Map(),
     unreachableVersions: new Map(),
   });
@@ -108,9 +111,10 @@ export class RuntimeStates {
 
   /** Забывает о неудаче, если версия сменилась: её обновили в терминале. */
   public refresh(detected: readonly DetectedRuntime[]): void {
-    const { detected: previous, updates } = this.state.value;
+    const { versions, updates } = this.state.value;
+    const currentVersions = withKnownVersions(versions, detected);
     const isFixed = (kind: RuntimeKind) =>
-      versionOf(previous, kind) !== versionOf(detected, kind);
+      versions.get(kind) !== currentVersions.get(kind);
 
     this.change({
       detected,
@@ -124,7 +128,11 @@ export class RuntimeStates {
   }
 
   private change(changes: Partial<State>): void {
-    this.state.next({ ...this.state.value, ...changes });
+    const state = { ...this.state.value, ...changes };
+    this.state.next({
+      ...state,
+      versions: withKnownVersions(state.versions, state.detected ?? []),
+    });
   }
 }
 
@@ -145,10 +153,16 @@ const toReport = ({
     };
   }) ?? null;
 
-const versionOf = (
-  runtimes: readonly DetectedRuntime[] | null,
-  kind: RuntimeKind,
-) => runtimes?.find((runtime) => runtime.kind === kind)?.version;
+const withKnownVersions = (
+  versions: State['versions'],
+  detected: readonly DetectedRuntime[],
+): State['versions'] =>
+  new Map([
+    ...versions,
+    ...detected
+      .filter(({ status }) => status !== RuntimeStatus.Failed)
+      .map(({ kind, version }) => [kind, version] as const),
+  ]);
 
 const without = <Key, Value>(
   values: ReadonlyMap<Key, Value>,
