@@ -1,0 +1,204 @@
+import { z } from 'zod';
+
+import { MessageDelivery } from './dto/chat-item.dto.ts';
+import { questionAnswersSchema } from './dto/question-form.dto.ts';
+import { ChatsLimits } from './validation.ts';
+
+export const ChatCommand = {
+  Subscribe: 'subscribe',
+  LoadItems: 'load-items',
+  /**
+   * With `mainChatIdOf(agentId)` starts the main chat. If another device has
+   * already started it, the message goes there as with `send-message`.
+   */
+  CreateChat: 'create-chat',
+  /**
+   * Joins the current run if there is one, otherwise starts a run in the same
+   * runtime session. So a message also continues an interrupted work, without
+   * `continue-run`. Undelivered messages of earlier runs are left behind, only
+   * `resend-message` passes them.
+   *
+   * Open questions of the agent become skipped first, but open approvals stay,
+   * and the message waits for them as `MessageDelivery.Pending`.
+   */
+  SendMessage: 'send-message',
+  /**
+   * Passes one message again, as `send-message` would. The message keeps its id
+   * and place in the chat, but moves to the current or a new run.
+   *
+   * If it was not the first task of an interrupted or failed run, the agent is
+   * first asked to continue the work of that run.
+   */
+  ResendMessage: 'resend-message',
+  /** Accepted for a finished run too: it may end while the command is on its way. */
+  StopRun: 'stop-run',
+  /**
+   * Starts a new run that picks up the work of a failed or interrupted one. It
+   * passes the undelivered messages of that run to the agent, not of earlier ones.
+   * Rejected while `unknownMessageId` of the chat is set.
+   */
+  ContinueRun: 'continue-run',
+  AnswerApproval: 'answer-approval',
+  AnswerQuestions: 'answer-questions',
+  /**
+   * Never moves the mark back, and never beyond `latestAgentMessagePosition`, so
+   * later messages stay unread.
+   */
+  MarkRead: 'mark-read',
+} as const;
+export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
+
+/**
+ * Everything up to `seq` is known. The daemon gets another `storeId` every time
+ * it starts, so a database restored from a copy is not taken for the old one.
+ */
+export const chatsCursorSchema = z.object({
+  storeId: z.uuid(),
+  seq: z.int().nonnegative(),
+});
+export type ChatsCursorDto = z.infer<typeof chatsCursorSchema>;
+
+/**
+ * Comes first in every connection. The daemon accepts it after it has sent
+ * everything the client missed.
+ */
+export const subscribeSchema = z.object({
+  protocolVersion: z.int(),
+  /** `null` asks for a snapshot. */
+  cursor: chatsCursorSchema.nullable(),
+});
+export type SubscribeDto = z.infer<typeof subscribeSchema>;
+
+export const loadItemsSchema = z.object({
+  chatId: z.uuid(),
+  /**
+   * The position of the first item of the last loaded page, not of the earliest
+   * item the client knows: changes bring items of other pages too. `null` loads
+   * the latest items.
+   */
+  beforePosition: z.int().nonnegative().nullable(),
+});
+export type LoadItemsDto = z.infer<typeof loadItemsSchema>;
+
+/** The client chooses the id to show the message before the daemon has it. */
+export const newMessageSchema = z.object({
+  id: z.uuid(),
+  text: z
+    .string()
+    .max(ChatsLimits.messageMaxLength)
+    .refine((text) => text.trim() !== ''),
+});
+export type NewMessageDto = z.infer<typeof newMessageSchema>;
+
+export const createChatSchema = z.object({
+  chatId: z.uuid(),
+  agentId: z.uuid(),
+  message: newMessageSchema,
+});
+export type CreateChatDto = z.infer<typeof createChatSchema>;
+
+export const sendMessageSchema = z.object({
+  chatId: z.uuid(),
+  message: newMessageSchema,
+});
+export type SendMessageDto = z.infer<typeof sendMessageSchema>;
+
+export const resendMessageSchema = z.object({
+  messageId: z.uuid(),
+  /**
+   * `runId` and `delivery` are what the user saw when they chose to send it again.
+   * Rejected if they have changed since: an `unknown` message may reach the agent
+   * twice, and the user has to know that. `runId` tells a late repeat from a new
+   * attempt, because a message becomes `unknown` at most once in a run.
+   */
+  runId: z.uuid(),
+  delivery: z.enum(MessageDelivery).extract(['Undelivered', 'Unknown']),
+});
+export type ResendMessageDto = z.infer<typeof resendMessageSchema>;
+
+export const stopRunSchema = z.object({ runId: z.uuid() });
+export type StopRunDto = z.infer<typeof stopRunSchema>;
+
+export const continueRunSchema = z.object({ runId: z.uuid() });
+export type ContinueRunDto = z.infer<typeof continueRunSchema>;
+
+export const answerApprovalSchema = z.object({
+  approvalId: z.uuid(),
+  optionId: z.string().min(1),
+});
+export type AnswerApprovalDto = z.infer<typeof answerApprovalSchema>;
+
+export const answerQuestionsSchema = z.object({
+  formId: z.uuid(),
+  /** `null` skips the form. */
+  answers: questionAnswersSchema.nullable(),
+});
+export type AnswerQuestionsDto = z.infer<typeof answerQuestionsSchema>;
+
+export const markReadSchema = z.object({
+  chatId: z.uuid(),
+  /** Of the last item the user has seen. */
+  position: z.int().nonnegative(),
+});
+export type MarkReadDto = z.infer<typeof markReadSchema>;
+
+/**
+ * Commands that change something run once, even if sent again with the same `id`.
+ * The same `id` with other data is rejected with `ID_TAKEN`.
+ * The daemon rejects an invalid command by its `id`, and without an `id` it
+ * closes the connection.
+ */
+export const commandIdSchema = z.object({ id: z.uuid() });
+
+/**
+ * What a daemon reads before it knows the version of the client. Stays the same
+ * in every protocol version, as does `ProtocolUnsupported` in the answer.
+ */
+export const protocolVersionSchema = commandIdSchema.extend({
+  command: z.literal(ChatCommand.Subscribe),
+  data: subscribeSchema.pick({ protocolVersion: true }),
+});
+
+export const chatCommandSchema = z.discriminatedUnion('command', [
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.Subscribe),
+    data: subscribeSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.LoadItems),
+    data: loadItemsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.CreateChat),
+    data: createChatSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.SendMessage),
+    data: sendMessageSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ResendMessage),
+    data: resendMessageSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.StopRun),
+    data: stopRunSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ContinueRun),
+    data: continueRunSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.AnswerApproval),
+    data: answerApprovalSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.AnswerQuestions),
+    data: answerQuestionsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.MarkRead),
+    data: markReadSchema,
+  }),
+]);
+export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

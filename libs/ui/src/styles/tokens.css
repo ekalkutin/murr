@@ -8,15 +8,24 @@
   --radius-xl: 14px;
   --radius-2xl: 20px;
   --radius-control: 12px;
+  --radius-modal: 30px;
   --ease-wheel: cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-duration-fast: 120ms;
+  --transition-duration-normal: 160ms;
+  --transition-duration-slow: 200ms;
+  --transition-duration-overlay: 240ms;
   --color-control: var(--control);
   --color-control-hover: var(--control-hover);
   --color-control-active: var(--control-active);
   --color-raised: var(--raised);
   --color-description: var(--description);
+  --color-dim-foreground: var(--dim-foreground);
   --color-navigation: var(--navigation);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-surface: var(--warning-surface);
+  --color-claude: #d97757;
 }
 
 :root,
@@ -26,6 +35,7 @@
   --foreground: #141414;
   --description: #3a3a3c;
   --muted-foreground: #6b6b70;
+  --dim-foreground: #8e8e93;
   --card: #fff;
   --popover: #fff;
   --sidebar: #e8e8eb;
@@ -39,6 +49,8 @@
   --destructive-surface: rgb(230 33 41 / 12%);
   --success: #1fa85a;
   --warning: #d99000;
+  --warning-text: #855400;
+  --warning-surface: rgb(240 138 0 / 14%);
   --border: rgb(20 20 20 / 7%);
   --input: rgb(20 20 20 / 10%);
   --field: #e3e3e6;
@@ -49,10 +61,11 @@
 
 :root.dark {
   color-scheme: dark;
-  --background: #141414;
+  --background: #1a1a1a;
   --foreground: #fff;
   --description: #dcdcdc;
   --muted-foreground: #979797;
+  --dim-foreground: #6a6a6a;
   --card: #212121;
   --popover: #141414;
   --sidebar: #0d0d0d;
@@ -66,6 +79,8 @@
   --destructive-surface: rgb(253 47 59 / 16%);
   --success: #31cf76;
   --warning: #f5b83d;
+  --warning-text: #f5b83d;
+  --warning-surface: rgb(255 148 18 / 12%);
   --border: rgb(255 255 255 / 3.5%);
   --input: rgb(255 255 255 / 4.5%);
   --field: #333335;

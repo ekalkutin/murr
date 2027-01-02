@@ -1,0 +1,18 @@
+// use prisma-8
+
+namespace machines {
+  model Runtime {
+    id               Uuid    @id @onCreate(uuid(7))
+    machineId        Uuid
+    kind             String
+    status           String
+    version          String?
+    updateStatus     String?
+    updateReportedAt DateTime?
+    availableVersion String?
+    machine          Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+    @@unique([machineId, kind])
+    @@map("runtime")
+  }
+}

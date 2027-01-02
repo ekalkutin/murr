@@ -15,13 +15,13 @@ import {
 
 import { Routes } from '../../shared/config';
 import { useMessages } from '../../shared/i18n';
-import { useAccount, useSignOutMutation } from '../../shared/session';
+import { useAccount, useSignOut } from '../../shared/session';
 
 import { AccountTile } from './account-tile';
 
 export const AccountMenu: React.FC = () => {
   const { email } = useAccount();
-  const [signOut, { isError }] = useSignOutMutation();
+  const { signOut, hasFailed } = useSignOut();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const t = useMessages('shell');
@@ -30,7 +30,7 @@ export const AccountMenu: React.FC = () => {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t('account')}
-        className='grid size-11 place-items-center rounded-md transition-colors duration-120 ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent aria-expanded:bg-sidebar-accent'
+        className='grid size-11 place-items-center rounded-md transition-colors duration-fast ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent aria-expanded:bg-sidebar-accent'
       >
         <AccountTile email={email} />
       </DropdownMenuTrigger>
@@ -48,11 +48,11 @@ export const AccountMenu: React.FC = () => {
           <SettingsIcon />
           {t('settings')}
         </DropdownMenuItem>
-        <DropdownMenuItem closeOnClick={false} onClick={() => void signOut()}>
+        <DropdownMenuItem closeOnClick={false} onClick={signOut}>
           <LogOutIcon />
           {t('signOut')}
         </DropdownMenuItem>
-        {isError && (
+        {hasFailed && (
           <p role='alert' className='px-2.5 py-1.5 text-sm text-destructive'>
             {t('signOutFailed')}
           </p>

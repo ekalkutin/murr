@@ -36,3 +36,19 @@
   border-color: var(--ring);
   box-shadow: none;
 }
+
+.murr-field {
+  border-color: var(--input);
+  background-color: var(--control);
+  padding-inline: 12px;
+}
+
+.murr-field:focus-visible {
+  border-color: var(--ring);
+  box-shadow: none;
+}
+
+.murr-field[aria-invalid='true'] {
+  border-color: var(--destructive);
+  box-shadow: none;
+}

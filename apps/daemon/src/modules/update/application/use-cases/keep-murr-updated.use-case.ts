@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   BehaviorSubject,
   catchError,
+  delayWhen,
   EMPTY,
   exhaustMap,
   filter,
@@ -9,20 +10,19 @@ import {
   merge,
   mergeMap,
   Observable,
+  race,
   retry,
   Subject,
+  switchMap,
   timer,
   type Subscription,
 } from 'rxjs';
 
 import { MachineUpdateStatus } from '@murr/contracts/server/machines';
 
+import { isNewerVersion } from '../../../../shared/is-newer-version.js';
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
-import {
-  isNewerVersion,
-  isReleaseVersion,
-  type Release,
-} from '../../domain/index.js';
+import { isReleaseVersion, type Release } from '../../domain/index.js';
 import { BackgroundUpdate, ReleaseSource } from '../ports/index.js';
 
 const MINUTE_MS = 60_000;
@@ -31,6 +31,21 @@ const CHECK_INTERVAL_MS = 6 * 60 * MINUTE_MS;
 const CHECK_RETRY = { count: 5, delay: MINUTE_MS };
 /** При несовпадении протокола daemon просит обновление раз в минуту. */
 const PAUSE_AFTER_FAILURE_MS = 60 * MINUTE_MS;
+/**
+ * Дольше не ждём ни ответа на вопрос агента, ни его работы в фоне: после смены
+ * протокола сервер daemon не пустит, и ответить будет некому.
+ */
+const BUSY_LIMIT_MS = 4 * 60 * MINUTE_MS;
+
+type Work = Readonly<{
+  /** Есть работа, которую перезапуск оборвал бы. */
+  isBusy: Observable<boolean>;
+  /** Из неё та, которую не обрываем никогда. */
+  isRunning: Observable<boolean>;
+}>;
+
+const whenFalse = (state: Observable<boolean>): Observable<boolean> =>
+  state.pipe(filter((value) => !value));
 
 @Injectable()
 export class KeepMurrUpdatedUseCase {
@@ -47,10 +62,13 @@ export class KeepMurrUpdatedUseCase {
     private readonly background: BackgroundUpdate,
   ) {}
 
-  /** Обновляет Murr, пока не отменят подписку. */
-  public start(currentVersion = MURR_VERSION): Subscription {
+  /**
+   * Обновляет Murr, пока не отменят подписку. Пока daemon занят, ждёт:
+   * установщик перезапустил бы его и оборвал работу.
+   */
+  public start(work: Work, currentVersion = MURR_VERSION): Subscription {
     return merge(timer(0, CHECK_INTERVAL_MS), this.requests)
-      .pipe(exhaustMap(() => this.update(currentVersion)))
+      .pipe(exhaustMap(() => this.update(work, currentVersion)))
       .subscribe();
   }
 
@@ -58,12 +76,18 @@ export class KeepMurrUpdatedUseCase {
     this.requests.next();
   }
 
-  private update(currentVersion: string): Observable<void> {
+  private update(work: Work, currentVersion: string): Observable<void> {
     const isPaused = Date.now() - this.failedAt < PAUSE_AFTER_FAILURE_MS;
     if (isPaused || !isReleaseVersion(currentVersion)) return EMPTY;
 
     return this.latestRelease().pipe(
       filter(({ version }) => isNewerVersion(version, currentVersion)),
+      delayWhen(() =>
+        race(
+          whenFalse(work.isBusy),
+          timer(BUSY_LIMIT_MS).pipe(switchMap(() => whenFalse(work.isRunning))),
+        ),
+      ),
       mergeMap(async ({ version }) => {
         if (this.background.isSupported) await this.updateTo(version);
         else this.announce(version);

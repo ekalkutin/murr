@@ -1,21 +1,39 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { parseCookie } from 'cookie';
-import type { CookieOptions, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
 import type { Env } from '../../../../env.js';
-import { AccountId } from '../../../../shared/kernel/index.js';
+import { AccountId, SessionId } from '../../../../shared/kernel/index.js';
+
+import { cookieOptions } from './cookie-options.js';
 
 const cookieName = 'murr_session';
 
 type SessionToken = {
   sub: string;
+  /** Нет у входов, которые начались, когда сервер их ещё не хранил. */
+  sid?: string;
   iat: number;
   exp: number;
 };
 
-/** Сессия хранится в JWT внутри cookie, недоступной скриптам. */
+export type SessionRef = Readonly<{
+  accountId: AccountId;
+  sessionId: SessionId;
+}>;
+
+export type SessionClaims = SessionRef &
+  Readonly<{
+    isStored: boolean;
+    issuedAt: Date;
+    expiresAt: Date;
+  }>;
+
+/** Номер входа лежит в JWT внутри cookie, недоступной скриптам. */
 @Injectable()
 export class SessionCookie {
   constructor(
@@ -23,57 +41,46 @@ export class SessionCookie {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  public async set(response: Response, accountId: string): Promise<void> {
-    const token = await this.jwt.signAsync({ sub: accountId });
+  public async set(response: Response, session: SessionRef): Promise<void> {
+    const token = await this.jwt.signAsync({
+      sub: session.accountId.value,
+      sid: session.sessionId.value,
+    });
     const lifetimeSeconds = this.config.get('JWT_EXPIRES_IN', { infer: true });
 
     response.cookie(cookieName, token, {
-      ...this.cookieOptions,
+      ...cookieOptions(this.config),
       maxAge: lifetimeSeconds * 1000,
     });
   }
 
   public clear(response: Response): void {
-    response.clearCookie(cookieName, this.cookieOptions);
+    response.clearCookie(cookieName, cookieOptions(this.config));
   }
 
-  /** Находит аккаунт по cookie и продлевает сессию, если прошла половина её срока. */
-  public async authenticate(
-    request: Request,
-    response: Response,
-  ): Promise<AccountId | null> {
-    const session = await this.read(request);
-    if (!session) return null;
-
-    const { accountId, renewAt } = session;
-    if (Date.now() > renewAt) await this.set(response, accountId.value);
-
-    return accountId;
-  }
-
-  private async read(
-    request: Request,
-  ): Promise<{ accountId: AccountId; renewAt: number } | null> {
+  public async read(request: Request): Promise<SessionClaims | null> {
     const token = parseCookie(request.headers.cookie ?? '')[cookieName];
     if (!token) return null;
 
     try {
-      const { sub, iat, exp } = await this.jwt.verifyAsync<SessionToken>(token);
-      const middleSeconds = (iat + exp) / 2;
+      const { sub, sid, iat, exp } =
+        await this.jwt.verifyAsync<SessionToken>(token);
       return {
         accountId: new AccountId(sub),
-        renewAt: middleSeconds * 1000,
+        sessionId: new SessionId(sid ?? idFromToken(token)),
+        isStored: sid !== undefined,
+        issuedAt: new Date(iat * 1000),
+        expiresAt: new Date(exp * 1000),
       };
     } catch {
       return null;
     }
   }
-
-  private get cookieOptions(): CookieOptions {
-    return {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: this.config.get('NODE_ENV', { infer: true }) === 'production',
-    };
-  }
 }
+
+/** У одной cookie всегда один номер, поэтому закончить можно и такой вход. */
+const idFromToken = (token: string): string =>
+  createHash('sha256')
+    .update(token)
+    .digest('hex')
+    .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, '$1-$2-$3-$4-$5');

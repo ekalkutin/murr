@@ -1,17 +1,18 @@
 services:
   web:
-    image: ekalkutin/murr-web:latest
+    image: ekalkutin/murr-web:${MURR_TAG:-latest}
     restart: unless-stopped
     ports:
       - '${CONTAINER_PORT_WEB:-8080}:80'
 
   server:
-    image: ekalkutin/murr-server:latest
+    image: ekalkutin/murr-server:${MURR_TAG:-latest}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}
       JWT_SECRET: ${JWT_SECRET:?}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-2592000}
+      TRUSTED_PROXIES: '${TRUSTED_PROXIES:-loopback, linklocal, uniquelocal}'
     ports:
       - '${CONTAINER_PORT_SERVER:-3000}:3000'
     depends_on:
@@ -24,7 +25,7 @@ services:
       start_period: 10s
 
   migrate:
-    image: ekalkutin/murr-server:latest
+    image: ekalkutin/murr-server:${MURR_TAG:-latest}
     command: node build/migrate.js
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_USER}

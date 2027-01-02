@@ -1,0 +1,12 @@
+// use prisma-8
+
+namespace agents {
+  model AvatarImage {
+    id      Uuid  @id @onCreate(uuid(7))
+    agentId Uuid  @unique
+    bytes   Bytes
+    agent   Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+    @@map("avatar_image")
+  }
+}

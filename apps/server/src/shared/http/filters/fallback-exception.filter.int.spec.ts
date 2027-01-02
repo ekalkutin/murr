@@ -42,7 +42,7 @@ it.each([
     'an oversized body',
     413,
     'PAYLOAD_TOO_LARGE',
-    () => signIn(JSON.stringify({ email: 'x'.repeat(200_000) })),
+    () => signIn(JSON.stringify({ email: 'x'.repeat(2_000_000) })),
   ],
   [
     'an unexpected error',

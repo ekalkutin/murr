@@ -26,7 +26,7 @@ export const RailLink: React.FC<Props> = (props) => {
           <NavLink
             to={to}
             aria-label={label}
-            className='grid size-11 place-items-center rounded-md text-navigation transition-colors duration-120 ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-description'
+            className='grid size-11 place-items-center rounded-md text-navigation transition-colors duration-fast ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-description'
           />
         }
       >

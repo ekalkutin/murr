@@ -17,7 +17,7 @@ export const Page: React.FC<Props> = (props) => {
     <React.Fragment>
       <title>{pageTitle(title)}</title>
       <PageHeader>
-        <h1 className='truncate text-sm font-medium'>{title}</h1>
+        <h1 className='truncate text-sm font-medium select-none'>{title}</h1>
       </PageHeader>
       <PagePanel>{children}</PagePanel>
     </React.Fragment>

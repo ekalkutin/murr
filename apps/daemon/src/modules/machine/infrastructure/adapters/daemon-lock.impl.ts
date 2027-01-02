@@ -1,74 +1,46 @@
-import { createHash } from 'node:crypto';
-import { once } from 'node:events';
-import { rm } from 'node:fs/promises';
-import { connect, createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 
-import { DaemonAlreadyRunning } from '../../application/exceptions/index.js';
+import { lockFile, type FileLock } from '../../../../shared/file-lock.js';
+import {
+  DaemonAlreadyRunning,
+  DaemonLockFailed,
+} from '../../application/exceptions/index.js';
 import { DaemonLock } from '../../application/ports/index.js';
 
-/** Daemon слушает локальный сокет: пока он жив, второй запуск получает ответ. */
+/** Без ожидания два daemon, запущенные разом, помешали бы друг другу оба. */
+const STARTING_TIMEOUT_MS = 300;
+
 export class DaemonLockImpl extends DaemonLock {
-  private readonly address: string;
-  private server?: Server;
+  private readonly path: string;
+  private lock: FileLock | null = null;
 
   constructor(directory: string) {
     super();
-    this.address = socketAddress(directory);
+    this.path = join(directory, 'daemon.lock');
+  }
+
+  public override get isAcquired(): boolean {
+    return !!this.lock;
   }
 
   public override async acquire(): Promise<void> {
-    if (await this.isHeld()) throw new DaemonAlreadyRunning();
-
-    // После сбоя файл сокета остаётся, хотя его никто не слушает.
-    await rm(this.address, { force: true });
-    await this.listen();
+    this.lock = this.tryLock();
+    if (!this.lock) throw new DaemonAlreadyRunning();
   }
 
   public override async release(): Promise<void> {
-    if (!this.server?.listening) return;
-
-    const closed = once(this.server, 'close');
-    this.server.close();
-    await closed;
+    this.lock?.release();
+    this.lock = null;
   }
 
-  private async isHeld(): Promise<boolean> {
-    const socket = connect(this.address);
+  private tryLock(): FileLock | null {
     try {
-      await once(socket, 'connect');
-      return true;
+      return lockFile(this.path, {
+        mode: 'exclusive',
+        timeoutMs: STARTING_TIMEOUT_MS,
+      });
     } catch (error) {
-      if (isNobodyListening(error)) return false;
-      throw error;
-    } finally {
-      socket.destroy();
+      throw new DaemonLockFailed(this.path, error);
     }
-  }
-
-  private async listen(): Promise<void> {
-    const server = createServer((socket) => socket.destroy());
-    server.listen(this.address);
-    try {
-      await once(server, 'listening');
-    } catch (error) {
-      if (hasCode(error, 'EADDRINUSE')) throw new DaemonAlreadyRunning();
-      throw error;
-    }
-    this.server = server;
   }
 }
-
-/** В Windows вместо файла сокета — именованный канал, он исчезает сам. */
-const socketAddress = (directory: string): string => {
-  if (process.platform !== 'win32') return join(directory, 'daemon.sock');
-
-  const id = createHash('sha256').update(directory).digest('hex').slice(0, 16);
-  return `\\\\.\\pipe\\murr-${id}`;
-};
-
-const isNobodyListening = (error: unknown) =>
-  hasCode(error, 'ENOENT') || hasCode(error, 'ECONNREFUSED');
-
-const hasCode = (error: unknown, code: string) =>
-  error instanceof Error && 'code' in error && error.code === code;

@@ -31,7 +31,7 @@ export const SettingsPage: React.FC = () => {
         </Button>
       </PageHeader>
       <PagePanel>
-        <div className='grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[17.5rem_minmax(0,1fr)] md:grid-rows-1'>
+        <div className='grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] select-none md:grid-cols-[17.5rem_minmax(0,1fr)] md:grid-rows-1'>
           <aside className='border-b px-2 pt-3 pb-2 md:border-r md:border-b-0 md:pt-4'>
             <h1 className='mb-3 px-2 text-lg/6 font-semibold md:mb-4'>
               {t('title')}

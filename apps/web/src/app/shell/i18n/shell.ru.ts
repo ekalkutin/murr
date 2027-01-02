@@ -4,6 +4,8 @@ export default {
   sections: 'Разделы',
   back: 'Назад',
   forward: 'Вперёд',
+  chats: 'Чаты',
+  allChats: 'Треды',
   agents: 'Агенты',
   machines: 'Машины',
   settings: 'Настройки',

@@ -28,3 +28,9 @@ export abstract class ConflictException<
 > extends ApplicationException<Code> {
   readonly kind = ExceptionKind.Conflict;
 }
+
+export abstract class TooManyRequestsException<
+  Code extends string = string,
+> extends ApplicationException<Code> {
+  readonly kind = ExceptionKind.TooManyRequests;
+}

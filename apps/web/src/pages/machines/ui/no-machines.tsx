@@ -21,7 +21,7 @@ export const NoMachines: React.FC<Props> = (props) => {
   const t = useMessages('machinesPage');
 
   return (
-    <Empty className='overflow-y-auto'>
+    <Empty className='overflow-y-auto select-none'>
       <EmptyMedia className='text-muted-foreground'>
         <MonitorIcon className='size-10' />
       </EmptyMedia>

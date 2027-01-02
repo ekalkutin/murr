@@ -1,0 +1,467 @@
+[
+  {
+    "id": "schema.agents",
+    "label": "Create schema \"agents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"agents\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"agents\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.agent",
+    "label": "Create table \"agent\"",
+    "summary": "Creates table \"agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "table",
+        "name": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"agent\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"agent\"",
+        "sql": "CREATE TABLE \"agents\".\"agent\" (\n  \"avatar\" json NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"instructions\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"nameKey\" text NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"runtimeId\" uuid,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"agent\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"agents\".\"agent\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"agent\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.avatar_image",
+    "label": "Create table \"avatar_image\"",
+    "summary": "Creates table \"avatar_image\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "table",
+        "name": "avatar_image"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"avatar_image\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"avatar_image\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"avatar_image\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"avatar_image\"",
+        "sql": "CREATE TABLE \"agents\".\"avatar_image\" (\n  \"agentId\" uuid NOT NULL,\n  \"bytes\" bytea NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"avatar_image\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"agents\".\"avatar_image\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"avatar_image\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.agent.agent_ownerId_nameKey_key",
+    "label": "Add unique constraint on \"agent\" (ownerId, nameKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "unique",
+        "name": "agent_ownerId_nameKey_key",
+        "table": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"agent_ownerId_nameKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agent_ownerId_nameKey_key",
+          "agents",
+          "\"agents\".\"agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"agent_ownerId_nameKey_key\" on \"agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"agent_ownerId_nameKey_key\"",
+        "sql": "ALTER TABLE \"agents\".\"agent\" ADD CONSTRAINT \"agent_ownerId_nameKey_key\" UNIQUE (\"ownerId\", \"nameKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"agent_ownerId_nameKey_key\" exists on (ownerId, nameKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "agent_ownerId_nameKey_key",
+          "agents",
+          "\"agents\".\"agent\"",
+          "u",
+          "[\"ownerId\",\"nameKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.avatar_image.avatar_image_agentId_key",
+    "label": "Add unique constraint on \"avatar_image\" (agentId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "unique",
+        "name": "avatar_image_agentId_key",
+        "table": "avatar_image"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"avatar_image_agentId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "avatar_image_agentId_key",
+          "agents",
+          "\"agents\".\"avatar_image\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"avatar_image_agentId_key\" on \"avatar_image\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"avatar_image_agentId_key\"",
+        "sql": "ALTER TABLE \"agents\".\"avatar_image\" ADD CONSTRAINT \"avatar_image_agentId_key\" UNIQUE (\"agentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"avatar_image_agentId_key\" exists on (agentId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "avatar_image_agentId_key",
+          "agents",
+          "\"agents\".\"avatar_image\"",
+          "u",
+          "[\"agentId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.agent.agent_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"agent_ownerId_idx_e2d0c1ef\" on \"agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "index",
+        "name": "agent_ownerId_idx_e2d0c1ef",
+        "table": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"agent_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"agent_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"agent_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"agent_ownerId_idx_e2d0c1ef\" ON \"agents\".\"agent\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"agent_ownerId_idx_e2d0c1ef\" exists on \"agent\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"agents\".\"agent\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.agent.agent_runtimeId_idx_dd339145",
+    "label": "Create index \"agent_runtimeId_idx_dd339145\" on \"agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "index",
+        "name": "agent_runtimeId_idx_dd339145",
+        "table": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"agent_runtimeId_idx_dd339145\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_runtimeId_idx_dd339145\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"agent_runtimeId_idx_dd339145\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"agent_runtimeId_idx_dd339145\"",
+        "sql": "CREATE INDEX \"agent_runtimeId_idx_dd339145\" ON \"agents\".\"agent\" (\"runtimeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"agent_runtimeId_idx_dd339145\" exists on \"agent\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"agents\".\"agent_runtimeId_idx_dd339145\"",
+          "i",
+          "I",
+          "\"agents\".\"agent\"",
+          "btree",
+          "[\"runtimeId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.agent.agent_ownerId_fkey",
+    "label": "Add foreign key \"agent_ownerId_fkey\" on \"agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "agent_ownerId_fkey",
+        "table": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"agent_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agent_ownerId_fkey",
+          "agents",
+          "\"agents\".\"agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"agent_ownerId_fkey\" on \"agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"agent_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"agent\"\nADD CONSTRAINT \"agent_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"identity\".\"account\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"agent_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "agent_ownerId_fkey",
+          "agents",
+          "\"agents\".\"agent\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"identity\".\"account\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.agent.agent_runtimeId_fkey",
+    "label": "Add foreign key \"agent_runtimeId_fkey\" on \"agent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "agent_runtimeId_fkey",
+        "table": "agent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"agent_runtimeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agent_runtimeId_fkey",
+          "agents",
+          "\"agents\".\"agent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"agent_runtimeId_fkey\" on \"agent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"agent_runtimeId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"agent\"\nADD CONSTRAINT \"agent_runtimeId_fkey\"\nFOREIGN KEY (\"runtimeId\")\nREFERENCES \"machines\".\"runtime\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"agent_runtimeId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "agent_runtimeId_fkey",
+          "agents",
+          "\"agents\".\"agent\"",
+          "f",
+          "[\"runtimeId\"]",
+          "\"machines\".\"runtime\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.avatar_image.avatar_image_agentId_fkey",
+    "label": "Add foreign key \"avatar_image_agentId_fkey\" on \"avatar_image\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "agents",
+        "objectType": "foreignKey",
+        "name": "avatar_image_agentId_fkey",
+        "table": "avatar_image"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"avatar_image_agentId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "avatar_image_agentId_fkey",
+          "agents",
+          "\"agents\".\"avatar_image\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"avatar_image_agentId_fkey\" on \"avatar_image\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"avatar_image_agentId_fkey\"",
+        "sql": "ALTER TABLE \"agents\".\"avatar_image\"\nADD CONSTRAINT \"avatar_image_agentId_fkey\"\nFOREIGN KEY (\"agentId\")\nREFERENCES \"agents\".\"agent\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"avatar_image_agentId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "avatar_image_agentId_fkey",
+          "agents",
+          "\"agents\".\"avatar_image\"",
+          "f",
+          "[\"agentId\"]",
+          "\"agents\".\"agent\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+[data-slot='combobox-content'],
 [data-slot='dropdown-menu-content'],
 [data-slot='popover-content'],
 [data-slot='select-content'],
@@ -7,6 +8,7 @@
   backdrop-filter: blur(32px);
 }
 
+[data-slot='combobox-content'],
 [data-slot='dropdown-menu-content'],
 [data-slot='popover-content'],
 [data-slot='tooltip-content'] {
@@ -17,6 +19,7 @@
     0 2px 4px -2px var(--popup-shadow);
 }
 
+[data-slot='combobox-content'],
 [data-slot='dropdown-menu-content'],
 [data-slot='popover-content'] {
   border-radius: var(--radius-xl);
@@ -67,6 +70,17 @@
   line-height: 18px;
 }
 
+[data-slot='combobox-item'] {
+  min-height: 32px;
+  border-radius: 10px;
+}
+
+/* The search is the only thing to focus in the popup. */
+[data-slot='combobox-content'] [data-slot='input-group'] {
+  border-color: transparent;
+  box-shadow: none;
+}
+
 [data-slot='tooltip-content'] {
   border-radius: var(--radius-md);
   padding: 6px 8px;
@@ -81,6 +95,7 @@
 }
 
 @media (pointer: coarse) {
+  [data-slot='combobox-item'],
   [data-slot='dropdown-menu-item'],
   [data-slot='dropdown-menu-radio-item'],
   [data-slot='select-item'] {

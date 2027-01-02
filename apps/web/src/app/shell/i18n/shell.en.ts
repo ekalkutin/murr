@@ -2,6 +2,8 @@ export default {
   sections: 'Sections',
   back: 'Back',
   forward: 'Forward',
+  chats: 'Chats',
+  allChats: 'Threads',
   agents: 'Agents',
   machines: 'Machines',
   settings: 'Settings',

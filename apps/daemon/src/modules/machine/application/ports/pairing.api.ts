@@ -1,6 +1,8 @@
 import type {
   PairedMachineDto,
   PairMachineDto,
+  RestoredMachineDto,
+  RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
 export abstract class PairingApi {
@@ -9,4 +11,12 @@ export abstract class PairingApi {
     serverUrl: string,
     dto: PairMachineDto,
   ): Promise<PairedMachineDto>;
+  /**
+   * Просит сервер вспомнить машину или подтвердить, что он её помнит. Бросает
+   * `RestorationRefused`, если он отказал, и `PairingUnconfirmed`, если не ответил.
+   */
+  public abstract restore(
+    serverUrl: string,
+    dto: RestoreMachineDto,
+  ): Promise<RestoredMachineDto>;
 }

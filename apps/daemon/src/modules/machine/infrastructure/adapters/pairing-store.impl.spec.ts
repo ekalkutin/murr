@@ -1,8 +1,16 @@
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { PairingUnreadable } from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
@@ -19,6 +27,7 @@ const createMachine = () =>
     name: 'home-pc',
     serverUrl: 'https://murr.test',
     key: MachineKey.generate(),
+    accountId: null,
   });
 
 beforeEach(async () => {
@@ -40,6 +49,40 @@ it('restores the saved machine with its key', async () => {
 
   expect(restored).toMatchObject({ id: machine.id, name: machine.name });
   expect(restored?.key.publicKey).toBe(machine.key.publicKey);
+});
+
+it('reads a pairing without an account and remembers it once known', async () => {
+  const machine = createMachine();
+  await pairingStore.save(machine);
+  const path = join(directory, 'home', 'machine.json');
+  const { accountId: _, ...old } = JSON.parse(await readFile(path, 'utf8'));
+  await writeFile(path, JSON.stringify(old));
+  expect((await pairingStore.load())?.accountId).toBeNull();
+
+  const accountId = crypto.randomUUID();
+  await pairingStore.rememberAccount(machine, accountId);
+  await pairingStore.rememberAccount(machine, crypto.randomUUID());
+  expect((await pairingStore.load())?.accountId).toBe(accountId);
+
+  const replacement = createMachine();
+  await pairingStore.save(replacement);
+  await pairingStore.rememberAccount(machine, accountId);
+  expect(await pairingStore.load()).toMatchObject({
+    id: replacement.id,
+    accountId: null,
+  });
+});
+
+it('does not write an account over a pairing that came meanwhile', async () => {
+  const machine = createMachine();
+  const replacement = createMachine();
+  await pairingStore.save(replacement);
+  vi.spyOn(pairingStore, 'load').mockResolvedValueOnce(machine);
+
+  await pairingStore.rememberAccount(machine, crypto.randomUUID());
+
+  expect(await pairingStore.load()).toMatchObject({ id: replacement.id });
+  expect(await readdir(join(directory, 'home'))).toEqual(['machine.json']);
 });
 
 it.each(['{"id":', '{}'])('reports a damaged pairing: %s', async (content) => {

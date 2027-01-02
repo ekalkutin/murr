@@ -16,5 +16,12 @@ export default {
   session: 'Сеанс',
   sessionDescription: 'Выйти из Murr на этом устройстве.',
   signOut: 'Выйти',
+  allDevices: 'Выйти на всех устройствах',
+  allDevicesDescription: 'И на этом тоже. Агенты продолжат работать.',
+  signOutEverywhere: 'Выйти везде',
+  signOutEverywhereTitle: 'Выйти на всех устройствах?',
+  signOutEverywhereDescription:
+    'И на этом тоже. Кто знает пароль, сможет войти снова.',
+  cancel: 'Отмена',
   signOutFailed: 'Не удалось выйти. Попробуйте ещё раз.',
 } satisfies typeof en;

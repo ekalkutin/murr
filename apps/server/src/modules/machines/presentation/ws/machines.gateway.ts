@@ -13,17 +13,24 @@ import { WebSocket } from 'ws';
 
 import { API_PREFIX } from '@murr/contracts/server/address';
 import {
+  answerLinkSchema,
   authenticateMachineSchema,
+  confirmAgentDeletedSchema,
   DaemonEvent,
+  MACHINE_UNPAIRED_REASON,
   MachineCloseCode,
   MachineHeartbeat,
   MachinesApi,
+  offerAgentsSchema,
+  reportRuntimesSchema,
   reportUpdateSchema,
   ServerEvent,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
 import { Public } from '../../../../shared/http/index.js';
+import { MachineAgentsChannel } from '../../application/machine-agents-channel.js';
+import { MachineLinksChannel } from '../../application/machine-links-channel.js';
 import {
   DisconnectReason,
   type MachineConnection,
@@ -33,6 +40,7 @@ import {
   ConnectResult,
   DisconnectMachineUseCase,
   MarkMachineSeenUseCase,
+  ReportMachineRuntimesUseCase,
   ReportMachineUpdateUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
@@ -40,18 +48,27 @@ import { MachineId } from '../../domain/value-objects/index.js';
 
 import { CloseOnErrorFilter } from './filters/index.js';
 
-const closeCodes: Record<DisconnectReason, number> = {
-  [DisconnectReason.Unpaired]: MachineCloseCode.Unpaired,
-  [DisconnectReason.ConnectedElsewhere]: MachineCloseCode.ConnectedElsewhere,
+type CloseArguments = [code?: number, reason?: string];
+
+const UNPAIRED: CloseArguments = [
+  MachineCloseCode.Unpaired,
+  MACHINE_UNPAIRED_REASON,
+];
+
+const closings: Record<DisconnectReason, CloseArguments> = {
+  [DisconnectReason.Unpaired]: UNPAIRED,
+  [DisconnectReason.ConnectedElsewhere]: [MachineCloseCode.ConnectedElsewhere],
+  [DisconnectReason.Unknown]: [MachineCloseCode.Unknown],
 };
 
-const refusalCodes: Record<
+const refusals: Record<
   Exclude<ConnectResult, typeof ConnectResult.Connected>,
-  number | undefined
+  CloseArguments
 > = {
-  [ConnectResult.Unpaired]: MachineCloseCode.Unpaired,
-  [ConnectResult.UnsupportedProtocol]: MachineCloseCode.UnsupportedProtocol,
-  [ConnectResult.Closed]: undefined,
+  [ConnectResult.Unpaired]: UNPAIRED,
+  [ConnectResult.Unknown]: [MachineCloseCode.Unknown],
+  [ConnectResult.UnsupportedProtocol]: [MachineCloseCode.UnsupportedProtocol],
+  [ConnectResult.Closed]: [],
 };
 
 type SocketState = {
@@ -59,7 +76,13 @@ type SocketState = {
   readonly silenceTimer: NodeJS.Timeout;
   /** Есть только у подтверждённого соединения. */
   machineId?: MachineId;
+  connection?: MachineConnection;
+  /** Завершается, когда обработаны все полученные списки runtime. */
+  runtimesSaved: Promise<void>;
 };
+
+const send = (socket: WebSocket, event: ServerEventDto): void =>
+  socket.send(JSON.stringify(event));
 
 /** Машина в сети, пока её daemon держит здесь подтверждённое соединение. */
 @Public()
@@ -75,8 +98,11 @@ export class MachinesGateway
     private readonly connectMachine: ConnectMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
     private readonly reportMachineUpdate: ReportMachineUpdateUseCase,
+    private readonly reportMachineRuntimes: ReportMachineRuntimesUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly disconnectMachine: DisconnectMachineUseCase,
+    private readonly agents: MachineAgentsChannel,
+    private readonly links: MachineLinksChannel,
   ) {}
 
   public handleConnection(socket: WebSocket): void {
@@ -85,13 +111,13 @@ export class MachinesGateway
       () => socket.terminate(),
       MachineHeartbeat.silenceLimitMs,
     );
-    this.states.set(socket, { nonce, silenceTimer });
+    this.states.set(socket, {
+      nonce,
+      silenceTimer,
+      runtimesSaved: Promise.resolve(),
+    });
 
-    const challenge: ServerEventDto = {
-      event: ServerEvent.Challenge,
-      data: { nonce },
-    };
-    socket.send(JSON.stringify(challenge));
+    send(socket, { event: ServerEvent.Challenge, data: { nonce } });
   }
 
   public handleDisconnect(socket: WebSocket): void {
@@ -102,7 +128,7 @@ export class MachinesGateway
   public async authenticate(
     @ConnectedSocket() socket: WebSocket,
     @MessageBody() body: unknown,
-  ): Promise<ServerEventDto | undefined> {
+  ): Promise<void> {
     const state = this.states.get(socket);
     if (!state) {
       socket.close();
@@ -119,7 +145,23 @@ export class MachinesGateway
     const id = new MachineId(machineId);
     const connection: MachineConnection = {
       isOpen: () => socket.readyState === WebSocket.OPEN,
-      close: (reason) => socket.close(closeCodes[reason]),
+      updateRuntime: (kind) =>
+        send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
+      sendAgents: (data) => send(socket, { event: ServerEvent.Agents, data }),
+      settleAgents: (agentIds) =>
+        send(socket, { event: ServerEvent.AgentsSettled, data: { agentIds } }),
+      cancelRuntimeUpdate: (kind) =>
+        send(socket, {
+          event: ServerEvent.CancelRuntimeUpdate,
+          data: { kind },
+        }),
+      sendDevices: (data) => send(socket, { event: ServerEvent.Devices, data }),
+      openLink: (requestId, offer) =>
+        send(socket, {
+          event: ServerEvent.OpenLink,
+          data: { requestId, offer },
+        }),
+      close: (reason) => socket.close(...closings[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
 
@@ -130,13 +172,17 @@ export class MachinesGateway
       connection,
     });
     if (result !== ConnectResult.Connected) {
-      socket.close(refusalCodes[result]);
+      socket.close(...refusals[result]);
       return;
     }
 
     state.machineId = id;
+    state.connection = connection;
     state.silenceTimer.refresh();
-    return { event: ServerEvent.Authenticated };
+    // До этого события машина ничего другого не слушает.
+    send(socket, { event: ServerEvent.Authenticated });
+    this.links.connected.next(id);
+    this.agents.connected.next(id);
   }
 
   @SubscribeMessage(DaemonEvent.Ping)
@@ -160,6 +206,79 @@ export class MachinesGateway
     }
 
     await this.reportMachineUpdate.execute(machineId, report.data.status);
+  }
+
+  @SubscribeMessage(DaemonEvent.ReportRuntimes)
+  public async reportRuntimes(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const state = this.states.get(socket);
+    const report = reportRuntimesSchema.safeParse(body);
+    if (!state?.machineId || !state.connection || !report.success) {
+      socket.close();
+      return;
+    }
+
+    const { machineId, connection } = state;
+    // Nest обрабатывает сообщения параллельно, и старый список мог бы
+    // записаться после нового.
+    const saving = state.runtimesSaved.then(() =>
+      this.reportMachineRuntimes.execute(
+        machineId,
+        connection,
+        report.data.runtimes,
+      ),
+    );
+    state.runtimesSaved = saving.catch(() => {});
+    await saving;
+  }
+
+  @SubscribeMessage(DaemonEvent.ConfirmAgentDeleted)
+  public confirmAgentDeleted(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): void {
+    const machineId = this.states.get(socket)?.machineId;
+    const confirmation = confirmAgentDeletedSchema.safeParse(body);
+    if (!machineId || !confirmation.success) {
+      socket.close();
+      return;
+    }
+
+    this.agents.deleted.next({ machineId, agentId: confirmation.data.agentId });
+  }
+
+  @SubscribeMessage(DaemonEvent.OfferAgents)
+  public async offerAgents(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const state = this.states.get(socket);
+    const offer = offerAgentsSchema.safeParse(body);
+    if (!state?.machineId || !offer.success) {
+      socket.close();
+      return;
+    }
+
+    // Агенту нужен runtime, а сервер мог забыть и их.
+    await state.runtimesSaved;
+    this.agents.offered.next({ machineId: state.machineId, offer: offer.data });
+  }
+
+  @SubscribeMessage(DaemonEvent.AnswerLink)
+  public answerLink(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): void {
+    const machineId = this.states.get(socket)?.machineId;
+    const answer = answerLinkSchema.safeParse(body);
+    if (!machineId || !answer.success) {
+      socket.close();
+      return;
+    }
+
+    this.links.answered.next({ machineId, ...answer.data });
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

@@ -1,0 +1,118 @@
+import { z } from 'zod';
+
+import { chatsCursorSchema } from './commands.ts';
+import { receivedChatItemSchema } from './dto/chat-item.dto.ts';
+import { chatSchema } from './dto/chat.dto.ts';
+import { runSchema } from './dto/run.dto.ts';
+import { ChatsErrorCode } from './errors.ts';
+
+/**
+ * Events can be larger than one message of the transport, for example 50 items
+ * with long texts. The transport splits and joins them, nothing here does.
+ */
+export const ChatEvent = {
+  /** Answers `subscribe` when the versions differ. One side has to be updated. */
+  ProtocolUnsupported: 'protocol-unsupported',
+  CommandAccepted: 'command-accepted',
+  CommandRejected: 'command-rejected',
+  /**
+   * Replaces everything the client knows, including loaded items and runs, but not
+   * its commands without an answer: it sends them again with the same `id`.
+   */
+  Snapshot: 'snapshot',
+  /** Answers `load-items`. */
+  ItemsLoaded: 'items-loaded',
+  ChatChanged: 'chat-changed',
+  /** Its runs and items are deleted too. */
+  ChatDeleted: 'chat-deleted',
+  RunChanged: 'run-changed',
+  /** Also brings new items, such as the start of a message of the agent. */
+  ItemChanged: 'item-changed',
+  MessageChunk: 'message-chunk',
+} as const;
+export type ChatEvent = (typeof ChatEvent)[keyof typeof ChatEvent];
+
+/**
+ * Changes arrive in the order of `seq`. Numbers may be skipped: only the latest
+ * change of each chat, run and item is kept. So a client that catches up may get
+ * an item before its run, and both before their chat. If those have changed
+ * too, they come before `subscribe` is accepted. A run the client has never had
+ * comes with the page of its items.
+ */
+const changeSchema = z.object({ seq: z.int().positive() });
+
+/** Stays the same in every protocol version. */
+export const protocolUnsupportedSchema = z.object({
+  commandId: z.uuid(),
+  /** The version of the daemon. */
+  protocolVersion: z.int(),
+});
+export type ProtocolUnsupportedDto = z.infer<typeof protocolUnsupportedSchema>;
+
+export const itemsLoadedSchema = z.object({
+  commandId: z.uuid(),
+  /** By `position`, the earliest first. */
+  items: z.array(receivedChatItemSchema),
+  /** The runs of these items and those that started between them. */
+  runs: z.array(runSchema),
+  hasMore: z.boolean(),
+});
+export type ItemsLoadedDto = z.infer<typeof itemsLoadedSchema>;
+
+/**
+ * The next part of a message that has arrived with `item-changed`. It replaces
+ * everything from `offset` on, so a chunk with offset 0 is the whole text. The
+ * daemon sends one for every streaming message when a client subscribes.
+ */
+export const messageChunkSchema = z.object({
+  chatId: z.uuid(),
+  messageId: z.uuid(),
+  /** In UTF-16 units, like `String.length`. */
+  offset: z.int().nonnegative(),
+  text: z.string(),
+});
+export type MessageChunkDto = z.infer<typeof messageChunkSchema>;
+
+export const chatEventSchema = z.discriminatedUnion('event', [
+  z.object({
+    event: z.literal(ChatEvent.ProtocolUnsupported),
+    data: protocolUnsupportedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.CommandAccepted),
+    data: z.object({ commandId: z.uuid() }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.CommandRejected),
+    data: z.object({ commandId: z.uuid(), code: z.enum(ChatsErrorCode) }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.Snapshot),
+    data: z.object({ cursor: chatsCursorSchema, chats: z.array(chatSchema) }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.ItemsLoaded),
+    data: itemsLoadedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.ChatChanged),
+    data: changeSchema.extend({ chat: chatSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.ChatDeleted),
+    data: changeSchema.extend({ chatId: z.uuid() }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.RunChanged),
+    data: changeSchema.extend({ run: runSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.ItemChanged),
+    data: changeSchema.extend({ item: receivedChatItemSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.MessageChunk),
+    data: messageChunkSchema,
+  }),
+]);
+export type ChatEventDto = z.infer<typeof chatEventSchema>;

@@ -1,5 +1,11 @@
-import { BotIcon, MonitorIcon, SettingsIcon } from 'lucide-react';
-import type React from 'react';
+import {
+  BotIcon,
+  MessageCircleIcon,
+  MessagesSquareIcon,
+  MonitorIcon,
+  SettingsIcon,
+} from 'lucide-react';
+import React from 'react';
 
 import { Separator } from '@murr/ui/primitives/separator';
 
@@ -17,6 +23,12 @@ export const Rail: React.FC = () => {
       aria-label={t('sections')}
       className='col-span-full row-start-3 flex items-center justify-around gap-1 py-1.5 md:col-span-1 md:row-start-2 md:flex-col md:justify-start md:pt-1 md:pb-2'
     >
+      <RailLink to={Routes.Chats} label={t('chats')} icon={MessageCircleIcon} />
+      <RailLink
+        to={Routes.AllChats}
+        label={t('allChats')}
+        icon={MessagesSquareIcon}
+      />
       <RailLink to={Routes.Agents} label={t('agents')} icon={BotIcon} />
       <RailLink to={Routes.Machines} label={t('machines')} icon={MonitorIcon} />
       <div className='contents md:mt-auto md:flex md:flex-col md:items-center md:gap-1.5'>

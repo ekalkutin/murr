@@ -10,14 +10,13 @@ import {
   IS_PUBLIC_KEY,
   type AuthenticatedRequest,
 } from '../../../../../shared/http/index.js';
-import { Unauthenticated } from '../../../application/exceptions/index.js';
-import { SessionCookie } from '../session-cookie.js';
+import { BrowserSession } from '../browser-session.js';
 
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly sessionCookie: SessionCookie,
+    private readonly browserSession: BrowserSession,
   ) {}
 
   public async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -29,13 +28,13 @@ export class SessionGuard implements CanActivate {
 
     const http = context.switchToHttp();
     const request = http.getRequest<AuthenticatedRequest>();
-    const accountId = await this.sessionCookie.authenticate(
+    const { accountId, sessionId } = await this.browserSession.authenticate(
       request,
       http.getResponse<Response>(),
     );
-    if (!accountId) throw new Unauthenticated();
 
     request.accountId = accountId;
+    request.sessionId = sessionId;
     return true;
   }
 }

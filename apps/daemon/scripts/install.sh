@@ -7,6 +7,7 @@ set -eu
 
 DAEMON_VERSION='@DAEMON_VERSION@'
 DAEMON_URL='@DAEMON_URL@'
+WEBRTC_URL='@WEBRTC_URL@'
 NODE_VERSION=26.15.1
 
 fail() {
@@ -139,8 +140,12 @@ install_node() {
 install_daemon() {
   [ ! -f "$daemon" ] || return 0
 
-  download "$DAEMON_URL" "$tmp/murr.mjs" "$percent" 100
-  mkdir -p "$(dirname "$daemon")"
+  download "$WEBRTC_URL-$arch.tar.gz" "$tmp/webrtc.tar.gz" "$percent" $(((percent + 100) / 2))
+  download "$DAEMON_URL" "$tmp/murr.mjs" $(((percent + 100) / 2)) 100
+  mkdir -p "$tmp/webrtc" "$(dirname "$daemon")/webrtc"
+  tar -xzf "$tmp/webrtc.tar.gz" -C "$tmp/webrtc"
+  mv -f "$tmp"/webrtc/* "$(dirname "$daemon")/webrtc"
+  # The last one: its presence means that the whole version is here.
   mv "$tmp/murr.mjs" "$daemon"
 }
 

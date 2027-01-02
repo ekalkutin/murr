@@ -23,12 +23,16 @@ export class MachineConnectionsImpl extends MachineConnections {
       this.connections.delete(id.value);
   }
 
+  public override find(id: MachineId): MachineConnection | null {
+    return this.connections.get(id.value) ?? null;
+  }
+
   public override has(id: MachineId): boolean {
     return this.connections.has(id.value);
   }
 
-  public override closeUnpaired(id: MachineId): void {
-    this.connections.get(id.value)?.close(DisconnectReason.Unpaired);
+  public override close(id: MachineId, reason: DisconnectReason): void {
+    this.connections.get(id.value)?.close(reason);
     this.connections.delete(id.value);
   }
 }
