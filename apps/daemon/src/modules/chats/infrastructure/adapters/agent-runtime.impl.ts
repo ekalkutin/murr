@@ -61,6 +61,13 @@ export class AgentRuntimeImpl extends AgentRuntime {
           !current || !isDeepStrictEqual(toSettings(current), toSettings(agent))
         );
       },
+      hasLostFolder: () => {
+        const current = this.agents.find(agentId);
+        return (
+          !!current &&
+          available.some((folder) => !current.folders.includes(folder))
+        );
+      },
     });
   }
 

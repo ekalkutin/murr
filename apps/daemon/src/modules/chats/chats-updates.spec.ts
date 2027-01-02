@@ -6,9 +6,13 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import {
+  ActionStatus,
+  ApprovalOptionKind,
+  ApprovalStatus,
   ChatCommand,
   ChatItemKind,
   MessageDelivery,
+  QuestionFormStatus,
   RunStatus,
 } from '@murr/contracts/daemon/chats';
 
@@ -189,6 +193,62 @@ it('opens the session again when the settings of the agent have changed', async 
   expect(session.isClosed).toBe(true);
   expect(daemon.runtime.opened.at(-1)?.sessionId).toBe(session.id);
   expect(daemon.runtime.session.sent).toEqual(['Second']);
+  expect(daemon.store.listItems(chatId, null).items).toHaveLength(2);
+});
+
+it('stops the background work of an outdated session and tells about it', async () => {
+  const chatId = await createChat();
+  finish();
+  const { session } = daemon.runtime;
+  session.isFree = false;
+  session.events.next({
+    type: AgentEventType.Action,
+    actionId: 'server',
+    title: 'pnpm dev',
+    status: ActionStatus.Running,
+  });
+  session.events.next({
+    type: AgentEventType.ApprovalRequested,
+    approvalId: 'a',
+    title: 'Write a file',
+    description: null,
+    options: [{ id: 'yes', kind: ApprovalOptionKind.Approve, name: 'Yes' }],
+  });
+  session.events.next({
+    type: AgentEventType.QuestionsAsked,
+    formId: 'q',
+    questions: [
+      {
+        id: 'scope',
+        header: null,
+        text: 'What should I check?',
+        options: [],
+        multiSelect: false,
+        allowsOwnAnswer: true,
+      },
+    ],
+  });
+  session.isOutdated = true;
+
+  await say(chatId, 'Second');
+
+  expect(session.isClosed).toBe(true);
+  expect(session.sent).toEqual(['First']);
+  expect(daemon.runtime.opened.at(-1)?.sessionId).toBe(session.id);
+  expect(daemon.runtime.session.sent).toEqual(['Second']);
+  const { items } = daemon.store.listItems(chatId, null);
+  expect(
+    items.map((item) => [item.kind, 'status' in item && item.status]),
+  ).toMatchObject([
+    [ChatItemKind.Message, false],
+    [ChatItemKind.Action, ActionStatus.Cancelled],
+    [ChatItemKind.Approval, ApprovalStatus.Expired],
+    [ChatItemKind.QuestionForm, QuestionFormStatus.Skipped],
+    [ChatItemKind.Message, false],
+    [ChatItemKind.WorkStopped, false],
+  ]);
+  finish();
+  expect(runOf(chatId).status).toBe(RunStatus.Completed);
 });
 
 it('remembers processes left by a session that was closed for an update', async () => {

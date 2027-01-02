@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import {
   ChatEvent,
   ChatItemKind,
+  mainChatIdOf,
   MessageAuthor,
   MessageDelivery,
   MessageStatus,
@@ -586,12 +587,16 @@ export class ChatStoreImpl extends ChatStore {
 
   public restoreAgent(agentId: string): void {
     this.run('DELETE FROM deleted_agent WHERE id = ?', agentId);
-    // Основной чат агента получит тот же номер.
-    this.run(
-      'DELETE FROM change WHERE entity = ? AND entity_id = ?',
+    const mainChatId = mainChatIdOf(agentId);
+    const deletion = this.get(
+      'DELETE FROM change WHERE entity = ? AND entity_id = ? RETURNING seq',
       Entity.DeletedChat,
-      agentId,
+      mainChatId,
     );
+    // Новый главный чат получит тот же id, и его изменения заменили бы эту строку.
+    // Клиент, который был не в сети, не узнал бы, что прежний чат стёрт.
+    if (deletion)
+      this.touch(Entity.DeletedChat, `erased:${mainChatId}`, mainChatId);
   }
 
   public eraseDeleted(): boolean {
@@ -728,7 +733,7 @@ export class ChatStoreImpl extends ChatStore {
     return this.toEvent(this.latestSeq(), change);
   }
 
-  private toEvent(seq: number, { entity, id }: Change): ChatStoreEvent {
+  private toEvent(seq: number, { entity, id, chatId }: Change): ChatStoreEvent {
     switch (entity) {
       case Entity.Chat:
         return {
@@ -736,7 +741,7 @@ export class ChatStoreImpl extends ChatStore {
           data: { seq, chat: this.getChat(id) },
         };
       case Entity.DeletedChat:
-        return { event: ChatEvent.ChatDeleted, data: { seq, chatId: id } };
+        return { event: ChatEvent.ChatDeleted, data: { seq, chatId } };
       case Entity.Run:
         return {
           event: ChatEvent.RunChanged,

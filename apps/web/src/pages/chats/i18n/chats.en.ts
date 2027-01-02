@@ -110,7 +110,7 @@ export default {
   permissionsTightened:
     'You told the agent to ask for permission, and it had to stop. It will ask once it continues.',
   workStopped:
-    'You told the agent to ask for permission, and its work in the background stopped. Write to the agent to continue.',
+    'You limited what the agent can do, and its work in the background stopped. Write to the agent to continue.',
   runCancelled: 'You stopped the agent',
   continue: 'Continue',
 

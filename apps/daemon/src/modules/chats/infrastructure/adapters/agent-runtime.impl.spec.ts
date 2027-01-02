@@ -147,6 +147,29 @@ it('is outdated once the settings have changed and the agent is free', async () 
   expect(session.isOutdated).toBe(false);
 });
 
+it('is outdated without waiting for the background once a folder is taken away', async () => {
+  const session = await open();
+  session.events.subscribe();
+  await session.send('Start a server');
+  runtimeEvents.next(backgroundWork('server'));
+
+  agents.replace([{ ...agent, folders: ['/missing'] }]);
+  // Сообщение дополнит идущий run, обрывать его нельзя.
+  expect(session.isOutdated).toBe(false);
+
+  runtimeEvents.next(runFinished);
+  expect(session.isOutdated).toBe(true);
+
+  agents.replace([{ ...agent, folders: [...agent.folders, '/new'] }]);
+  expect(session.isOutdated).toBe(false);
+  // Эта папка агенту и так не досталась.
+  agents.replace([{ ...agent, folders: [project] }]);
+  expect(session.isOutdated).toBe(false);
+
+  runtimeEvents.next(backgroundWork());
+  expect(session.isOutdated).toBe(true);
+});
+
 it('remembers when the work in the background ended', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const session = await open();

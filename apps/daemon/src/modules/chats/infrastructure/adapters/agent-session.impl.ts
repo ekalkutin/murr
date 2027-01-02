@@ -33,6 +33,8 @@ type Options = Readonly<{
   permissionModes: Observable<PermissionMode>;
   /** Не считая режима прав: он меняется без новой сессии. */
   hasNewSettings: () => boolean;
+  /** Папку, с которой сессию открыли, у агента забрали. */
+  hasLostFolder: () => boolean;
 }>;
 
 /** Сессия runtime на языке чатов. */
@@ -92,7 +94,11 @@ export class AgentSessionImpl extends AgentSession {
   }
 
   public override get isOutdated(): boolean {
-    return this.isFree && this.options.hasNewSettings();
+    if (this.isRunning) return false;
+    return (
+      this.options.hasLostFolder() ||
+      (this.isFree && this.options.hasNewSettings())
+    );
   }
 
   public override async send(text: string): Promise<void> {

@@ -31,7 +31,12 @@ import {
   type ChatStore,
 } from '../ports/index.js';
 
-import { closeForms, closeRun, settleChat } from './close-run.js';
+import {
+  closeAgentItems,
+  closeForms,
+  closeRun,
+  settleChat,
+} from './close-run.js';
 import type { IdleSession } from './idle-sessions.js';
 import { SaveQueue } from './save-queue.js';
 import { settlesWithin } from './settles-within.js';
@@ -280,7 +285,7 @@ export class ChatSession {
     work: (session: AgentSession) => Promise<unknown>,
   ): Promise<boolean> {
     try {
-      if (this.session?.isOutdated) this.release();
+      if (this.session?.isOutdated) await this.releaseOutdated(this.session);
       const session = await this.open();
       if (!this.isClosed) await work(session);
       return true;
@@ -322,6 +327,27 @@ export class ChatSession {
     this.opening = null;
     this.hasSent = false;
     this.isIdSaved = false;
+  }
+
+  /** Вместе с сессией заканчивается и то, что агент оставил в фоне. */
+  private async releaseOutdated(session: AgentSession): Promise<void> {
+    const wasWorking = !session.isFree;
+    this.release();
+    if (!wasWorking) return;
+    const { chatId, store } = this.options;
+    await this.unsaved.add(() => {
+      if (this.isClosed) return;
+      store.write(() => {
+        closeAgentItems(
+          store,
+          chatId,
+          { status: RunStatus.Interrupted },
+          (id) => this.streamedText(id),
+        );
+        this.recordNotice(ChatItemKind.WorkStopped);
+      });
+      this.streams.clear();
+    });
   }
 
   private async open(): Promise<AgentSession> {
