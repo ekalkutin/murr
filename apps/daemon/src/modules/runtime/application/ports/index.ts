@@ -3,6 +3,7 @@ export {
   RUNTIME_LAUNCHERS,
   RuntimeLauncher,
   type OpenRuntimeSessionOptions,
+  type RuntimeMcpServer,
 } from './runtime-launcher.js';
 export { RuntimeLocks, type RuntimeLock } from './runtime-locks.js';
 export {
