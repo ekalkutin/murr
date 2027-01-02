@@ -1,7 +1,11 @@
+import { accessSync, constants, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { DaemonAlreadyRunning } from '../../application/exceptions/index.js';
+import {
+  DaemonAlreadyRunning,
+  DaemonLockFailed,
+} from '../../application/exceptions/index.js';
 import { DaemonLock } from '../../application/ports/index.js';
 
 const SQLITE_BUSY = 5;
@@ -26,14 +30,13 @@ export class DaemonLockImpl extends DaemonLock {
   }
 
   public override async acquire(): Promise<void> {
-    const file = new DatabaseSync(this.path, { timeout: STARTING_TIMEOUT_MS });
     try {
-      file.exec('BEGIN EXCLUSIVE');
+      this.file = lock(this.path);
     } catch (error) {
-      file.close();
-      throw isBusy(error) ? new DaemonAlreadyRunning() : error;
+      throw isBusy(error)
+        ? new DaemonAlreadyRunning()
+        : new DaemonLockFailed(this.path, error);
     }
-    this.file = file;
   }
 
   public override async release(): Promise<void> {
@@ -41,6 +44,27 @@ export class DaemonLockImpl extends DaemonLock {
     this.file = null;
   }
 }
+
+const lock = (path: string): DatabaseSync => {
+  // Файл только для чтения SQLite открыл бы без ошибки, но не заблокировал бы.
+  if (existsSync(path)) accessSync(path, constants.W_OK);
+
+  const file = new DatabaseSync(path, { timeout: STARTING_TIMEOUT_MS });
+  try {
+    fillOnce(file);
+    file.exec('BEGIN EXCLUSIVE');
+    return file;
+  } catch (error) {
+    file.close();
+    throw error;
+  }
+};
+
+/** Пустой файл SQLite заполнял бы при каждом запуске, а диск бывает полон. */
+const fillOnce = (file: DatabaseSync): void => {
+  const isEmpty = !file.prepare('PRAGMA user_version').get()?.user_version;
+  if (isEmpty) file.exec('PRAGMA user_version = 1');
+};
 
 const isBusy = (error: unknown) =>
   error instanceof Error && 'errcode' in error && error.errcode === SQLITE_BUSY;
