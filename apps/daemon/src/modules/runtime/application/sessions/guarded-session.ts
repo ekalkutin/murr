@@ -19,6 +19,8 @@ const RUN_START_TIMEOUT_MS = 10_000;
  * Claude сообщает о нём только с первым байтом ответа API.
  */
 const FOLLOW_UP_TIMEOUT_MS = 60_000;
+/** Если задачи закончились почти вместе, о второй агент расскажет отдельно. */
+const FOLLOW_UP_WAITS = 2;
 /** Фоном может работать и dev-сервер, который сам не закончит. */
 const BACKGROUND_WORK_LIMIT_MS = 4 * 60 * 60_000;
 
@@ -31,10 +33,11 @@ export class GuardedSession extends RuntimeSession {
   private isRunning = false;
   private runStartTimer?: NodeJS.Timeout;
   private runExpectedUntil = 0;
-  private isFollowUpExpected = false;
+  private followUpWaitsLeft = 0;
   private backgroundTimer?: NodeJS.Timeout;
   private hasBackgroundWork = false;
   private isEnded = false;
+  private hasWarnedAboutUpdate = false;
 
   /** Принимает блокировку, под которой сессию открывали. */
   constructor(
@@ -108,8 +111,7 @@ export class GuardedSession extends RuntimeSession {
         break;
       case RuntimeSessionEventType.RunFinished:
         this.isRunning = false;
-        if (this.isFollowUpExpected) this.expectRun(FOLLOW_UP_TIMEOUT_MS);
-        this.isFollowUpExpected = false;
+        this.expectFollowUp();
         break;
       case RuntimeSessionEventType.ApprovalRequested:
         this.approvals.add(event.approval.id);
@@ -140,7 +142,14 @@ export class GuardedSession extends RuntimeSession {
       : undefined;
     if (isActive) return;
 
-    this.isFollowUpExpected = this.isRunning;
+    this.followUpWaitsLeft = FOLLOW_UP_WAITS;
+    this.expectFollowUp();
+  }
+
+  private expectFollowUp(): void {
+    if (this.isRunning || this.followUpWaitsLeft === 0) return;
+
+    this.followUpWaitsLeft -= 1;
     this.expectRun(FOLLOW_UP_TIMEOUT_MS);
   }
 
@@ -152,6 +161,7 @@ export class GuardedSession extends RuntimeSession {
     this.runExpectedUntil = until;
     this.runStartTimer = this.startTimer(timeoutMs, () => {
       this.stopExpectingRun();
+      this.followUpWaitsLeft = 0;
       this.updateLock();
     });
   }
@@ -185,6 +195,7 @@ export class GuardedSession extends RuntimeSession {
     }
     this.lock?.release();
     this.lock = null;
+    this.hasWarnedAboutUpdate = false;
   }
 
   /** Run уже идёт, и ошибка здесь только уронила бы daemon. */
@@ -202,6 +213,9 @@ export class GuardedSession extends RuntimeSession {
   }
 
   private warnAboutUpdate(reason: string): void {
+    if (this.hasWarnedAboutUpdate) return;
+
+    this.hasWarnedAboutUpdate = true;
     this.logger.warn(
       `An update of ${this.kind} may interrupt its agent: ${reason}`,
     );

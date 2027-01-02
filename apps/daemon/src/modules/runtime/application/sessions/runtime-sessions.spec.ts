@@ -163,6 +163,31 @@ it('keeps working until a slow answer starts the run about the background', asyn
   runtimeEvents.next(runStarted);
   vi.advanceTimersByTime(HOUR_MS);
   expect(locks.workers).toBe(1);
+});
+
+it('waits for the second run when two tasks end almost together', async () => {
+  await openIdleSession();
+  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork(false));
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(runFinished);
+  vi.advanceTimersByTime(MINUTE_MS - 1);
+  expect(locks.lockForUpdate()).toBeNull();
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(runFinished);
+  expect(locks.workers).toBe(0);
+});
+
+it('does not wait again after a minute without a run about the background', async () => {
+  await openIdleSession();
+  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork(false));
+  vi.advanceTimersByTime(MINUTE_MS);
+  expect(locks.workers).toBe(0);
+
+  runtimeEvents.next(runStarted);
   runtimeEvents.next(runFinished);
   expect(locks.workers).toBe(0);
 });
@@ -177,10 +202,6 @@ it('waits for the run about the background that ended during another run', async
   runtimeEvents.next(runFinished);
   vi.advanceTimersByTime(6 * SECOND_MS);
   expect(locks.lockForUpdate()).toBeNull();
-
-  runtimeEvents.next(runStarted);
-  runtimeEvents.next(runFinished);
-  expect(locks.workers).toBe(0);
 });
 
 it('waits for the run about the background no less because of a message', async () => {
@@ -195,16 +216,22 @@ it('waits for the run about the background no less because of a message', async 
   expect(locks.workers).toBe(0);
 });
 
-it('warns when the agent starts to work during an update', async () => {
+it('warns once when the agent starts to work during an update', async () => {
   const warn = vi.spyOn(Logger.prototype, 'warn');
   await openIdleSession();
   locks.lockForUpdate();
 
   runtimeEvents.next(runStarted);
-
+  runtimeEvents.next(backgroundWork(true));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
     'An update of codex may interrupt its agent: it is already running',
   );
+
+  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(runFinished);
+  vi.advanceTimersByTime(MINUTE_MS);
+  runtimeEvents.next(runStarted);
+  expect(warn).toHaveBeenCalledTimes(2);
 });
 
 it('survives a lock that fails in the middle of the work', async () => {
