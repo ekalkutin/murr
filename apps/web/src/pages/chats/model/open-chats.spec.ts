@@ -140,6 +140,22 @@ it('hides the tab of an archived chat until it is restored', () => {
   expect(tabs({})).toEqual(openChats.byAgent[agent.id]);
 });
 
+it('stays at the memory while the thread before it is archived', () => {
+  const memory = { agentId: agent.id, chatId: null, isMemory: true };
+  const openChats = showSelection(show('a', 'archived'), memory, agent);
+  const shown = withoutMissing(openChats, [agent], {
+    [MACHINE.id]: {
+      ...initialMachineChats,
+      isLoaded: true,
+      chats: { a: chat('a'), archived: chat('archived', archived) },
+    },
+  });
+
+  expect(shown.selection).toEqual(memory);
+  // Where the closed tab of the memory leads.
+  expect(shown.byAgent[agent.id]).toEqual({ chatIds: ['a'], shownId: 'a' });
+});
+
 it('skips tabs with chats of another agent', () => {
   const stranger = chat('stranger', { agentId: 'other' });
   const openChats: OpenChats = {

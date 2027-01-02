@@ -323,12 +323,15 @@ it('opens a database made before the archive', () => {
     migrations: MIGRATIONS.slice(0, 2),
   });
   const chatId = crypto.randomUUID();
+  const runId = crypto.randomUUID();
   const date = new Date().toISOString();
   database.exec(`
     INSERT INTO chat (id, agent_id, title, created_at, updated_at, next_position)
-      VALUES ('${chatId}', '${agentId}', 'Old', '${date}', '${date}', 1);
+      VALUES ('${chatId}', '${agentId}', 'Old', '${date}', '${date}', 2);
     INSERT INTO run (id, chat_id, position, status, started_at, ended_at)
-      VALUES ('${crypto.randomUUID()}', '${chatId}', 0, 'completed', '${date}', '${date}');
+      VALUES ('${runId}', '${chatId}', 0, 'completed', '${date}', '${date}');
+    INSERT INTO item (id, chat_id, run_id, position, kind, status, created_at, author, text)
+      VALUES ('${crypto.randomUUID()}', '${chatId}', '${runId}', 1, 'message', 'delivered', '${date}', 'account', 'Kept');
   `);
   database.close();
 
@@ -338,6 +341,7 @@ it('opens a database made before the archive', () => {
   expect(client.of(ChatEvent.Snapshot)[0]?.data.chats[0]).not.toHaveProperty(
     'archivedAt',
   );
+  expect(client.loadItems(chatId)).toMatchObject([{ text: 'Kept' }]);
   expect(archive(chatId)).toBeNull();
   expect(isArchived(chatId)).toBe(true);
 });

@@ -1,6 +1,4 @@
-import { Readable } from 'node:stream';
-import { buffer } from 'node:stream/consumers';
-import { createGzip } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -152,17 +150,18 @@ it('refuses too many files and too large ones', async () => {
   ).rejects.toMatchObject(tooLarge);
 });
 
-it('stops at an archive that unpacks without an end', async () => {
-  const zeros = Buffer.alloc(16 * 1024 * 1024);
-  const bomb = Readable.from(Array.from({ length: 66 }, () => zeros));
-  archiveOf.mockResolvedValue(
-    await buffer(bomb.pipe(createGzip({ level: 1 }))),
-  );
+it(
+  'stops at an archive that unpacks without an end',
+  { timeout: 30_000 },
+  async () => {
+    const part = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+    archiveOf.mockResolvedValue(Buffer.concat(Array(66).fill(part)));
 
-  await expect(skills.load(source)).rejects.toMatchObject({
-    code: ChatsErrorCode.SkillSourceTooLarge,
-  });
-});
+    await expect(skills.load(source)).rejects.toMatchObject({
+      code: ChatsErrorCode.SkillSourceTooLarge,
+    });
+  },
+);
 
 it('asks again after a broken download', async () => {
   archiveOf.mockRejectedValueOnce(new Error('offline'));

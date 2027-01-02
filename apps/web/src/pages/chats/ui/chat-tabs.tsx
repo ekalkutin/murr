@@ -10,10 +10,8 @@ import { generatePath } from 'react-router';
 
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 import {
-  ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuTrigger,
 } from '@murr/ui/primitives/context-menu';
 
 import { Routes } from '../../../shared/config';
