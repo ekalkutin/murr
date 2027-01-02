@@ -2,7 +2,6 @@ import type React from 'react';
 
 import { ChatsErrorCode } from '@murr/contracts/daemon/chats';
 import { LinkStatus } from '@murr/link/client';
-import { Notice } from '@murr/ui/components/notice';
 import { Button } from '@murr/ui/primitives/button';
 
 import { useMessages } from '../../../shared/i18n';
@@ -12,13 +11,13 @@ import { MemoryAction, useAgentMemory } from '../model/use-agent-memory';
 import { useChats } from '../model/use-chats';
 
 import { LeaveMemoryGuard } from './leave-memory-guard';
-import { useLinkFailureTexts } from './link-failure-text';
+import { LinkNotice } from './link-notice';
 import { MemoryEditor } from './memory-editor';
 import { MemoryFiles } from './memory-files';
-import { MemorySkeleton } from './memory-skeleton';
 import { OfflineState } from './offline-state';
 import { ScreenState } from './screen-state';
 import { SplitView } from './split-view';
+import { SplitViewSkeleton } from './split-view-skeleton';
 
 type Props = {
   agent: ChatAgent;
@@ -36,7 +35,6 @@ export const AgentMemory: React.FC<Props> = (props) => {
   const memory = useAgentMemory(machine.id, agent.id, isConnected);
   const listFailure =
     memory.failure?.action === MemoryAction.List ? memory.failure : null;
-  const failureText = useLinkFailureTexts();
 
   const renderContent = () => {
     if (link.status === LinkStatus.Offline && !memory.hasUnsaved)
@@ -68,7 +66,7 @@ export const AgentMemory: React.FC<Props> = (props) => {
           )}
         </ScreenState>
       );
-    if (!memory.isLoaded) return <MemorySkeleton />;
+    if (!memory.isLoaded) return <SplitViewSkeleton label={t('loading')} />;
     return (
       <SplitView
         isItemOpen={memory.isChosen}
@@ -83,41 +81,11 @@ export const AgentMemory: React.FC<Props> = (props) => {
         <MemoryEditor
           memory={memory}
           isOnline={isConnected}
-          linkNotice={renderLinkNotice()}
+          linkNotice={
+            isConnected ? null : <LinkNotice machine={machine} link={link} />
+          }
         />
       </SplitView>
-    );
-  };
-
-  const renderLinkNotice = () => {
-    if (isConnected) return null;
-    if (link.status !== LinkStatus.Offline)
-      return (
-        <p role='status' className='text-[13px] text-muted-foreground'>
-          {chats(
-            link.status === LinkStatus.Reconnecting
-              ? 'reconnecting'
-              : 'connecting',
-            { machine: machine.name },
-          )}
-        </p>
-      );
-    const { title, text } = failureText(link.failure, machine.name);
-    return (
-      <Notice
-        variant='destructive'
-        action={
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => reconnect(machine.id)}
-          >
-            {chats('retry')}
-          </Button>
-        }
-      >
-        {title}. {text}
-      </Notice>
     );
   };
 

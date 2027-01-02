@@ -7,6 +7,12 @@ import {
 
 import type { AccountStorage } from '../../../shared/session';
 
+import {
+  AgentRequests,
+  type AgentAnswer,
+  type AgentCommand,
+  type AgentCommandData,
+} from './agent-requests';
 import { dropDraftsOfChat } from './chat-drafts';
 import type {
   ChatMachine,
@@ -20,12 +26,6 @@ import {
   type MachineChats,
   type MachineChatsAction,
 } from './machine-chats';
-import {
-  MemoryRequests,
-  type MemoryAnswer,
-  type MemoryCommand,
-  type MemoryData,
-} from './memory-requests';
 import { dropUnsent, saveUnsent, unsentMessages } from './unsent-messages';
 
 /** Without the id, which every command gets when it is sent. */
@@ -46,7 +46,7 @@ export class ConnectedMachines {
   private shown: Machines = {};
   private update: ReturnType<typeof setTimeout> | undefined;
   private readonly connections = new Map<string, MachineConnection>();
-  private readonly memory = new MemoryRequests();
+  private readonly requests = new AgentRequests();
   private readonly listeners = new Set<() => void>();
   private readonly storage: AccountStorage;
 
@@ -108,15 +108,15 @@ export class ConnectedMachines {
   public readonly reconnect = (machineId: string): void =>
     this.connections.get(machineId)?.reconnect();
 
-  public readonly askMemory = <Command extends MemoryCommand>(
+  public readonly askMachine = <Command extends AgentCommand>(
     machineId: string,
     command: Command,
-    data: MemoryData<Command>,
+    data: AgentCommandData<Command>,
     signal?: AbortSignal,
-  ): Promise<MemoryAnswer<Command>> => {
+  ): Promise<AgentAnswer<Command>> => {
     const connection = this.connections.get(machineId);
     if (!connection) throw new Error('The machine has no agents here');
-    return this.memory.ask(connection, command, data, signal);
+    return this.requests.ask(connection, command, data, signal);
   };
 
   private pass(
@@ -140,7 +140,7 @@ export class ConnectedMachines {
   }
 
   private receive(machineId: string, event: ChatEventDto): void {
-    this.memory.receive(event);
+    this.requests.receive(event);
     const before = this.machines[machineId]?.chats ?? {};
     this.change(machineId, { type: 'event-received', event });
     if (event.event === ChatEvent.ChatDeleted)

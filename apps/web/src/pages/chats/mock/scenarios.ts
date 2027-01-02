@@ -17,6 +17,7 @@ import type { ChatAgent } from '../model/chats-source';
 import { MockChat } from './mock-chat';
 import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
 import { MockMemory } from './mock-memory';
+import { MockSkills } from './mock-skills';
 
 export const Scenario = {
   Normal: 'normal',
@@ -56,6 +57,7 @@ export type ScenarioData = {
   offlineAfterMs?: number;
   rejectsMessages?: boolean;
   memory?: MockMemory;
+  skills?: MockSkills;
   agentsLoading?: 'forever' | 'fails-once';
 };
 
@@ -602,6 +604,7 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
     chats: readChats(),
     open: openMainChat(DEVELOPER),
     memory: undefined,
+    skills: undefined,
   }),
   [Scenario.NoChats]: () => ({
     agents: AGENTS,
@@ -625,5 +628,9 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
 
 export const createScenario = (scenario: Scenario): ScenarioData => {
   seededChats = 0;
-  return { memory: createMemory(), ...SCENARIOS[scenario]() };
+  return {
+    memory: createMemory(),
+    skills: new MockSkills(DEVELOPER.id),
+    ...SCENARIOS[scenario](),
+  };
 };

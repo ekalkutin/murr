@@ -8,6 +8,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 import { AvatarKind } from '@murr/contracts/server/agents';
 
+import { AgentSection } from './agent-section';
 import { allChats, ChatSection, chatSections } from './all-chats';
 import { chatsOfAgent, isArchivable } from './chat-status';
 import type { ChatAgent } from './chats-source';
@@ -76,7 +77,7 @@ const show = (...chatIds: (string | null)[]): OpenChats =>
     (openChats, chatId) =>
       showSelection(
         openChats,
-        { agentId: agent.id, chatId, isMemory: false },
+        { agentId: agent.id, chatId, section: null },
         agent,
       ),
     noOpenChats,
@@ -141,7 +142,11 @@ it('hides the tab of an archived chat until it is restored', () => {
 });
 
 it('stays at the memory while the thread before it is archived', () => {
-  const memory = { agentId: agent.id, chatId: null, isMemory: true };
+  const memory = {
+    agentId: agent.id,
+    chatId: null,
+    section: AgentSection.Memory,
+  };
   const openChats = showSelection(show('a', 'archived'), memory, agent);
   const shown = withoutMissing(openChats, [agent], {
     [MACHINE.id]: {

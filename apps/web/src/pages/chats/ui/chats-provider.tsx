@@ -60,7 +60,7 @@ export const ChatsProvider: React.FC<Props> = (props) => {
       machines,
       send: connected.send,
       sendHeld: connected.sendHeld,
-      askMemory: connected.askMemory,
+      askMachine: connected.askMachine,
       dismissRejection: connected.dismissRejection,
       reconnect: connected.reconnect,
     }),

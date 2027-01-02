@@ -2,21 +2,29 @@ import { useMatch } from 'react-router';
 
 import { Routes } from '../../../shared/config';
 
+import { AgentSection } from './agent-section';
+
 export type ChatSelection = {
   agentId: string | null;
-  /** `null` in a new chat and in the memory. */
+  /** `null` in a new chat and in a section. */
   chatId: string | null;
-  isMemory: boolean;
+  section: AgentSection | null;
 };
 
 /** What the address says is open. */
 export const useSelection = (): ChatSelection => {
   const newChat = useMatch(Routes.NewChat);
   const memory = useMatch(Routes.AgentMemory);
+  const skills = useMatch(Routes.AgentSkills);
   const chat = useMatch(Routes.Chat);
+  const sectionOf = (): AgentSection | null => {
+    if (memory) return AgentSection.Memory;
+    return skills ? AgentSection.Skills : null;
+  };
+  const section = sectionOf();
   return {
-    agentId: (newChat ?? memory ?? chat)?.params.agentId ?? null,
-    chatId: newChat || memory ? null : (chat?.params.chatId ?? null),
-    isMemory: memory !== null,
+    agentId: (newChat ?? memory ?? skills ?? chat)?.params.agentId ?? null,
+    chatId: newChat || section ? null : (chat?.params.chatId ?? null),
+    section,
   };
 };

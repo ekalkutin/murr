@@ -4,6 +4,7 @@ export default {
   backToList: 'Back to the list',
   newChat: 'New thread',
   agentMenu: 'Menu of {{name}}',
+  skills: 'Skills',
   memory: 'Memory',
   agentSettings: 'Agent settings',
   mainChat: 'Main chat',
@@ -71,6 +72,8 @@ export default {
   notFoundTitle: 'There is no such thread',
   notFoundText: 'It may have been deleted on the machine.',
   noMachineTitle: 'The agent has no machine',
+  noMachineForSection:
+    'This is kept on the agent’s machine. Choose a runtime in its settings.',
   noMachineText: 'Choose a runtime in its settings to start a chat.',
   openSettings: 'Open its settings',
 
