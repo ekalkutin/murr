@@ -1,9 +1,10 @@
-import { mkdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { RuntimeLockFailedException } from '../../application/exceptions/index.js';
 import {
   RuntimeLocks,
   type RuntimeLock,
@@ -37,20 +38,35 @@ export class RuntimeLocksImpl extends RuntimeLocks {
     transaction: string,
     timeout: number,
   ): RuntimeLock | null {
-    mkdirSync(this.folder, { recursive: true });
-    const file = new DatabaseSync(join(this.folder, `${kind}.lock`), {
-      timeout,
-    });
+    const path = join(this.folder, `${kind}.lock`);
     try {
-      file.exec(transaction);
+      mkdirSync(this.folder, { recursive: true });
+      const file = openLocked(path, transaction, timeout);
       return { release: () => file.close() };
     } catch (error) {
-      file.close();
       if (isBusy(error)) return null;
-      throw error;
+      throw new RuntimeLockFailedException(path, error);
     }
   }
 }
+
+const openLocked = (
+  path: string,
+  transaction: string,
+  timeout: number,
+): DatabaseSync => {
+  // Файл только для чтения SQLite открыл бы без ошибки, но не заблокировал бы.
+  if (existsSync(path)) accessSync(path, constants.W_OK);
+
+  const file = new DatabaseSync(path, { timeout });
+  try {
+    file.exec(transaction);
+    return file;
+  } catch (error) {
+    file.close();
+    throw error;
+  }
+};
 
 const isBusy = (error: unknown): boolean =>
   error instanceof Error && 'errcode' in error && error.errcode === SQLITE_BUSY;

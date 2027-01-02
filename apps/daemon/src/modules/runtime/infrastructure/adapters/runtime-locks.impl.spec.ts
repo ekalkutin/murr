@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { RuntimeKind } from '@murr/contracts/server/machines';
+
+import { RuntimeLockFailedException } from '../../application/exceptions/index.js';
 
 import { RuntimeLocksImpl } from './runtime-locks.impl.js';
 
@@ -69,3 +71,17 @@ it('notices the work in another process until that process dies', async () => {
   await once(worker, 'exit');
   locks.lockForUpdate(Codex)!.release();
 });
+
+it.skipIf(process.getuid?.() === 0)(
+  'refuses a file it may only read: such a lock would not work',
+  async () => {
+    const work = locks.lockForWork(Codex);
+    await chmod(join(folder, 'locks', 'codex.lock'), 0o444);
+
+    expect(() => locks.lockForUpdate(Codex)).toThrow(
+      RuntimeLockFailedException,
+    );
+    expect(() => locks.lockForWork(Codex)).toThrow('may write to this file');
+    work?.release();
+  },
+);

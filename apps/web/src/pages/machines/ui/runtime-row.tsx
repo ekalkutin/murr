@@ -28,25 +28,29 @@ export const RuntimeRow: React.FC<Props> = (props) => {
   const t = useMessages('machinesPage');
 
   return (
-    <Item role='listitem' size='sm' className='gap-x-4!'>
+    <Item role='listitem' size='sm' className='flex-nowrap gap-x-4!'>
       <ItemMedia
-        className={`w-9 translate-y-0! self-center! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
+        className={`h-7 w-9 translate-y-0! self-start! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
       >
         <RuntimeLogo kind={kind} />
       </ItemMedia>
-      <ItemContent className='min-w-min! flex-1!'>
-        <ItemTitle
-          className={`flex-wrap items-baseline gap-x-2 gap-y-0 whitespace-nowrap ${isKnown ? '' : 'text-muted-foreground'}`}
-        >
-          {name}
-          <span className='text-[13px] text-muted-foreground tabular-nums'>
-            {version ?? t('runtimeNotInstalled')}
-          </span>
-        </ItemTitle>
-      </ItemContent>
-      <ItemActions className='ms-auto'>
-        {isKnown && <RuntimeActions runtime={runtime} />}
-      </ItemActions>
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5'>
+        <ItemContent className='min-h-7 min-w-min! flex-1! justify-center'>
+          <ItemTitle
+            className={`flex-wrap items-baseline gap-x-2 gap-y-0 whitespace-nowrap ${isKnown ? '' : 'text-muted-foreground'}`}
+          >
+            {name}
+            <span className='text-[13px] text-muted-foreground tabular-nums'>
+              {version ?? t('runtimeNotInstalled')}
+            </span>
+          </ItemTitle>
+        </ItemContent>
+        {isKnown && (
+          <ItemActions className='flex-wrap'>
+            <RuntimeActions runtime={runtime} />
+          </ItemActions>
+        )}
+      </div>
     </Item>
   );
 };

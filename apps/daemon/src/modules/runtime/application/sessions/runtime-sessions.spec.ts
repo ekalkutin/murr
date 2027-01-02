@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -73,6 +74,7 @@ const openIdleSession = async () => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
+  Logger.overrideLogger(false);
   send.mockResolvedValue();
   close.mockImplementation(async () => runtimeEvents.complete());
   locks = new LocksInMemory();
@@ -139,6 +141,7 @@ it('works in the background, but not forever', async () => {
   runtimeEvents.next(runFinished);
   expect(locks.workers).toBe(1);
   runtimeEvents.next(backgroundWork(false));
+  vi.advanceTimersByTime(2 * SECOND_MS);
   expect(locks.workers).toBe(0);
 
   runtimeEvents.next(backgroundWork(true));
@@ -146,6 +149,35 @@ it('works in the background, but not forever', async () => {
   expect(locks.workers).toBe(1);
   vi.advanceTimersByTime(1);
   expect(locks.workers).toBe(0);
+});
+
+it('keeps working between the work in the background and the run about it', async () => {
+  await openIdleSession();
+  runtimeEvents.next(backgroundWork(true));
+
+  runtimeEvents.next(backgroundWork(false));
+  vi.advanceTimersByTime(SECOND_MS);
+  expect(locks.lockForUpdate()).toBeNull();
+
+  runtimeEvents.next(runStarted);
+  vi.advanceTimersByTime(HOUR_MS);
+  expect(locks.workers).toBe(1);
+});
+
+it('survives a lock that fails in the middle of the work', async () => {
+  const session = await openIdleSession();
+  const onEvent = vi.fn<(event: RuntimeSessionEvent) => void>();
+  session.events.subscribe(onEvent);
+  vi.spyOn(locks, 'lockForWork').mockImplementation(() => {
+    throw new Error('read-only file');
+  });
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(runFinished);
+
+  expect(onEvent.mock.calls).toEqual([[runStarted], [runFinished]]);
+  await expect(session.send('hi')).rejects.toThrow('read-only file');
+  await expect(openSession()).rejects.toThrow('read-only file');
 });
 
 it('stops working when the message did not get through', async () => {

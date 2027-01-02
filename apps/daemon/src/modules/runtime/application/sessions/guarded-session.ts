@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
 import type { RuntimeKind } from '@murr/contracts/server/machines';
@@ -13,12 +14,15 @@ import {
 
 /** Runtime принимает сообщение раньше, чем сообщает о начале run. */
 const RUN_START_TIMEOUT_MS = 10_000;
+/** Закончив фоновую работу, агент сам начинает run, чтобы о ней рассказать. */
+const FOLLOW_UP_TIMEOUT_MS = 2_000;
 /** Фоном может работать и dev-сервер, который сам не закончит. */
 const BACKGROUND_WORK_LIMIT_MS = 4 * 60 * 60_000;
 
 /** Сессия, которая не даёт обновить свой runtime, пока агент работает. */
 export class GuardedSession extends RuntimeSession {
   public override readonly events = new Subject<RuntimeSessionEvent>();
+  private readonly logger = new Logger('Runtime');
   private readonly approvals = new Set<string>();
   private messagesInTransit = 0;
   private isRunning = false;
@@ -51,7 +55,7 @@ export class GuardedSession extends RuntimeSession {
       },
     });
     // Сессию открывают, чтобы сразу отправить сообщение.
-    this.expectRun();
+    this.expectRun(RUN_START_TIMEOUT_MS);
   }
 
   public override get id(): string {
@@ -65,7 +69,7 @@ export class GuardedSession extends RuntimeSession {
     this.messagesInTransit += 1;
     try {
       await this.session.send(text);
-      this.expectRun();
+      this.expectRun(RUN_START_TIMEOUT_MS);
     } finally {
       this.messagesInTransit -= 1;
       this.updateLock();
@@ -127,13 +131,14 @@ export class GuardedSession extends RuntimeSession {
           this.updateLock();
         })
       : undefined;
+    if (!isActive && !this.runStartTimer) this.expectRun(FOLLOW_UP_TIMEOUT_MS);
   }
 
-  private expectRun(): void {
+  private expectRun(timeoutMs: number): void {
     if (this.isRunning || this.isEnded) return;
 
     this.stopExpectingRun();
-    this.runStartTimer = this.startTimer(RUN_START_TIMEOUT_MS, () => {
+    this.runStartTimer = this.startTimer(timeoutMs, () => {
       this.runStartTimer = undefined;
       this.updateLock();
     });
@@ -162,11 +167,24 @@ export class GuardedSession extends RuntimeSession {
   /** Run может начаться и без сообщения, например после фоновой работы. */
   private updateLock(): void {
     if (this.isWorking) {
-      this.lock ??= this.locks.lockForWork(this.kind);
+      this.lock ??= this.tryLock();
       return;
     }
     this.lock?.release();
     this.lock = null;
+  }
+
+  /** Run уже идёт, и ошибка здесь только уронила бы daemon. */
+  private tryLock(): RuntimeLock | null {
+    try {
+      return this.locks.lockForWork(this.kind);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `An update of ${this.kind} may interrupt its agent: ${reason}`,
+      );
+      return null;
+    }
   }
 
   private end(): void {

@@ -77,31 +77,33 @@ export const RuntimeActions: React.FC<Props> = (props) => {
   return (
     <React.Fragment>
       {statusText()}
-      {signInCommand && (
-        <CommandPopover
-          command={signInCommand}
-          align='end'
-          trigger={
-            <Button
-              variant='secondary'
-              size='sm'
-              aria-label={`${t('signIn')}: ${name}`}
-            >
-              {t('signIn')}
-            </Button>
-          }
-        />
-      )}
-      {update && !isWaiting && (
-        <Button
-          variant='secondary'
-          size='sm'
-          aria-label={`${t(update.label)}: ${name}`}
-          onClick={() => void updateRuntime(id)}
-        >
-          {t(update.label)}
-        </Button>
-      )}
+      <div className='flex items-center gap-2 empty:hidden'>
+        {signInCommand && (
+          <CommandPopover
+            command={signInCommand}
+            align='end'
+            trigger={
+              <Button
+                variant='secondary'
+                size='sm'
+                aria-label={`${t('signIn')}: ${name}`}
+              >
+                {t('signIn')}
+              </Button>
+            }
+          />
+        )}
+        {update && !isWaiting && (
+          <Button
+            variant='secondary'
+            size='sm'
+            aria-label={`${t(update.label)}: ${name}`}
+            onClick={() => void updateRuntime(id)}
+          >
+            {t(update.label)}
+          </Button>
+        )}
+      </div>
     </React.Fragment>
   );
 };
