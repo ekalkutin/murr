@@ -6,20 +6,29 @@ import {
   type SessionUpdate,
   type Stream,
 } from '@agentclientprotocol/sdk/experimental/v2';
+import { Logger } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { RuntimeSessionFailedException } from '../../application/exceptions/index.js';
 import {
   ActionStatus,
   ApprovalOptionKind,
   RunResult,
-  SessionEventType,
-  type SessionEvent,
+  RuntimeSessionEventType,
+  type RuntimeSessionEvent,
 } from '../../application/ports/index.js';
 
 import { AcpSession } from './acp-session.js';
 
 const SESSION_ID = 'session';
 const FOLDER = '/project';
+
+const UNKNOWN_OPTION = { optionId: 'odd', name: 'Odd', kind: '_custom' };
+const OPTIONS = [
+  { optionId: 'yes', name: 'Yes', kind: 'allow_once' },
+  { optionId: 'no', name: 'No', kind: 'reject_once' },
+  UNKNOWN_OPTION,
+];
 
 const streamPair = (): [Stream, Stream] => {
   const toAgent = new TransformStream();
@@ -38,12 +47,14 @@ const streamPair = (): [Stream, Stream] => {
 const newSession = vi.fn();
 const resumeSession = vi.fn();
 const cancelSession = vi.fn();
-const stopAdapter = vi.fn(async () => {});
-let events: SessionEvent[];
+const stopAdapter = vi.fn(async () => 'exited with code 1');
+const initialize = vi.fn();
+let events: RuntimeSessionEvent[];
 let runtime: AgentContext;
 let crashRuntime: () => void;
 
 beforeEach(() => {
+  Logger.overrideLogger(false);
   vi.resetAllMocks();
   events = [];
 });
@@ -51,11 +62,14 @@ beforeEach(() => {
 const open = async (options = {}) => {
   const [clientStream, agentStream] = streamPair();
   const connection = agent()
-    .onRequest(methods.agent.initialize, ({ params }) => ({
-      protocolVersion: params.protocolVersion,
-      info: { name: 'fake', version: '1.0.0' },
-      capabilities: { session: { systemPrompt: {} } },
-    }))
+    .onRequest(methods.agent.initialize, async ({ params }) => {
+      await initialize();
+      return {
+        protocolVersion: params.protocolVersion,
+        info: { name: 'fake', version: '1.0.0' },
+        capabilities: { session: { systemPrompt: {} } },
+      };
+    })
     .onRequest(methods.agent.session.new, ({ params }) => {
       newSession(params);
       return { sessionId: SESSION_ID };
@@ -72,7 +86,11 @@ const open = async (options = {}) => {
   runtime = connection.client;
 
   const session = await AcpSession.open(
-    { stream: clientStream, lastErrors: () => 'crashed', stop: stopAdapter },
+    {
+      stream: clientStream,
+      lastOutput: () => '[idle-compaction] skip',
+      stop: stopAdapter,
+    },
     { folder: FOLDER, ...options },
   );
   session.events.subscribe({
@@ -91,17 +109,13 @@ const message = (text: string): SessionUpdate => ({
   content: { type: 'text', text },
 });
 
-const requestApproval = (signal?: AbortSignal) =>
+const requestApproval = (signal?: AbortSignal, options = OPTIONS) =>
   runtime.request(
     methods.client.session.requestPermission,
     {
       sessionId: SESSION_ID,
       title: 'Run command?',
-      options: [
-        { optionId: 'yes', name: 'Yes', kind: 'allow_once' },
-        { optionId: 'no', name: 'No', kind: 'reject_once' },
-        { optionId: 'odd', name: 'Odd', kind: '_custom' },
-      ],
+      options,
     },
     { cancellationSignal: signal },
   );
@@ -109,9 +123,9 @@ const requestApproval = (signal?: AbortSignal) =>
 const requestedApproval = async () =>
   vi.waitFor(() => {
     const event = events.find(
-      ({ type }) => type === SessionEventType.ApprovalRequested,
+      ({ type }) => type === RuntimeSessionEventType.ApprovalRequested,
     );
-    if (event?.type !== SessionEventType.ApprovalRequested)
+    if (event?.type !== RuntimeSessionEventType.ApprovalRequested)
       throw new Error('No approval yet');
     return event.approval;
   });
@@ -152,6 +166,21 @@ it('tells why a session cannot be resumed', async () => {
   expect(stopAdapter).toHaveBeenCalledOnce();
 });
 
+it('stops an adapter that does not answer', async () => {
+  const timeout = new AbortController();
+  const timeoutSignal = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(timeout.signal);
+  initialize.mockImplementation(() => new Promise(() => {}));
+  const opening = open();
+  await vi.waitFor(() => expect(initialize).toHaveBeenCalled());
+  timeout.abort(new DOMException('', 'TimeoutError'));
+
+  await expect(opening).rejects.toThrow('did not answer in time');
+  expect(stopAdapter).toHaveBeenCalled();
+  timeoutSignal.mockRestore();
+});
+
 it('reports a run once, even if its state is repeated', async () => {
   await open();
   await update({ sessionUpdate: 'state_update', state: 'idle' });
@@ -169,10 +198,14 @@ it('reports a run once, even if its state is repeated', async () => {
 
   await vi.waitFor(() => expect(events).toHaveLength(3));
   expect(events).toEqual([
-    { type: SessionEventType.RunStarted },
-    { type: SessionEventType.MessageChunk, messageId: 'answer', text: 'Hi' },
+    { type: RuntimeSessionEventType.RunStarted },
     {
-      type: SessionEventType.RunFinished,
+      type: RuntimeSessionEventType.MessageChunk,
+      messageId: 'answer',
+      text: 'Hi',
+    },
+    {
+      type: RuntimeSessionEventType.RunFinished,
       result: RunResult.Completed,
       reason: null,
     },
@@ -195,7 +228,7 @@ it.each([
 
     await vi.waitFor(() =>
       expect(events.at(-1)).toEqual({
-        type: SessionEventType.RunFinished,
+        type: RuntimeSessionEventType.RunFinished,
         result,
         reason,
       }),
@@ -221,7 +254,7 @@ it('merges partial updates of an action', async () => {
 
   await vi.waitFor(() => expect(events).toHaveLength(2));
   expect(events.at(-1)).toEqual({
-    type: SessionEventType.Action,
+    type: RuntimeSessionEventType.Action,
     action: { id: toolCallId, title: 'ls', status: ActionStatus.Completed },
   });
 });
@@ -242,9 +275,18 @@ it('passes the answer to an approval and offers only known options', async () =>
     outcome: { outcome: 'selected', optionId: 'no' },
   });
   expect(events.at(-1)).toEqual({
-    type: SessionEventType.ApprovalClosed,
+    type: RuntimeSessionEventType.ApprovalClosed,
     approvalId: id,
   });
+});
+
+it('cancels an approval that offers nothing it knows', async () => {
+  await open();
+
+  expect(await requestApproval(undefined, [UNKNOWN_OPTION])).toMatchObject({
+    outcome: { outcome: 'cancelled' },
+  });
+  expect(events).toEqual([]);
 });
 
 it('closes an approval that the runtime no longer needs', async () => {
@@ -256,7 +298,7 @@ it('closes an approval that the runtime no longer needs', async () => {
 
   expect(await response).toMatchObject({ outcome: { outcome: 'cancelled' } });
   expect(events.at(-1)).toEqual({
-    type: SessionEventType.ApprovalClosed,
+    type: RuntimeSessionEventType.ApprovalClosed,
     approvalId: id,
   });
 });
@@ -272,12 +314,20 @@ it('asks the runtime to stop', async () => {
 
 it('reports a crash, but not its own closing', async () => {
   const crashed = vi.fn();
-  (await open()).events.subscribe({ error: crashed });
+  const crashedSession = await open();
+  crashedSession.events.subscribe({ error: crashed });
   crashRuntime();
   await vi.waitFor(() =>
     expect(crashed).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining('crashed') }),
+      expect.objectContaining({
+        message: expect.stringContaining('the adapter exited with code 1'),
+      }),
     ),
+  );
+
+  // Ошибки ACP не выходят за порт.
+  await expect(crashedSession.stop()).rejects.toThrow(
+    RuntimeSessionFailedException,
   );
 
   const failed = vi.fn();

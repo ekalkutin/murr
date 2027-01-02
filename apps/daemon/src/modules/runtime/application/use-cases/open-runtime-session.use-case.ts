@@ -2,16 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
-import { RuntimeNotInstalledException } from '../exceptions/index.js';
 import {
   RUNTIME_LAUNCHERS,
-  type OpenSessionOptions,
+  type OpenRuntimeSessionOptions,
   type RuntimeLauncher,
   type RuntimeSession,
 } from '../ports/index.js';
 
 @Injectable()
-export class OpenSessionUseCase {
+export class OpenRuntimeSessionUseCase {
   constructor(
     @Inject(RUNTIME_LAUNCHERS)
     private readonly launchers: RuntimeLauncher[],
@@ -19,10 +18,10 @@ export class OpenSessionUseCase {
 
   public async execute(
     kind: RuntimeKind,
-    options: OpenSessionOptions,
+    options: OpenRuntimeSessionOptions,
   ): Promise<RuntimeSession> {
     const launcher = this.launchers.find((item) => item.kind === kind);
-    if (!launcher) throw new RuntimeNotInstalledException(kind);
+    if (!launcher) throw new Error(`No launcher for ${kind}`);
 
     return launcher.open(options);
   }

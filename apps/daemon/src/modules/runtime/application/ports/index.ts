@@ -2,15 +2,15 @@ export { RUNTIME_DETECTORS, RuntimeDetector } from './runtime-detector.js';
 export {
   RUNTIME_LAUNCHERS,
   RuntimeLauncher,
-  type OpenSessionOptions,
+  type OpenRuntimeSessionOptions,
 } from './runtime-launcher.js';
 export {
   ActionStatus,
   ApprovalOptionKind,
   RunResult,
   RuntimeSession,
-  SessionEventType,
+  RuntimeSessionEventType,
   type AgentAction,
   type Approval,
-  type SessionEvent,
+  type RuntimeSessionEvent,
 } from './runtime-session.js';

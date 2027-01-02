@@ -16,6 +16,7 @@ import {
   type ToolCallUpdate,
   type UpdateSessionNotification,
 } from '@agentclientprotocol/sdk/experimental/v2';
+import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
@@ -25,16 +26,18 @@ import {
   ApprovalOptionKind,
   RunResult,
   RuntimeSession,
-  SessionEventType,
+  RuntimeSessionEventType,
   type AgentAction,
   type Approval,
-  type OpenSessionOptions,
-  type SessionEvent,
+  type OpenRuntimeSessionOptions,
+  type RuntimeSessionEvent,
 } from '../../application/ports/index.js';
 
 import type { AdapterProcess } from './adapter-process.js';
 
-type Adapter = Pick<AdapterProcess, 'stream' | 'lastErrors' | 'stop'>;
+type Adapter = Pick<AdapterProcess, 'stream' | 'lastOutput' | 'stop'>;
+
+const OPEN_TIMEOUT_MS = 60_000;
 
 const APPROVAL_OPTION_KINDS: Record<string, ApprovalOptionKind> = {
   allow_once: ApprovalOptionKind.ApproveOnce,
@@ -58,7 +61,8 @@ const CANCELLED: RequestPermissionResponse = {
 
 /** Сессия ACP v2. Один процесс адаптера обслуживает одну сессию. */
 export class AcpSession extends RuntimeSession {
-  public override readonly events = new Subject<SessionEvent>();
+  public override readonly events = new Subject<RuntimeSessionEvent>();
+  private readonly logger = new Logger('Runtime');
   private readonly connection: ClientConnection;
   private readonly actions = new Map<string, AgentAction>();
   private readonly approvals = new Map<string, (optionId: string) => void>();
@@ -82,7 +86,7 @@ export class AcpSession extends RuntimeSession {
 
   public static async open(
     adapter: Adapter,
-    options: OpenSessionOptions,
+    options: OpenRuntimeSessionOptions,
   ): Promise<AcpSession> {
     const session = new AcpSession(adapter);
 
@@ -90,7 +94,7 @@ export class AcpSession extends RuntimeSession {
       await session.start(options);
       return session;
     } catch (error) {
-      const failure = session.failure(error);
+      const failure = await session.failure(error);
       await session.close();
       throw failure;
     }
@@ -108,14 +112,18 @@ export class AcpSession extends RuntimeSession {
         prompt: [{ type: 'text', text }],
       });
     } catch (error) {
-      throw this.failure(error);
+      throw await this.failure(error);
     }
   }
 
   public override async stop(): Promise<void> {
-    await this.connection.agent.notify(methods.agent.session.cancel, {
-      sessionId: this.id,
-    });
+    try {
+      await this.connection.agent.notify(methods.agent.session.cancel, {
+        sessionId: this.id,
+      });
+    } catch (error) {
+      throw await this.failure(error);
+    }
   }
 
   public override answerApproval(approvalId: string, optionId: string): void {
@@ -129,14 +137,26 @@ export class AcpSession extends RuntimeSession {
     this.events.complete();
   }
 
-  private async start(options: OpenSessionOptions): Promise<void> {
+  private async start(options: OpenRuntimeSessionOptions): Promise<void> {
     const { folder, instructions, sessionId } = options;
     const { agent } = this.connection;
+    const timeout = {
+      cancellationSignal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
+      stopWaitingOnCancel: true,
+    };
 
-    await agent.request(methods.agent.initialize, {
-      protocolVersion: PROTOCOL_VERSION,
-      info: { name: 'murr', version: MURR_VERSION },
-    });
+    const { capabilities } = await agent.request(
+      methods.agent.initialize,
+      {
+        protocolVersion: PROTOCOL_VERSION,
+        info: { name: 'murr', version: MURR_VERSION },
+      },
+      timeout,
+    );
+    if (instructions && !capabilities?.session?.systemPrompt)
+      throw new RuntimeSessionFailedException(
+        'the runtime does not accept instructions',
+      );
 
     const setup = {
       cwd: folder,
@@ -149,12 +169,17 @@ export class AcpSession extends RuntimeSession {
     };
     if (sessionId) {
       this.sessionId = sessionId;
-      await agent.request(methods.agent.session.resume, {
-        ...setup,
-        sessionId,
-      });
+      await agent.request(
+        methods.agent.session.resume,
+        { ...setup, sessionId },
+        timeout,
+      );
     } else {
-      const created = await agent.request(methods.agent.session.new, setup);
+      const created = await agent.request(
+        methods.agent.session.new,
+        setup,
+        timeout,
+      );
       this.sessionId = created.sessionId;
     }
   }
@@ -167,13 +192,13 @@ export class AcpSession extends RuntimeSession {
     else if (SessionUpdate.isToolCallUpdate(update)) this.handleAction(update);
     else if (SessionUpdate.isAgentMessageChunk(update))
       this.events.next({
-        type: SessionEventType.MessageChunk,
+        type: RuntimeSessionEventType.MessageChunk,
         messageId: update.messageId,
         text: textOf([update.content]),
       });
     else if (SessionUpdate.isAgentMessage(update) && update.content)
       this.events.next({
-        type: SessionEventType.Message,
+        type: RuntimeSessionEventType.Message,
         messageId: update.messageId,
         text: textOf(update.content),
       });
@@ -190,7 +215,7 @@ export class AcpSession extends RuntimeSession {
     if (!StateUpdate.isRunning(update) || this.isRunning) return;
 
     this.isRunning = true;
-    this.events.next({ type: SessionEventType.RunStarted });
+    this.events.next({ type: RuntimeSessionEventType.RunStarted });
   }
 
   /** ACP присылает только изменившиеся поля. */
@@ -209,7 +234,7 @@ export class AcpSession extends RuntimeSession {
       return;
 
     this.actions.set(id, action);
-    this.events.next({ type: SessionEventType.Action, action });
+    this.events.next({ type: RuntimeSessionEventType.Action, action });
   }
 
   private async requestApproval(
@@ -219,6 +244,8 @@ export class AcpSession extends RuntimeSession {
     if (signal.aborted) return CANCELLED;
 
     const approval = toApproval(request);
+    if (approval.options.length === 0) return CANCELLED;
+
     const { promise, resolve } =
       Promise.withResolvers<RequestPermissionResponse>();
     this.approvals.set(approval.id, (optionId) => {
@@ -226,12 +253,15 @@ export class AcpSession extends RuntimeSession {
         resolve({ outcome: { outcome: 'selected', optionId } });
     });
     signal.addEventListener('abort', () => resolve(CANCELLED), { once: true });
-    this.events.next({ type: SessionEventType.ApprovalRequested, approval });
+    this.events.next({
+      type: RuntimeSessionEventType.ApprovalRequested,
+      approval,
+    });
 
     const response = await promise;
     this.approvals.delete(approval.id);
     this.events.next({
-      type: SessionEventType.ApprovalClosed,
+      type: RuntimeSessionEventType.ApprovalClosed,
       approvalId: approval.id,
     });
     return response;
@@ -241,15 +271,22 @@ export class AcpSession extends RuntimeSession {
     if (this.isClosing) return;
 
     this.isClosing = true;
-    await this.adapter.stop();
-    this.events.error(this.failure());
+    const failure = await this.failure();
+    const output = this.adapter.lastOutput();
+    if (output) this.logger.warn(output);
+    this.events.error(failure);
   }
 
-  private failure(error?: unknown): RuntimeSessionFailedException {
+  private async failure(
+    error?: unknown,
+  ): Promise<RuntimeSessionFailedException> {
+    if (error instanceof RuntimeSessionFailedException) return error;
+
+    const { aborted: isConnectionClosed } = this.connection.signal;
     const reason =
-      error instanceof RequestError && !this.connection.signal.aborted
+      error instanceof RequestError && !isConnectionClosed
         ? describe(error)
-        : this.adapter.lastErrors() || 'the adapter stopped unexpectedly';
+        : `the adapter ${await this.adapter.stop()}`;
 
     return new RuntimeSessionFailedException(reason, { cause: error });
   }
@@ -261,9 +298,9 @@ const textOf = (content: ContentBlock[]): string =>
     .map(({ text }) => text)
     .join('');
 
-const runFinished = (update: IdleStateUpdate): SessionEvent => {
+const runFinished = (update: IdleStateUpdate): RuntimeSessionEvent => {
   const { stopReason } = update;
-  const type = SessionEventType.RunFinished;
+  const type = RuntimeSessionEventType.RunFinished;
 
   if (!stopReason || stopReason === 'end_turn')
     return { type, result: RunResult.Completed, reason: null };
@@ -292,6 +329,9 @@ const toApproval = (request: RequestPermissionRequest): Approval => {
 };
 
 const describe = ({ message, data }: RequestError): string => {
+  if (data instanceof DOMException && data.name === 'TimeoutError')
+    return 'the runtime did not answer in time';
+
   const details =
     data && typeof data === 'object' && 'details' in data ? data.details : null;
 

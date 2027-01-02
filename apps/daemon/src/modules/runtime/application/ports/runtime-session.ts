@@ -1,6 +1,6 @@
 import type { Observable } from 'rxjs';
 
-export const SessionEventType = {
+export const RuntimeSessionEventType = {
   RunStarted: 'run-started',
   RunFinished: 'run-finished',
   MessageChunk: 'message-chunk',
@@ -50,31 +50,38 @@ export type Approval = Readonly<{
   >;
 }>;
 
-export type SessionEvent = Readonly<
-  | { type: typeof SessionEventType.RunStarted }
+export type RuntimeSessionEvent = Readonly<
+  | { type: typeof RuntimeSessionEventType.RunStarted }
   | {
-      type: typeof SessionEventType.RunFinished;
+      type: typeof RuntimeSessionEventType.RunFinished;
       result: RunResult;
       /** Почему run не удался. */
       reason: string | null;
     }
   | {
-      type: typeof SessionEventType.MessageChunk;
+      type: typeof RuntimeSessionEventType.MessageChunk;
       messageId: string;
       text: string;
     }
   /** Заменяет всё, что пришло частями. */
-  | { type: typeof SessionEventType.Message; messageId: string; text: string }
-  | { type: typeof SessionEventType.Action; action: AgentAction }
-  | { type: typeof SessionEventType.ApprovalRequested; approval: Approval }
-  | { type: typeof SessionEventType.ApprovalClosed; approvalId: string }
+  | {
+      type: typeof RuntimeSessionEventType.Message;
+      messageId: string;
+      text: string;
+    }
+  | { type: typeof RuntimeSessionEventType.Action; action: AgentAction }
+  | {
+      type: typeof RuntimeSessionEventType.ApprovalRequested;
+      approval: Approval;
+    }
+  | { type: typeof RuntimeSessionEventType.ApprovalClosed; approvalId: string }
 >;
 
 export abstract class RuntimeSession {
   /** По нему сессию продолжают, даже после перезапуска daemon. */
   public abstract readonly id: string;
   /** Завершается после `close()`, а если runtime упал — ошибкой. */
-  public abstract readonly events: Observable<SessionEvent>;
+  public abstract readonly events: Observable<RuntimeSessionEvent>;
 
   /** Во время работы агента сообщение дополняет текущий run. */
   public abstract send(text: string): Promise<void>;

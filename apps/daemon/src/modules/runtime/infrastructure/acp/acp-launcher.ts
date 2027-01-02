@@ -1,7 +1,7 @@
 import { RuntimeNotInstalledException } from '../../application/exceptions/index.js';
 import {
   RuntimeLauncher,
-  type OpenSessionOptions,
+  type OpenRuntimeSessionOptions,
   type RuntimeSession,
 } from '../../application/ports/index.js';
 import type { Executables } from '../cli/executables.js';
@@ -25,7 +25,7 @@ export abstract class AcpLauncher extends RuntimeLauncher {
   }
 
   public override async open(
-    options: OpenSessionOptions,
+    options: OpenRuntimeSessionOptions,
   ): Promise<RuntimeSession> {
     const cli = await this.executables.find(this.command);
     if (!cli) throw new RuntimeNotInstalledException(this.kind);

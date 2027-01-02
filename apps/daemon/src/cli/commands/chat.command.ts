@@ -5,11 +5,11 @@ import { Command, CommandRunner, Option } from 'nest-commander';
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
 import {
-  OpenSessionUseCase,
-  SessionEventType,
+  OpenRuntimeSessionUseCase,
+  RuntimeSessionEventType,
   type Approval,
   type RuntimeSession,
-  type SessionEvent,
+  type RuntimeSessionEvent,
 } from '../../modules/runtime/index.js';
 
 type ChatOptions = Readonly<{
@@ -28,7 +28,7 @@ const RUNTIME_KINDS = Object.values(RuntimeKind);
   options: { hidden: true },
 })
 export class ChatCommand extends CommandRunner {
-  constructor(private readonly openSession: OpenSessionUseCase) {
+  constructor(private readonly openRuntimeSession: OpenRuntimeSessionUseCase) {
     super();
   }
 
@@ -40,7 +40,7 @@ export class ChatCommand extends CommandRunner {
     if (!kind)
       this.command.error(`The runtime is ${RUNTIME_KINDS.join(' or ')}.`);
 
-    const session = await this.openSession.execute(kind, {
+    const session = await this.openRuntimeSession.execute(kind, {
       folder: process.cwd(),
       instructions: options.instructions,
       sessionId: options.resume,
@@ -103,28 +103,31 @@ export class ChatCommand extends CommandRunner {
   }
 }
 
-const trackApprovals = (approvals: Approval[], event: SessionEvent): void => {
-  if (event.type === SessionEventType.ApprovalRequested)
+const trackApprovals = (
+  approvals: Approval[],
+  event: RuntimeSessionEvent,
+): void => {
+  if (event.type === RuntimeSessionEventType.ApprovalRequested)
     approvals.push(event.approval);
-  if (event.type === SessionEventType.ApprovalClosed)
+  if (event.type === RuntimeSessionEventType.ApprovalClosed)
     approvals.splice(
       approvals.findIndex(({ id }) => id === event.approvalId),
       1,
     );
 };
 
-const format = (event: SessionEvent): string => {
+const format = (event: RuntimeSessionEvent): string => {
   switch (event.type) {
-    case SessionEventType.MessageChunk:
+    case RuntimeSessionEventType.MessageChunk:
       return event.text;
-    case SessionEventType.Action:
+    case RuntimeSessionEventType.Action:
       return `\n[${event.action.status}] ${event.action.title}\n`;
-    case SessionEventType.ApprovalRequested: {
+    case RuntimeSessionEventType.ApprovalRequested: {
       const { title, description, options } = event.approval;
       const choices = options.map(({ name }, index) => `${index + 1}. ${name}`);
       return `\n${[title, description, ...choices].filter(Boolean).join('\n')}\n`;
     }
-    case SessionEventType.RunFinished:
+    case RuntimeSessionEventType.RunFinished:
       return `\n[${[event.result, event.reason].filter(Boolean).join(': ')}]\n`;
     default:
       return '';

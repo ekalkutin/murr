@@ -2,12 +2,12 @@ export {
   ApprovalOptionKind,
   RunResult,
   RuntimeSession,
-  SessionEventType,
+  RuntimeSessionEventType,
   type Approval,
-  type SessionEvent,
+  type RuntimeSessionEvent,
 } from './application/ports/index.js';
 export {
-  OpenSessionUseCase,
+  OpenRuntimeSessionUseCase,
   WatchRuntimesUseCase,
 } from './application/use-cases/index.js';
 export { RuntimeModule } from './runtime.module.js';

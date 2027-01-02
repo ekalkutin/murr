@@ -14,7 +14,7 @@ const OUTPUT_TAIL_LENGTH = 2_000;
 export class AdapterProcess {
   public readonly stream: Stream;
   private readonly child: ChildProcessByStdio<Writable, Readable, Readable>;
-  private readonly exited: Promise<unknown>;
+  private readonly exited: Promise<string>;
   private errorOutput = '';
 
   constructor(path: string, environment: NodeJS.ProcessEnv) {
@@ -22,9 +22,11 @@ export class AdapterProcess {
       env: environment,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
-    this.exited = once(this.child, 'exit').catch((error: unknown) => {
-      this.errorOutput += String(error);
-    });
+    this.exited = once(this.child, 'exit').then(
+      ([code, signal]) =>
+        signal ? `killed by ${signal}` : `exited with code ${code}`,
+      (error: unknown) => `did not start, ${error}`,
+    );
     this.child.stderr.on('data', (chunk: Buffer) => {
       this.errorOutput = `${this.errorOutput}${chunk.toString()}`.slice(
         -OUTPUT_TAIL_LENGTH,
@@ -36,17 +38,20 @@ export class AdapterProcess {
     );
   }
 
-  public lastErrors(): string {
+  /** Адаптер пишет сюда и обычный лог, поэтому это не причина сбоя. */
+  public lastOutput(): string {
     return this.errorOutput.trim();
   }
 
-  public async stop(): Promise<void> {
+  /** Возвращает, как завершился процесс. Можно вызвать повторно. */
+  public async stop(): Promise<string> {
     this.child.stdin.destroy();
     const killTimer = setTimeout(
       () => this.child.kill('SIGKILL'),
       STOP_TIMEOUT_MS,
     );
-    await this.exited;
+    const outcome = await this.exited;
     clearTimeout(killTimer);
+    return outcome;
   }
 }
