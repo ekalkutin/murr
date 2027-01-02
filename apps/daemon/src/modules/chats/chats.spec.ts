@@ -109,6 +109,9 @@ const requestApproval = (approvalId = 'native-approval') => {
   });
   emit({ type: AgentEventType.RunWaiting });
 };
+/** После `stop()` runtime сам отзывает запросы остановленной работы. */
+const withdrawApproval = (approvalId = 'native-approval') =>
+  emit({ type: AgentEventType.ApprovalClosed, approvalId });
 const approvalIn = (chatId: string) =>
   itemsOf(chatId).find((item) => item.kind === ChatItemKind.Approval)!;
 
@@ -504,7 +507,6 @@ it('passes the first answer to an approval and rejects the next one', async () =
 });
 
 it.each([
-  ['the run ends', finish],
   [
     'the runtime withdraws it',
     () =>
@@ -531,6 +533,40 @@ it.each([
       data: { approvalId, optionId: 'yes' },
     }),
   ).toBe(ChatsErrorCode.ApprovalClosed);
+});
+
+it.each([RunStatus.Completed, RunStatus.Cancelled])(
+  'keeps an approval of a subagent after the run is %s',
+  async (status) => {
+    const chatId = await createChat();
+    requestApproval();
+    emit({ type: AgentEventType.RunFinished, result: { status } });
+    expect(runOf(chatId).status).toBe(status);
+    expect(chatNow(chatId).needsAnswer).toBe(true);
+
+    const { id: approvalId } = approvalIn(chatId);
+    expect(
+      client.send({
+        command: ChatCommand.AnswerApproval,
+        data: { approvalId, optionId: 'yes' },
+      }),
+    ).toBeNull();
+
+    expect(approvalIn(chatId).status).toBe(ApprovalStatus.Approved);
+    expect(daemon.runtime.session.answers).toEqual([
+      ['native-approval', 'yes'],
+    ]);
+  },
+);
+
+it('expires an approval of an earlier run when the session is over', async () => {
+  const chatId = await createChat();
+  requestApproval();
+  finish();
+
+  daemon.runtime.session.events.error(new Error('crashed'));
+
+  expect(approvalIn(chatId).status).toBe(ApprovalStatus.Expired);
 });
 
 it('holds a message until every open approval is answered', async () => {
@@ -592,6 +628,7 @@ it('does not pass a held message after the run is stopped', async () => {
     command: ChatCommand.StopRun,
     data: { runId: runOf(chatId).id },
   });
+  withdrawApproval();
   emit({
     type: AgentEventType.RunFinished,
     result: { status: RunStatus.Cancelled },
@@ -942,6 +979,7 @@ it('sends a message again after its run was cancelled', async () => {
   const chatId = await createChat();
   requestApproval();
   client.send(messageTo(chatId, 'And the tests'));
+  withdrawApproval();
   stopRun(chatId);
   await settle();
   const cancelled = runOf(chatId);
@@ -1088,6 +1126,7 @@ it('sends only the message again after the user cancelled the work', async () =>
   const chatId = await createChat();
   requestApproval();
   client.send(messageTo(chatId, 'And the tests'));
+  withdrawApproval();
   stopRun(chatId);
   const messageId = itemsOf(chatId).at(-1)!.id;
 
@@ -1267,7 +1306,7 @@ it('keeps the unread mark for offline clients and after a restart', async () => 
 });
 
 it.each([
-  ['an approval', () => requestApproval(), finish],
+  ['an approval', () => requestApproval(), () => withdrawApproval()],
   [
     'questions',
     () => askQuestions(),

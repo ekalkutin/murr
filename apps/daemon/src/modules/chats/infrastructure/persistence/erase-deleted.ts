@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { Logger } from '@nestjs/common';
+
 import { inTransaction } from './in-transaction.js';
 import { isBusy, isUnavailable } from './sqlite-errors.js';
 
@@ -16,15 +18,16 @@ const PORTIONS = [
 
 /** Стирает чаты с отметкой `is_deleted`. */
 export class DeletedChatsEraser {
-  /** Чаты, которые стереть не удалось, и почему. */
-  private readonly damaged = new Map<string, unknown>();
+  private readonly logger = new Logger('Chats');
+  /** Чаты, которые в этот раз стереть не удалось. */
+  private readonly damaged = new Set<string>();
 
   constructor(private readonly database: DatabaseSync) {}
 
   /**
    * Стирает то, что успеет за это время, из одного чата. Возвращает `false`, если
-   * таких чатов не осталось. Повреждённые оставляет напоследок и тогда бросает
-   * ошибку.
+   * стирать больше нечего. Повреждённый чат пропускает до следующего раза: из-за
+   * него не должны ждать остальные.
    */
   public erase(timeMs: number): boolean {
     const chatId = this.database
@@ -32,25 +35,19 @@ export class DeletedChatsEraser {
       .all()
       .map(({ id }) => String(id))
       .find((id) => !this.damaged.has(id));
-    if (!chatId) return this.finish();
+    if (!chatId) {
+      this.damaged.clear();
+      return false;
+    }
 
     try {
       this.eraseChat(chatId, timeMs);
     } catch (error) {
       if (isBusy(error) || isUnavailable(error)) throw error;
-      this.damaged.set(chatId, error);
+      this.logger.error(`Could not erase the deleted chat ${chatId}`, error);
+      this.damaged.add(chatId);
     }
     return true;
-  }
-
-  private finish(): boolean {
-    const [failure] = this.damaged;
-    // В следующий раз попробуем снова.
-    this.damaged.clear();
-    if (!failure) return false;
-
-    const [chatId, cause] = failure;
-    throw new Error(`Could not erase the deleted chat ${chatId}`, { cause });
   }
 
   private eraseChat(chatId: string, timeMs: number): void {

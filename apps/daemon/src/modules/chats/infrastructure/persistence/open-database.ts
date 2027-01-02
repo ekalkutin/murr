@@ -101,7 +101,8 @@ const open = ({
       PRAGMA synchronous = FULL;
       PRAGMA secure_delete = ON;
     `);
-    // Иначе удалённые чаты попали бы в копию.
+    // Иначе удалённые чаты попали бы в копию. Туда попадёт только повреждённый:
+    // остаться из-за него без всех чатов хуже.
     if (version > 0 && version < migrations.length) {
       const eraser = new DeletedChatsEraser(database);
       while (eraser.erase(Infinity));

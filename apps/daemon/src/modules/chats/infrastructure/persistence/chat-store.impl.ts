@@ -563,6 +563,13 @@ export class ChatStoreImpl extends ChatStore {
     return !!this.get('SELECT 1 FROM deleted_agent WHERE id = ?', agentId);
   }
 
+  public hasUnerasedChats(agentId: string): boolean {
+    return !!this.get(
+      'SELECT 1 FROM chat WHERE agent_id = ? AND is_deleted = 1',
+      agentId,
+    );
+  }
+
   public deleteAgent(agentId: string): void {
     this.run('INSERT OR IGNORE INTO deleted_agent (id) VALUES (?)', agentId);
     for (const chatId of this.listAgentChatIds(agentId)) {

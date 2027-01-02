@@ -52,8 +52,16 @@ export class AgentRuntimeImpl extends AgentRuntime {
 
     return new AgentSessionImpl(session, {
       introduction: describeFolders(folder, available, missing),
-      hasNewSettings: () =>
-        !isDeepStrictEqual(this.agents.find(agentId), agent),
+      permissionMode: agent.permissionMode,
+      permissionModes: this.agents.permissionModeOf(agentId),
+      hasNewSettings: () => {
+        const current = this.agents.find(agentId);
+        const { permissionMode } = agent;
+        return !isDeepStrictEqual(
+          current && { ...current, permissionMode },
+          agent,
+        );
+      },
     });
   }
 

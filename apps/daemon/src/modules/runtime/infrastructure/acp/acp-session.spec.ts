@@ -23,7 +23,7 @@ import {
   type RuntimeSessionEvent,
 } from '../../application/ports/index.js';
 
-import { AcpSession } from './acp-session.js';
+import { AcpSession, type AcpProfile } from './acp-session.js';
 
 const SESSION_ID = 'session';
 const PROFILE = {
@@ -64,6 +64,7 @@ const streamPair = (): [Stream, Stream] => {
 const newSession = vi.fn();
 const resumeSession = vi.fn();
 const cancelSession = vi.fn();
+const setConfigOption = vi.fn();
 const stopAdapter = vi.fn();
 const initialize = vi.fn();
 /** Режим, в котором адаптер открыл сессию. */
@@ -93,7 +94,7 @@ const configOptions = () => [
   },
 ];
 
-const open = async (options = {}) => {
+const open = async (options = {}, profile: AcpProfile = PROFILE) => {
   const [clientStream, agentStream] = streamPair();
   const connection = agent()
     .onRequest(methods.agent.initialize, async ({ params }) => {
@@ -112,6 +113,10 @@ const open = async (options = {}) => {
       resumeSession(params);
       return { configOptions: configOptions() };
     })
+    .onRequest(methods.agent.session.setConfigOption, ({ params }) => {
+      setConfigOption(params);
+      return { configOptions: configOptions() };
+    })
     .onRequest(methods.agent.session.prompt, () => ({ messageId: 'prompt' }))
     .onNotification(methods.agent.session.cancel, ({ params }) =>
       cancelSession(params),
@@ -124,7 +129,7 @@ const open = async (options = {}) => {
       stream: clientStream,
       stop: stopAdapter,
     },
-    PROFILE,
+    profile,
     { folder: FOLDER, permissionMode: PermissionMode.Ask, ...options },
   );
   session.events.subscribe({
@@ -234,6 +239,45 @@ it('does not work without asking when the user expects to be asked', async () =>
 
   await expect(open()).rejects.toThrow('works in the mode "bold"');
   expect(stopAdapter).toHaveBeenCalled();
+});
+
+it('changes the permission mode of an open session', async () => {
+  acceptedMode = 'bold';
+  const session = await open({ permissionMode: PermissionMode.Auto });
+  acceptedMode = 'careful';
+  await session.setPermissionMode(PermissionMode.Ask);
+
+  expect(setConfigOption).toHaveBeenCalledWith({
+    sessionId: SESSION_ID,
+    configId: 'mode',
+    type: 'id',
+    value: 'careful',
+  });
+
+  acceptedMode = 'bold';
+  await expect(session.setPermissionMode(PermissionMode.Ask)).rejects.toThrow(
+    'works in the mode "bold"',
+  );
+});
+
+it('refuses to go on when stricter permissions would wait for the next run', async () => {
+  acceptedMode = 'bold';
+  const session = await open(
+    { permissionMode: PermissionMode.Auto },
+    { ...PROFILE, appliesModeToNextRun: true },
+  );
+  const background = [{ type: 'terminal' as const, terminalId: 'server' }];
+  await update({ sessionUpdate: 'state_update', state: 'running' });
+  await vi.waitFor(() => expect(events).toHaveLength(1));
+
+  await expect(session.setPermissionMode(PermissionMode.Ask)).rejects.toThrow(
+    'the work was stopped',
+  );
+
+  await update({ sessionUpdate: 'state_update', state: 'idle', background });
+  await vi.waitFor(() => expect(events).toHaveLength(3));
+  acceptedMode = 'careful';
+  await session.setPermissionMode(PermissionMode.Ask);
 });
 
 it('tells that processes are left after closing', async () => {

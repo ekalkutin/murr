@@ -570,9 +570,10 @@ export class ChatSession {
   private closeCurrentRun(result: RunResult): void {
     const latestRun = this.latestRun();
     if (isWorking(latestRun))
-      closeRun(this.options.store, latestRun, result, (messageId) =>
-        this.streamedText(messageId),
-      );
+      closeRun(this.options.store, latestRun, result, {
+        readStreamedText: (messageId) => this.streamedText(messageId),
+        isSessionOpen: true,
+      });
   }
 
   private appendToMessage(runtimeId: string, text: string): void {

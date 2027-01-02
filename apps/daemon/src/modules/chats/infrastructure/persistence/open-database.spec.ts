@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   ChatsBackupFailed,
@@ -368,6 +369,27 @@ it('keeps the files of a linked database next to the real one', () => {
   deleteDatabase(path, lock);
   expect(readdirSync(dirname(real))).toEqual([]);
   expect(readdirSync(dirname(path))).toEqual([]);
+});
+
+it('migrates even if a deleted chat is damaged, and tells about it', () => {
+  const error = vi
+    .spyOn(Logger.prototype, 'error')
+    .mockImplementation(() => {});
+  const database = open();
+  addChat(database);
+  database.exec('UPDATE chat SET is_deleted = 1');
+  database.exec(`CREATE TRIGGER broken BEFORE DELETE ON item
+    BEGIN SELECT RAISE(ABORT, 'malformed'); END`);
+  database.close();
+
+  const next = open(migrated);
+
+  expect(next.prepare('PRAGMA user_version').get()?.user_version).toBe(
+    migrated.length,
+  );
+  expect(error).toHaveBeenCalledOnce();
+  next.close();
+  error.mockRestore();
 });
 
 it('leaves deleted chats out of the backup', () => {

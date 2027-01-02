@@ -63,6 +63,7 @@ const openSession = () =>
     stop: async () => {},
     answerApproval: () => {},
     answerQuestions: () => {},
+    setPermissionMode: async () => {},
     close,
   }));
 

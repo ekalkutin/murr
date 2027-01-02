@@ -155,7 +155,7 @@ it('confirms a deleted agent only when nothing is left of it', async () => {
   const confirmed: string[] = [];
   deletedAgents.subscribe((id) => confirmed.push(id));
 
-  onAgents({ agents: [], deletedAgentIds: [stuck, gone] });
+  onAgents({ agents: [], deletedAgentIds: [stuck, gone], projectFolders: [] });
   await vi.waitFor(() => expect(confirmed).toEqual([gone]));
 
   stop.abort();

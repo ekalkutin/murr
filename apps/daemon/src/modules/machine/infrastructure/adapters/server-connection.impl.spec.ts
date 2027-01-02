@@ -188,7 +188,7 @@ it('takes the agents from the server and tells when one is gone', async () => {
   const { socket } = await connect();
   send(socket, { event: ServerEvent.Authenticated });
   const agentId = crypto.randomUUID();
-  const agents = { agents: [], deletedAgentIds: [agentId] };
+  const agents = { agents: [], deletedAgentIds: [agentId], projectFolders: [] };
   send(socket, { event: ServerEvent.Agents, data: agents });
   await vi.waitFor(() => expect(onAgents).toHaveBeenCalledWith(agents));
 

@@ -26,7 +26,8 @@ export const AgentEventType = {
 /**
  * Все id здесь выдаёт runtime. Id сообщений и действий различаются в пределах
  * run, id одобрений и вопросов — пока на них не ответили. Всё, что относится к
- * run, приходит до `RunFinished`: записи законченного run уже не меняются.
+ * run, приходит до `RunFinished`: записи законченного run уже не меняются. Кроме
+ * одобрений и вопросов: их закрывают `ApprovalClosed` и `QuestionsClosed`.
  */
 export type AgentEvent = Readonly<
   | { type: typeof AgentEventType.RunStarted }

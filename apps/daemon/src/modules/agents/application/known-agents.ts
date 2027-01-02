@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import {
   BehaviorSubject,
+  distinctUntilChanged,
   filter,
   firstValueFrom,
   map,
   of,
   timeout,
+  type Observable,
 } from 'rxjs';
 
+import type { PermissionMode } from '@murr/contracts/server/agents';
 import type { MachineAgentDto } from '@murr/contracts/server/machines';
 
 /**
@@ -17,13 +20,28 @@ import type { MachineAgentDto } from '@murr/contracts/server/machines';
 @Injectable()
 export class KnownAgents {
   private readonly agents = new BehaviorSubject<readonly MachineAgentDto[]>([]);
+  private folders: readonly string[] = [];
 
-  public get all(): readonly MachineAgentDto[] {
-    return this.agents.value;
+  /** Папки проектов всех агентов аккаунта, в том числе удалённых. */
+  public get projectFolders(): readonly string[] {
+    return this.folders;
   }
 
-  public replace(agents: readonly MachineAgentDto[]): void {
+  public replace(
+    agents: readonly MachineAgentDto[],
+    projectFolders: readonly string[] = [],
+  ): void {
+    this.folders = projectFolders;
     this.agents.next(agents);
+  }
+
+  /** Сразу присылает нынешний режим, потом каждый новый. */
+  public permissionModeOf(id: string): Observable<PermissionMode> {
+    return this.agents.pipe(
+      map(() => this.find(id)?.permissionMode),
+      filter((mode) => mode !== undefined),
+      distinctUntilChanged(),
+    );
   }
 
   public find(id: string): MachineAgentDto | null {

@@ -28,7 +28,7 @@ export class AgentFoldersImpl extends AgentFolders {
     const project = await this.findProjectIn(folder);
     if (project) {
       this.logger.warn(
-        `Keeping ${folder} of a deleted agent: ${project.name} works in ${project.folder}`,
+        `Keeping ${folder} of a deleted agent: the project folder ${project} is or may be inside`,
       );
       return;
     }
@@ -50,17 +50,17 @@ export class AgentFoldersImpl extends AgentFolders {
     return join(this.root, z.uuid().parse(agentId));
   }
 
-  private async findProjectIn(
-    folder: string,
-  ): Promise<{ name: string; folder: string } | null> {
-    const real = await realPath(folder);
-    for (const { name, folders } of this.agents.all)
-      for (const project of folders) {
-        const path = relative(real, await realPath(project));
-        const isOutside =
-          path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path);
-        if (!isOutside) return { name, folder: project };
-      }
+  /** Возвращает и папку, про которую нельзя узнать, где она на самом деле. */
+  private async findProjectIn(folder: string): Promise<string | null> {
+    const roots = await pathsOf(folder);
+    for (const project of this.agents.projectFolders) {
+      const paths = await pathsOf(project);
+      const isInside =
+        !roots ||
+        !paths ||
+        paths.some((path) => roots.some((root) => contains(root, path)));
+      if (isInside) return project;
+    }
     return null;
   }
 }
@@ -68,6 +68,19 @@ export class AgentFoldersImpl extends AgentFolders {
 const isMissing = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
-/** Дополнительная папка может быть ссылкой внутрь личной. */
-const realPath = (path: string): Promise<string> =>
-  realpath(path).catch(() => path);
+/**
+ * Путь как его задали и настоящий: по дороге могут быть ссылки. `null`, если
+ * настоящий узнать не удалось.
+ */
+const pathsOf = async (path: string): Promise<string[] | null> => {
+  try {
+    return [path, await realpath(path)];
+  } catch (error) {
+    return isMissing(error) ? [path] : null;
+  }
+};
+
+const contains = (folder: string, path: string): boolean => {
+  const way = relative(folder, path);
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+};

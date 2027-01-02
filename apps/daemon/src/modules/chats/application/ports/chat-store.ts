@@ -134,12 +134,14 @@ export abstract class ChatStore {
 
   public abstract listAgentChatIds(agentId: string): string[];
   public abstract isAgentDeleted(agentId: string): boolean;
+  /** Удалённые чаты агента, которые ещё лежат на диске. */
+  public abstract hasUnerasedChats(agentId: string): boolean;
   /** Запоминает удаление: запоздалая команда не вернёт чат агента. */
   public abstract deleteAgent(agentId: string): void;
   /**
    * Удалённых чатов для всех остальных методов уже нет. Этот стирает небольшую
-   * часть и возвращает, есть ли что стирать ещё. Вызывайте вне `write()`. Если
-   * остались только повреждённые, бросает ошибку.
+   * часть и возвращает, есть ли что стирать ещё. Вызывайте вне `write()`.
+   * Повреждённый чат может остаться, см. `hasUnerasedChats()`.
    */
   public abstract eraseDeleted(): boolean;
   /**

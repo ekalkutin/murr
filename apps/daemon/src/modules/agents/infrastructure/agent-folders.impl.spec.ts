@@ -10,10 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Logger } from '@nestjs/common';
-import { afterEach, beforeEach, expect, it } from 'vitest';
-
-import { PermissionMode } from '@murr/contracts/server/agents';
-import { RuntimeKind } from '@murr/contracts/server/machines';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { KnownAgents } from '../application/known-agents.js';
 
@@ -33,19 +30,13 @@ beforeEach(() => {
   folders = new AgentFoldersImpl(root, agents);
 });
 
-afterEach(() => rmSync(home, { recursive: true, force: true }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  rmSync(home, { recursive: true, force: true });
+});
 
-const addAgentWith = (folder: string) =>
-  agents.replace([
-    {
-      id: crypto.randomUUID(),
-      name: 'Other',
-      instructions: '',
-      permissionMode: PermissionMode.Ask,
-      runtimeKind: RuntimeKind.Codex,
-      folders: [folder],
-    },
-  ]);
+/** Папка может быть и у удалённого агента, и у агента другой машины. */
+const addProject = (folder: string) => agents.replace([], [folder]);
 
 it('gives an agent the same folder every time and deletes only it', async () => {
   const folder = await folders.provide(agentId);
@@ -72,21 +63,45 @@ it('does not follow links out of the folder', async () => {
   expect(existsSync(join(project, 'code'))).toBe(true);
 });
 
-it('keeps a folder in which another agent works', async () => {
+it('keeps a folder with a project inside, whoever it was added to', async () => {
   const folder = await folders.provide(agentId);
   const project = join(folder, '..project');
   mkdirSync(project);
   const link = join(home, 'link');
   symlinkSync(project, link);
+  const linkInside = join(folder, 'link');
+  symlinkSync(home, linkInside);
 
-  for (const path of [project, link, folder]) {
-    addAgentWith(path);
+  for (const path of [project, link, folder, `${folder}/`, linkInside]) {
+    addProject(path);
     await folders.delete(agentId);
     expect(existsSync(project)).toBe(true);
   }
 
-  addAgentWith(home);
+  addProject(home);
   await folders.delete(agentId);
+  expect(existsSync(folder)).toBe(false);
+});
+
+it('keeps a folder when it cannot tell where a project is, and logs it', async () => {
+  const warn = vi.spyOn(Logger.prototype, 'warn');
+  const folder = await folders.provide(agentId);
+  const loop = join(home, 'loop');
+  symlinkSync(loop, loop);
+  addProject(loop);
+
+  await folders.delete(agentId);
+
+  expect(existsSync(folder)).toBe(true);
+  expect(warn.mock.calls.flat().join()).toContain(loop);
+});
+
+it('deletes a folder when the project is not on this machine', async () => {
+  const folder = await folders.provide(agentId);
+  addProject('/nowhere/project');
+
+  await folders.delete(agentId);
+
   expect(existsSync(folder)).toBe(false);
 });
 

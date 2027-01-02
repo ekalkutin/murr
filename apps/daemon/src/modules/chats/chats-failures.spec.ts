@@ -343,23 +343,34 @@ it('leaves the chats working when deleting them fails', async () => {
   expect(daemon.store.findChat(chatId)).toBeNull();
 });
 
-it('erases other chats when one of the deleted is damaged', async () => {
+it('lets other agents be deleted when a chat of one is damaged', async () => {
   const damaged = await createChat('Damaged');
-  await createChat('Secret plan');
+  const otherId = crypto.randomUUID();
+  client.send({
+    command: ChatCommand.CreateChat,
+    data: {
+      chatId: crypto.randomUUID(),
+      agentId: otherId,
+      message: { id: crypto.randomUUID(), text: 'Secret plan' },
+    },
+  });
+  await wait();
   const database = new DatabaseSync(path);
   database.exec(`CREATE TRIGGER broken BEFORE DELETE ON item
     WHEN old.chat_id = '${damaged}'
     BEGIN SELECT RAISE(ABORT, 'malformed'); END`);
-
-  await expect(daemon.deleteAgentChats.execute(agentId)).rejects.toThrow(
-    damaged,
-  );
+  const remove = (id: string) => daemon.deleteAgentChats.execute(id);
   const left = () => database.prepare('SELECT id FROM chat').all();
+
+  await expect(remove(agentId)).rejects.toThrow('could not be erased');
+  await expect(remove(otherId)).resolves.toEqual({ areProcessesEnded: true });
   expect(left()).toEqual([{ id: damaged }]);
 
+  writeFileSync(`${path}.backup`, 'made by a migration in the meantime');
   database.exec('DROP TRIGGER broken');
-  await daemon.deleteAgentChats.execute(agentId);
+  await remove(agentId);
   expect(left()).toEqual([]);
+  expect(existsSync(`${path}.backup`)).toBe(false);
   database.close();
 });
 

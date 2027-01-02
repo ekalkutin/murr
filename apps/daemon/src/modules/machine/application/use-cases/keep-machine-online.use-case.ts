@@ -123,8 +123,12 @@ export class KeepMachineOnlineUseCase {
       }
   }
 
-  private syncAgents({ agents, deletedAgentIds }: MachineAgentsDto): void {
-    this.agents.replace(agents);
+  private syncAgents({
+    agents,
+    deletedAgentIds,
+    projectFolders,
+  }: MachineAgentsDto): void {
+    this.agents.replace(agents, projectFolders);
     for (const id of deletedAgentIds)
       void this.chats.deleteAgent(id).then((isDeleted) => {
         if (isDeleted) this.deletedAgents.next(id);

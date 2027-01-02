@@ -1,9 +1,11 @@
-import { EMPTY, mergeMap, of, type Observable } from 'rxjs';
+import { Logger } from '@nestjs/common';
+import { Subject, Subscription, type Observable } from 'rxjs';
 
 import {
   RunStatus,
   type QuestionAnswerDto,
 } from '@murr/contracts/daemon/chats';
+import { PermissionMode } from '@murr/contracts/server/agents';
 
 import {
   RunResult,
@@ -22,12 +24,22 @@ import {
 type Options = Readonly<{
   /** Уходит вместе с первым сообщением. */
   introduction: string;
+  /** Режим, в котором сессию открыли. */
+  permissionMode: PermissionMode;
+  /** Нынешний режим и все следующие. */
+  permissionModes: Observable<PermissionMode>;
+  /** Не считая режима прав: он меняется без новой сессии. */
   hasNewSettings: () => boolean;
 }>;
 
 /** Сессия runtime на языке чатов. */
 export class AgentSessionImpl extends AgentSession {
-  public override readonly events: Observable<AgentEvent>;
+  public override readonly events = new Subject<AgentEvent>();
+  private readonly logger = new Logger('Chats');
+  private readonly modeChanges = new Subscription();
+  private permissionMode: PermissionMode;
+  /** Пока новый режим не начал действовать, сообщения ждут. */
+  private modeChanged: Promise<void> = Promise.resolve();
   private introduction: string | null;
   private isRunning = false;
   private hasBackgroundWork = false;
@@ -38,12 +50,24 @@ export class AgentSessionImpl extends AgentSession {
   ) {
     super();
     this.introduction = options.introduction;
-    this.events = session.events.pipe(
-      mergeMap((event) => {
+    this.permissionMode = options.permissionMode;
+    session.events.subscribe({
+      next: (event) => {
         this.track(event);
         const translated = toAgentEvent(event);
-        return translated ? of(translated) : EMPTY;
-      }),
+        if (translated) this.events.next(translated);
+      },
+      error: (error) => {
+        this.modeChanges.unsubscribe();
+        this.events.error(error);
+      },
+      complete: () => {
+        this.modeChanges.unsubscribe();
+        this.events.complete();
+      },
+    });
+    this.modeChanges.add(
+      options.permissionModes.subscribe((mode) => this.changeMode(mode)),
     );
   }
 
@@ -62,6 +86,7 @@ export class AgentSessionImpl extends AgentSession {
   public override async send(text: string): Promise<void> {
     // Команду вроде `/compact` runtime узнаёт только в самом начале.
     const introduction = text.startsWith('/') ? null : this.introduction;
+    await this.modeChanged;
     this.isRunning = true;
     try {
       await this.session.send(
@@ -91,7 +116,33 @@ export class AgentSessionImpl extends AgentSession {
   }
 
   public override close(): Promise<void> {
+    this.modeChanges.unsubscribe();
     return this.session.close();
+  }
+
+  /**
+   * Ждать, пока агент освободится, нельзя: фоновая работа может не закончиться
+   * никогда, и всё это время он действовал бы без вопросов.
+   */
+  private changeMode(mode: PermissionMode): void {
+    if (mode === this.permissionMode) return;
+
+    this.permissionMode = mode;
+    this.modeChanged = this.modeChanged.then(() => this.applyMode(mode));
+    this.modeChanged.catch((error: unknown) => {
+      this.events.error(error);
+      void this.close().catch(() => {});
+    });
+  }
+
+  private async applyMode(mode: PermissionMode): Promise<void> {
+    try {
+      await this.session.setPermissionMode(mode);
+    } catch (error) {
+      if (mode === PermissionMode.Ask) throw error;
+      // Агент и дальше спрашивает, это безопасно.
+      this.logger.warn(`The agent still asks for permissions: ${error}`);
+    }
   }
 
   private track(event: RuntimeSessionEvent): void {
