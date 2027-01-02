@@ -42,10 +42,17 @@ import {
 } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
-/** Команды, которые что-то меняют. */
+/** Команды, которые меняют чаты. */
 export type ChangingCommandDto = Exclude<
   ChatCommandDto,
-  { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
+  {
+    command:
+      | typeof ChatCommand.Subscribe
+      | typeof ChatCommand.LoadItems
+      | typeof ChatCommand.ListMemory
+      | typeof ChatCommand.LoadMemory
+      | typeof ChatCommand.SaveMemory;
+  }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */

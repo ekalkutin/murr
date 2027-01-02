@@ -98,6 +98,9 @@ export class ChatsClient {
         this.unanswered.delete(event.data.commandId);
         break;
       case ChatEvent.ItemsLoaded:
+      case ChatEvent.MemoryListed:
+      case ChatEvent.MemoryLoaded:
+      case ChatEvent.MemorySaved:
         this.unanswered.delete(event.data.commandId);
         break;
       case ChatEvent.Snapshot:

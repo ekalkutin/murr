@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MessageDelivery } from './dto/chat-item.dto.ts';
+import { memoryFileSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { questionAnswersSchema } from './dto/question-form.dto.ts';
 import { ChatsLimits } from './validation.ts';
 
@@ -45,6 +46,21 @@ export const ChatCommand = {
    * later messages stay unread.
    */
   MarkRead: 'mark-read',
+  /**
+   * The memory of an agent is files on its machine. These commands work also
+   * before the first chat with the agent, and what they carry is not saved with
+   * the chats. `list-memory` is answered with `memory-listed`.
+   */
+  ListMemory: 'list-memory',
+  /** Answered with `memory-loaded`, also if there is no such file yet. */
+  LoadMemory: 'load-memory',
+  /**
+   * Replaces the whole file, an empty text deletes it. Answered with
+   * `memory-saved`. Rejected with `MEMORY_CHANGED` if the file is not what the
+   * user started from, unless it already has this text: so the same command can
+   * be sent again.
+   */
+  SaveMemory: 'save-memory',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -142,6 +158,24 @@ export const markReadSchema = z.object({
 });
 export type MarkReadDto = z.infer<typeof markReadSchema>;
 
+export const listMemorySchema = z.object({ agentId: z.uuid() });
+export type ListMemoryDto = z.infer<typeof listMemorySchema>;
+
+export const loadMemorySchema = z.object({
+  agentId: z.uuid(),
+  file: memoryFileSchema,
+});
+export type LoadMemoryDto = z.infer<typeof loadMemorySchema>;
+
+export const saveMemorySchema = z.object({
+  agentId: z.uuid(),
+  file: memoryFileSchema,
+  text: z.string().max(ChatsLimits.memoryMaxLength),
+  /** From the `memory-loaded` or `memory-saved` the user started from. */
+  baseHash: memoryHashSchema,
+});
+export type SaveMemoryDto = z.infer<typeof saveMemorySchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The same `id` with other data is rejected with `ID_TAKEN`.
@@ -199,6 +233,18 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.MarkRead),
     data: markReadSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ListMemory),
+    data: listMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.LoadMemory),
+    data: loadMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.SaveMemory),
+    data: saveMemorySchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

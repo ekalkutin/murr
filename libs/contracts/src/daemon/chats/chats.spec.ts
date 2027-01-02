@@ -5,6 +5,9 @@ import {
   chatEventSchema,
   ChatItemKind,
   ChatsLimits,
+  memoryFileSchema,
+  MemoryLimits,
+  memorySizeOf,
   protocolVersionSchema,
 } from './index.ts';
 
@@ -103,6 +106,12 @@ describe('commands', () => {
     ['answer-questions', { formId: id, answers }],
     ['answer-questions', { formId: id, answers: null }],
     ['mark-read', { chatId: id, position: 2 }],
+    ['list-memory', { agentId: id }],
+    ['load-memory', { agentId: id, file: 'MEMORY.md' }],
+    [
+      'save-memory',
+      { agentId: id, file: 'build-notes.md', text: '', baseHash: null },
+    ],
   ])('accepts %s', (command, data) => {
     expect(chatCommandSchema.parse({ id, command, data })).toEqual({
       id,
@@ -156,6 +165,23 @@ describe('commands', () => {
     expect(chatCommandSchema.safeParse(command).success).toBe(false);
   });
 
+  it.each([
+    'memory.md',
+    'Notes.md',
+    'notes.txt',
+    '../notes.md',
+    'a/b.md',
+    '.notes.md',
+    `${'a'.repeat(MemoryLimits.fileNameMaxLength)}.md`,
+  ])('does not take %s for a file of the memory', (file) => {
+    expect(memoryFileSchema.safeParse(file).success).toBe(false);
+  });
+
+  it('counts the size of the memory in bytes', () => {
+    const text = 'a é я € 😺';
+    expect(memorySizeOf(text)).toBe(16);
+  });
+
   it('reads the version of a client with another subscription', () => {
     const subscribe = {
       id,
@@ -196,6 +222,15 @@ describe('events', () => {
     ['run-changed', { seq: 1, run }],
     ['item-changed', { seq: 1, item: action }],
     ['message-chunk', { chatId: id, messageId: id, offset: 4, text: 'ing' }],
+    [
+      'memory-listed',
+      {
+        commandId: id,
+        files: [{ file: 'MEMORY.md', sizeBytes: 12, updatedAt: date }],
+      },
+    ],
+    ['memory-loaded', { commandId: id, text: '', hash: null }],
+    ['memory-saved', { commandId: id, hash: 'abc' }],
   ])('accepts %s', (event, data) => {
     expect(chatEventSchema.parse({ event, data })).toEqual({ event, data });
   });

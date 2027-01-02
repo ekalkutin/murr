@@ -161,6 +161,10 @@ export class MockDaemon {
         chat.markRead(command.data.position);
         return this.#emitChat(chat);
       }
+      case ChatCommand.ListMemory:
+      case ChatCommand.LoadMemory:
+      case ChatCommand.SaveMemory:
+        throw new Rejection(ChatsErrorCode.InvalidCommand);
     }
   }
 
