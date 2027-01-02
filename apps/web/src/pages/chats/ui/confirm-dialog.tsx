@@ -24,7 +24,7 @@ type Props = {
   onConfirm: () => void;
 };
 
-export const MemoryDialog: React.FC<Props> = (props) => {
+export const ConfirmDialog: React.FC<Props> = (props) => {
   const { isOpen, onClose, title, text, error } = props;
   const { cancelLabel, confirmLabel, isPending, onConfirm } = props;
 

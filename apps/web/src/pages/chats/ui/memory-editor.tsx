@@ -16,7 +16,7 @@ import {
 } from '../model/memory-file';
 import { MemoryAction, type AgentMemory } from '../model/use-agent-memory';
 
-import { MemoryDialog } from './memory-dialog';
+import { ConfirmDialog } from './confirm-dialog';
 import { MemorySize } from './memory-size';
 import { useMemoryReason } from './use-memory-reason';
 
@@ -172,7 +172,7 @@ export const MemoryEditor: React.FC<Props> = (props) => {
           </div>
         )}
       {renderText()}
-      <footer className='flex h-12 shrink-0 items-center gap-3 border-t border-input pr-3 pl-1'>
+      <footer className='flex h-12 shrink-0 pointer-coarse:h-14 items-center gap-3 border-t border-input pr-3 pl-px'>
         {isOnMachine && (
           <Button
             variant='ghost'
@@ -200,7 +200,7 @@ export const MemoryEditor: React.FC<Props> = (props) => {
           )}
         </div>
       </footer>
-      <MemoryDialog
+      <ConfirmDialog
         isOpen={isDeleting}
         onClose={() => setIsDeleting(false)}
         title={t('deleteTitle', { file })}

@@ -45,7 +45,7 @@ export const MemoryFiles: React.FC<Props> = (props) => {
         {shown.topics.length > 0 && renderGroup(t('topics'), shown.topics)}
       </div>
       {!memory.isEmpty && (
-        <footer className='flex h-12 shrink-0 items-center border-t border-input px-1'>
+        <footer className='flex h-12 shrink-0 pointer-coarse:h-14 items-center border-t border-input px-px'>
           <ClearMemory
             agentName={agentName}
             isDisabled={!isOnline || memory.isSaving}

@@ -4,7 +4,7 @@ import { useBlocker } from 'react-router';
 
 import { useMessages } from '../../../shared/i18n';
 
-import { MemoryDialog } from './memory-dialog';
+import { ConfirmDialog } from './confirm-dialog';
 
 type Props = {
   hasUnsaved: boolean;
@@ -27,7 +27,7 @@ export const LeaveMemoryGuard: React.FC<Props> = (props) => {
   }, [hasUnsaved]);
 
   return (
-    <MemoryDialog
+    <ConfirmDialog
       isOpen={blocker.state === 'blocked'}
       onClose={() => blocker.reset?.()}
       title={t('leaveTitle')}

@@ -18,6 +18,7 @@ import { MemoryFiles } from './memory-files';
 import { MemorySkeleton } from './memory-skeleton';
 import { OfflineState } from './offline-state';
 import { ScreenState } from './screen-state';
+import { SplitView } from './split-view';
 
 type Props = {
   agent: ChatAgent;
@@ -69,26 +70,22 @@ export const AgentMemory: React.FC<Props> = (props) => {
       );
     if (!memory.isLoaded) return <MemorySkeleton />;
     return (
-      <div className='flex min-h-0 flex-1'>
-        <div
-          className={`w-full shrink-0 border-input @2xl:block @2xl:w-60 @2xl:border-r ${memory.isChosen ? 'hidden' : ''}`}
-        >
+      <SplitView
+        isItemOpen={memory.isChosen}
+        list={
           <MemoryFiles
             agentName={agent.name}
             memory={memory}
             isOnline={isConnected}
           />
-        </div>
-        <div
-          className={`min-w-0 flex-1 @2xl:block ${memory.isChosen ? '' : 'hidden'}`}
-        >
-          <MemoryEditor
-            memory={memory}
-            isOnline={isConnected}
-            linkNotice={renderLinkNotice()}
-          />
-        </div>
-      </div>
+        }
+      >
+        <MemoryEditor
+          memory={memory}
+          isOnline={isConnected}
+          linkNotice={renderLinkNotice()}
+        />
+      </SplitView>
     );
   };
 

@@ -6,7 +6,7 @@ import { Button } from '@murr/ui/primitives/button';
 import { useMessages } from '../../../shared/i18n';
 import type { AgentMemory } from '../model/use-agent-memory';
 
-import { MemoryDialog } from './memory-dialog';
+import { ConfirmDialog } from './confirm-dialog';
 import { useMemoryReason } from './use-memory-reason';
 
 type Props = {
@@ -45,7 +45,7 @@ export const ClearMemory: React.FC<Props> = (props) => {
       >
         {t('clear')}
       </Button>
-      <MemoryDialog
+      <ConfirmDialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t('clearTitle')}
