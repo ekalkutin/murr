@@ -132,7 +132,10 @@ const receive = async (socket: WebSocket): Promise<ServerEventDto> => {
   for (;;) {
     const { value } = await inbox.next();
     const event = serverEventSchema.parse(JSON.parse(String(value[0])));
-    if (event.event !== ServerEvent.Agents) return event;
+    // Эти списки приходят при каждом подключении, их проверяют отдельно.
+    const isList =
+      event.event === ServerEvent.Agents || event.event === ServerEvent.Devices;
+    if (!isList) return event;
   }
 };
 
@@ -198,11 +201,14 @@ beforeAll(async () => {
 afterAll(() => app?.close());
 
 it('pairs a machine with the account that created the code', async () => {
-  const { id } = await pairMachine();
+  const { id, privateKey } = await pairMachine();
 
   expect(await listMachines(owner)).toContainEqual({
     id,
     name: 'home-pc',
+    publicKey: createPublicKey(privateKey)
+      .export({ format: 'der', type: 'spki' })
+      .toString('base64'),
     status: MachineStatus.Offline,
     lastSeenAt: null,
     version: null,

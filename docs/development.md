@@ -67,6 +67,19 @@ nc -U /tmp/murr.sock
 
 Чтобы проверка не задела ваши данные, задайте свои `MURR_HOME`, `XDG_DATA_HOME` и `HOME`: личные папки агентов лежат в `~/Murr`.
 
+### Прямая связь
+
+Daemon берёт свободный UDP-порт. Чтобы занять один и открыть его в firewall сервера: `murr udp-port 41000`, вернуть как было — `murr udp-port any`. Перезапуск не нужен. Свои STUN-серверы задаёт `MURR_STUN_SERVERS=host:port,host:port`.
+
+Проверка в настоящих сетях — два NAT, VPN, закрытый UDP, потери пакетов, `kill -9` — работает в своих пространствах имён и сеть компьютера не трогает. Нужны Docker, `nft` и Chromium от Playwright:
+
+```sh
+pnpm nx run-many -t build -p @murr/server @murr/daemon
+pnpm --filter @murr/link check --only 'NAT|потери'
+```
+
+Если `nft` установлен не в `PATH`, путь к нему задаёт `NFT`.
+
 ### Обновление ACP-адаптеров
 
 ```sh
