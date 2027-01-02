@@ -101,6 +101,27 @@ it('hides secrets in the output of the adapter', async () => {
   expect(adapter.lastOutput()).toBe('token=[hidden] was rejected');
 });
 
+it('hides a secret far from the end of the output', async () => {
+  const adapter = await start(
+    `process.stderr.write('token=${'s'.repeat(60)}\\n' + 'y'.repeat(9_970));`,
+  );
+  await adapter.stop();
+
+  expect(adapter.lastOutput()).toMatch(/^token=\[hidden\]\ny+…y+$/);
+});
+
+it('does not put the home folder into a start error', async () => {
+  const { execPath } = process;
+  vi.stubEnv('HOME', folder);
+  process.execPath = join(folder, 'node');
+  const adapter = new AdapterProcess('adapter.cjs', process.env);
+  process.execPath = execPath;
+
+  expect(await adapter.stop()).toBe(
+    'did not start, Error: spawn ~/node ENOENT',
+  );
+});
+
 it('leaves no guard when the CLI ends by itself after the adapter', async () => {
   const path = await writeAdapter(`
     const { spawn } = require('node:child_process');

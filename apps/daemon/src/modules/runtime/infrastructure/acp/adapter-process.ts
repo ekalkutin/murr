@@ -7,10 +7,15 @@ import {
 } from '@agentclientprotocol/sdk/experimental/v2';
 
 import { ProcessGroup } from '../../../../shared/process-group.js';
-import { outputForLog } from '../../../../shared/program-output.js';
+import {
+  OUTPUT_SEARCH_LENGTH,
+  outputForLog,
+  redact,
+} from '../../../../shared/program-output.js';
 
 const STOP_TIMEOUT_MS = 5_000;
-const OUTPUT_TAIL_LENGTH = 10_000;
+/** С запасом: по нему outputForLog() узнаёт, что начало отрезано. */
+const OUTPUT_TAIL_LENGTH = 2 * OUTPUT_SEARCH_LENGTH;
 
 /**
  * Процесс ACP-адаптера. Он сам запускает CLI, поэтому работает в своей группе:
@@ -33,7 +38,7 @@ export class AdapterProcess {
     this.exited = once(leader, 'exit').then(
       ([code, signal]) =>
         signal ? `killed by ${signal}` : `exited with code ${code}`,
-      (error: unknown) => `did not start, ${error}`,
+      (error: unknown) => `did not start, ${redact(String(error))}`,
     );
     leader.stderr.on('data', (chunk: Buffer) => {
       this.errorOutput = `${this.errorOutput}${chunk.toString()}`.slice(

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { hideQuoted, outputForLog } from '../../../../shared/program-output.js';
 import { CODEX_ADAPTER } from '../acp/adapters.js';
 import { CliDetector } from '../cli/cli-detector.js';
 import type { Executable } from '../cli/executable.js';
@@ -26,7 +27,8 @@ export class CodexDetector extends CliDetector {
     // Codex отвечает в stderr.
     const { stdout, stderr } = await cli.run('login', 'status');
     const answer = `${stdout}${stderr}`;
-    if (!ANY_ANSWER.test(answer)) throw new Error(answer.trim());
+    if (!ANY_ANSWER.test(answer))
+      throw new Error(outputForLog(hideQuoted(answer)));
 
     return answer.includes(SUBSCRIPTION);
   }

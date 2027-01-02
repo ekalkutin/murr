@@ -61,11 +61,13 @@ export class AdapterStore {
       const temporaryFolder = await mkdtemp(
         join(versionsFolder, TEMPORARY_PREFIX),
       );
+      const cancellation = new AbortController();
       const downloads = [adapter.package, ...adapter.dependencies].map((item) =>
         downloadPackage(
           item,
           this.registryUrl,
           join(temporaryFolder, 'node_modules', item.name),
+          cancellation.signal,
         ),
       );
       try {
@@ -76,6 +78,7 @@ export class AdapterStore {
         await rename(temporaryFolder, adapterFolder);
       } finally {
         // Иначе остальные пакеты снова создали бы удалённую папку.
+        cancellation.abort();
         await Promise.allSettled(downloads);
         await rm(temporaryFolder, { recursive: true, force: true });
       }

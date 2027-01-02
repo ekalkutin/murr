@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
 
@@ -75,6 +75,38 @@ it('does not take a broken CLI for a signed out one', async () => {
 
   await expect(detector.detect()).rejects.toThrow('config.toml');
 });
+
+it.each([
+  'invalid type: string "my value", expected a map',
+  'unknown variant `my value`, expected a map',
+])('does not show the settings of Codex in "%s"', async (reason) => {
+  vi.stubEnv('HOME', '/home/ann');
+  const detector = new CodexDetector(
+    installed('codex-cli 0.180.0', {
+      stderr: `Error loading configuration: /home/ann/.codex/config.toml:1:7: ${reason}`,
+    }),
+    latest(null),
+  );
+
+  await expect(detector.detect()).rejects.toThrow(
+    /^Error loading configuration: ~\/\.codex\/config\.toml:1:7: .*\[hidden\], expected a map$/,
+  );
+  vi.unstubAllEnvs();
+});
+
+it.each(['my value', '{"loggedIn":"my value"}'])(
+  'does not show the unexpected answer of Claude Code %s',
+  async (stdout) => {
+    const detector = new ClaudeCodeDetector(
+      installed('2.1.358 (Claude Code)', { stdout }),
+      latest(null),
+    );
+
+    await expect(detector.detect()).rejects.toThrow(
+      /^Claude Code did not tell its sign-in status as expected$/,
+    );
+  },
+);
 
 it('asks to update a CLI that is too old', async () => {
   const detector = new CodexDetector(

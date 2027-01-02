@@ -101,10 +101,9 @@ it('fails when the old CLI stays first in PATH', async () => {
   await addCli('', '1.9.0');
   installer = { status: 200, script: INSTALL_TO_NEW_FOLDER };
   shellPath = () => `${home}:${home}/new`;
+  vi.stubEnv('HOME', home);
 
-  await expect(update()).rejects.toThrow(
-    `${join(home, 'murr-test-cli')} is still 1.9.0`,
-  );
+  await expect(update()).rejects.toThrow(/^~\/murr-test-cli is still 1\.9\.0/);
 });
 
 it('says why it failed', async () => {

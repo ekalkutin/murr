@@ -98,8 +98,10 @@ export class Executable {
     } catch (error) {
       await group.stop();
       signal?.throwIfAborted();
-      if (!timeout.aborted) throw error;
-      throw new Error(`${this.path} did not finish in ${timeoutMs / 1000} s`);
+      if (!timeout.aborted) throw new Error(redact((error as Error).message));
+      throw new Error(
+        `${redact(this.path)} did not finish in ${timeoutMs / 1000} s`,
+      );
     } finally {
       group.release();
       stdout.destroy();

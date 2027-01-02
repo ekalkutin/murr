@@ -5,6 +5,8 @@ import { mkdir } from 'node:fs/promises';
 import { text } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 
+import { outputForLog } from '../../../../shared/program-output.js';
+
 import type { NpmPackage } from './acp-adapter.js';
 
 const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
@@ -14,10 +16,11 @@ export const downloadPackage = async (
   { name, version, sha512 }: NpmPackage,
   registryUrl: string,
   folder: string,
+  signal: AbortSignal,
 ): Promise<void> => {
   const fileName = `${name.split('/').at(-1)}-${version}.tgz`;
   const response = await fetch(`${registryUrl}/${name}/-/${fileName}`, {
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${name}`);
 
@@ -40,5 +43,6 @@ const unpack = async (archive: Buffer, folder: string): Promise<void> => {
     // Если tar не дочитал архив, причину он написал в stderr.
     pipeline([archive], tar.stdin).catch(() => {}),
   ]);
-  if (exitCode !== 0) throw new Error(`tar failed. ${errors}`.trim());
+  if (exitCode !== 0)
+    throw new Error(`tar failed. ${outputForLog(errors)}`.trim());
 };
