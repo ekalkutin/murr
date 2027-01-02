@@ -6,6 +6,7 @@ import {
   type QuestionAnswerDto,
 } from '@murr/contracts/daemon/chats';
 import { PermissionMode } from '@murr/contracts/server/agents';
+import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import {
   RunResult,
@@ -22,6 +23,7 @@ import {
 } from '../../application/ports/index.js';
 
 type Options = Readonly<{
+  runtimeKind: RuntimeKind;
   /** Уходит вместе с первым сообщением. */
   introduction: string;
   /** Режим, в котором сессию открыли. */
@@ -75,12 +77,16 @@ export class AgentSessionImpl extends AgentSession {
     return this.session.id;
   }
 
+  public override get runtimeKind(): RuntimeKind {
+    return this.options.runtimeKind;
+  }
+
+  public override get isFree(): boolean {
+    return !this.isRunning && !this.hasBackgroundWork;
+  }
+
   public override get isOutdated(): boolean {
-    return (
-      !this.isRunning &&
-      !this.hasBackgroundWork &&
-      this.options.hasNewSettings()
-    );
+    return this.isFree && this.options.hasNewSettings();
   }
 
   public override async send(text: string): Promise<void> {

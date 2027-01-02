@@ -30,6 +30,7 @@ import {
 } from '../ports/index.js';
 
 import { closeForms, closeRun, settleChat } from './close-run.js';
+import type { IdleSession } from './idle-sessions.js';
 import { SaveQueue } from './save-queue.js';
 import { settlesWithin } from './settles-within.js';
 
@@ -68,6 +69,8 @@ export class ChatSession {
   private session: AgentSession | null = null;
   private subscription: Subscription | null = null;
   private deliveries: Promise<unknown>;
+  private deliveryCount = 0;
+  private lastActiveAt = Date.now();
   private closing: Promise<boolean> | null = null;
   /** Прежние сессии runtime: закрылись ли их процессы. */
   private readonly released: Promise<boolean>[] = [];
@@ -106,6 +109,18 @@ export class ChatSession {
 
   public get isOpen(): boolean {
     return !!this.session;
+  }
+
+  /** Свободная сессия, которую можно закрыть и потом продолжить. */
+  public get idle(): IdleSession | null {
+    const { session } = this;
+    if (!session || this.isClosed || !this.canPause(session)) return null;
+
+    return {
+      runtimeKind: session.runtimeKind,
+      idleMs: Date.now() - this.lastActiveAt,
+      close: () => this.release(),
+    };
   }
 
   /**
@@ -244,12 +259,16 @@ export class ChatSession {
   }
 
   private enqueue(work: (session: AgentSession) => Promise<unknown>): void {
+    this.deliveryCount += 1;
     this.deliveries = this.deliveries.then(async () => {
       try {
         while (!this.isClosed && !(await this.tryWork(work)))
           await this.waitForUpdate();
       } catch (error) {
         this.fail(error);
+      } finally {
+        this.deliveryCount -= 1;
+        this.lastActiveAt = Date.now();
       }
     });
   }
@@ -259,10 +278,7 @@ export class ChatSession {
     work: (session: AgentSession) => Promise<unknown>,
   ): Promise<boolean> {
     try {
-      if (this.session?.isOutdated) {
-        this.release();
-        await Promise.all(this.released);
-      }
+      if (this.session?.isOutdated) this.release();
       const session = await this.open();
       if (!this.isClosed) await work(session);
       return true;
@@ -280,6 +296,21 @@ export class ChatSession {
       await runtime.whenUpdated(agentId, this.ending.signal);
   }
 
+  private canPause(session: AgentSession): boolean {
+    const { chatId, store } = this.options;
+    const run = store.findLatestRun(chatId);
+    return (
+      session.isFree &&
+      this.deliveryCount === 0 &&
+      this.unsaved.isEmpty &&
+      !!run &&
+      !isWorking(run) &&
+      !this.hasOpenApproval() &&
+      store.listPendingForms(chatId).length === 0 &&
+      store.listPendingMessages(chatId).length === 0
+    );
+  }
+
   /** Сессии runtime больше нет, но чат продолжит её со следующим сообщением. */
   private release(): void {
     this.subscription?.unsubscribe();
@@ -294,6 +325,8 @@ export class ChatSession {
   private async open(): Promise<AgentSession> {
     if (this.session) return this.session;
 
+    // Две сессии с одним id мешали бы друг другу.
+    await Promise.all(this.released);
     this.opening = this.openRuntime();
     const session = await this.opening;
     if (this.isClosed) return session;
@@ -458,6 +491,7 @@ export class ChatSession {
 
   private receive(event: AgentEvent): void {
     if (this.isClosed) return;
+    this.lastActiveAt = Date.now();
     void this.unsaved.add(() => {
       this.saveSessionId();
       this.record(event);

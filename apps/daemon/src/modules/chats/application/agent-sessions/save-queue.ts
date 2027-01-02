@@ -64,6 +64,10 @@ export class SaveQueue {
     return true;
   }
 
+  public get isEmpty(): boolean {
+    return this.works.length === 0;
+  }
+
   public async whenEmpty(): Promise<void> {
     if (this.works.length) await this.empty.promise;
   }
