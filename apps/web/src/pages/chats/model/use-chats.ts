@@ -13,6 +13,7 @@ export type Chats = ChatAgents & {
   /** What was left unconfirmed when the page closed. */
   sendHeld: (machineId: string, commandId: string) => void;
   askMachine: ConnectedMachines['askMachine'];
+  watchMcpServers: ConnectedMachines['watchMcpServers'];
   dismissRejection: (machineId: string, commandId: string) => void;
   reconnect: (machineId: string) => void;
 };

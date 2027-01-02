@@ -18,6 +18,7 @@ import { useChats } from '../model/use-chats';
 import type { ChatSelection } from '../model/use-selection';
 
 import { AgentList } from './agent-list';
+import { AgentMcp } from './agent-mcp';
 import { AgentMemory } from './agent-memory';
 import { AgentSkills } from './agent-skills';
 import { Chat } from './chat';
@@ -122,6 +123,15 @@ export const ChatsScreen: React.FC<Props> = (props) => {
     if (section === AgentSection.Skills)
       return (
         <AgentSkills
+          key={agent.id}
+          agent={agent}
+          machine={agent.machine}
+          state={state}
+        />
+      );
+    if (section === AgentSection.Mcp)
+      return (
+        <AgentMcp
           key={agent.id}
           agent={agent}
           machine={agent.machine}

@@ -15,6 +15,7 @@ import { TooltipProvider } from '@murr/ui/primitives/tooltip';
 import { Theme } from '@murr/ui/theme';
 
 import { UpdateNotification } from '../features/app-update';
+import { captureMcpReturn } from '../pages/chats';
 
 import { LanguageProvider } from './i18n/language-provider';
 import { PageLoader } from './routing/page-loader';
@@ -22,6 +23,8 @@ import { routes } from './routing/routes';
 import { store } from './store';
 
 import './styles.css';
+
+captureMcpReturn();
 
 const platform = createPlatform();
 const router =

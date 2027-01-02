@@ -61,6 +61,7 @@ export const ChatsProvider: React.FC<Props> = (props) => {
       send: connected.send,
       sendHeld: connected.sendHeld,
       askMachine: connected.askMachine,
+      watchMcpServers: connected.watchMcpServers,
       dismissRejection: connected.dismissRejection,
       reconnect: connected.reconnect,
     }),

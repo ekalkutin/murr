@@ -11,9 +11,9 @@ import type { AgentSkills } from '../model/use-agent-skills';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { InstalledSkillFiles } from './installed-skill-files';
-import { SkillPane } from './skill-pane';
 import { SkillPermissions } from './skill-permissions';
 import { SkillSummary } from './skill-summary';
+import { SplitViewPane } from './split-view-pane';
 import { useSkillReason } from './use-skill-reason';
 
 type Props = {
@@ -45,7 +45,7 @@ export const SkillDetails: React.FC<Props> = (props) => {
   };
 
   return (
-    <SkillPane
+    <SplitViewPane
       title={skill.name}
       backLabel={t('backToSkills')}
       onBack={onBack}
@@ -99,6 +99,6 @@ export const SkillDetails: React.FC<Props> = (props) => {
         isPending={isPending || !isOnline}
         onConfirm={() => void remove()}
       />
-    </SkillPane>
+    </SplitViewPane>
   );
 };

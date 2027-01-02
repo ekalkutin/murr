@@ -7,7 +7,7 @@ import { useMessages } from '../../../shared/i18n';
 import { revealHidden } from '../lib/reveal-hidden';
 
 import type { NewSkillProps } from './new-skill';
-import { SkillPane } from './skill-pane';
+import { SplitViewPane } from './split-view-pane';
 
 /** Fewer are seen at once. */
 const FILTERED_FROM = 8;
@@ -23,7 +23,7 @@ export const NewSkillChoice: React.FC<NewSkillProps> = (props) => {
   const installedNames = new Set(installed.map(({ name }) => name));
 
   return (
-    <SkillPane
+    <SplitViewPane
       title={t('newSkill')}
       backLabel={t('back')}
       onBack={newSkill.back}
@@ -83,6 +83,6 @@ export const NewSkillChoice: React.FC<NewSkillProps> = (props) => {
           </li>
         ))}
       </ul>
-    </SkillPane>
+    </SplitViewPane>
   );
 };

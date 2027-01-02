@@ -8,6 +8,7 @@ export default {
   agentMenu: 'Меню агента {{name}}',
   skills: 'Skills',
   memory: 'Память',
+  mcp: 'MCP-серверы',
   agentSettings: 'Настройки агента',
   mainChat: 'Главный чат',
   openMainChat: 'Открыть главный чат',
