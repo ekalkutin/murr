@@ -38,6 +38,7 @@ const withChats = (pages: RouteObject[]): RouteObject[] =>
                 { path: Routes.AllChats, element: null },
                 { path: Routes.ChatInAllChats, element: null },
                 { path: Routes.NewChat, element: null },
+                { path: Routes.AgentMemory, element: null },
                 { path: Routes.Chat, element: null },
               ],
             },

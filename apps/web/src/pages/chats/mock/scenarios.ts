@@ -1,6 +1,7 @@
 import {
   ActionStatus,
   ApprovalOptionKind,
+  MAIN_MEMORY_FILE,
   MessageDelivery,
   MessageStatus,
   RunFailureCode,
@@ -15,6 +16,7 @@ import type { ChatAgent } from '../model/chats-source';
 
 import { MockChat } from './mock-chat';
 import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
+import { MockMemory } from './mock-memory';
 
 export const Scenario = {
   Normal: 'normal',
@@ -34,6 +36,8 @@ export const Scenario = {
   ConnectionLost: 'connection-lost',
   RunFailed: 'run-failed',
   SendRejected: 'send-rejected',
+  MemoryChanged: 'memory-changed',
+  MemoryOutdated: 'memory-outdated',
   NoChats: 'no-chats',
   NoAgents: 'no-agents',
   Loading: 'loading',
@@ -51,6 +55,7 @@ export type ScenarioData = {
   /** The link is there at first and breaks after this time. */
   offlineAfterMs?: number;
   rejectsMessages?: boolean;
+  memory?: MockMemory;
   agentsLoading?: 'forever' | 'fails-once';
 };
 
@@ -355,6 +360,39 @@ const migrationChat = (minutesAgo = 4): MockChat => {
   return chat;
 };
 
+const MAIN_NOTES = `# Кратко
+
+- Отвечать по-русски и коротко, сначала вывод.
+- Перед коммитом запускать тесты и проверку типов.
+- Сборку смотреть в CI, локально она идёт 12 минут.
+
+# Темы
+
+- \`release-notes.md\` — как оформляем список изменений.
+- \`shop-database.md\` — миграции и копии базы магазина.
+`;
+
+const createMemory = (noteBeforeSave?: string): MockMemory => {
+  const agentId = DEVELOPER.id;
+  const main = { agentId, file: MAIN_MEMORY_FILE };
+  return new MockMemory(
+    [
+      { ...main, text: MAIN_NOTES },
+      {
+        agentId,
+        file: 'release-notes.md',
+        text: '- Сначала то, что заметит пользователь.\n- Номер задачи в скобках в конце строки.\n',
+      },
+      {
+        agentId,
+        file: 'shop-database.md',
+        text: '- Перед миграцией делаем копию.\n- Таблицу заказов меняем ночью.\n',
+      },
+    ],
+    noteBeforeSave ? { ...main, text: noteBeforeSave } : undefined,
+  );
+};
+
 /** The first chat is the one the scenario shows. */
 const withChat = (
   chat: MockChat,
@@ -541,6 +579,20 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       rejectsMessages: true,
     };
   },
+  [Scenario.MemoryChanged]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: openMainChat(DEVELOPER),
+    memory: createMemory(
+      `${MAIN_NOTES}- \`deploy.md\` — выкладка по вторникам и четвергам.\n`,
+    ),
+  }),
+  [Scenario.MemoryOutdated]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: openMainChat(DEVELOPER),
+    memory: undefined,
+  }),
   [Scenario.NoChats]: () => ({
     agents: AGENTS,
     chats: [],
@@ -563,5 +615,5 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
 
 export const createScenario = (scenario: Scenario): ScenarioData => {
   seededChats = 0;
-  return SCENARIOS[scenario]();
+  return { memory: createMemory(), ...SCENARIOS[scenario]() };
 };

@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
+import { ArrowLeftIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 import type React from 'react';
 import { generatePath, Link, NavLink, useNavigate } from 'react-router';
 
@@ -15,6 +15,7 @@ import type { MachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import type { ChatSelection } from '../model/use-selection';
 
+import { AgentMenu } from './agent-menu';
 import { ChatMenu } from './chat-menu';
 import { ChatTabs } from './chat-tabs';
 import { MarkBadge } from './mark-badge';
@@ -33,7 +34,7 @@ type Props = {
 export const ChatsHeader: React.FC<Props> = (props) => {
   const { agent, state, selection, title, actions } = props;
   const { openChats, onCloseChat } = props;
-  const { chatId } = selection;
+  const { chatId, isMemory } = selection;
   const t = useMessages('chats');
   const navigate = useNavigate();
   const isWide = useMediaQuery(WIDE_SCREEN);
@@ -47,7 +48,7 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   const openSideChats = [...openIds].flatMap(
     (id) => chatOfAgent(state, agent, id) ?? [],
   );
-  const tabs = chatId ? openSideChats : [...openSideChats, null];
+  const tabs = chatId || isMemory ? openSideChats : [...openSideChats, null];
   const shownIds = isWide
     ? openSideChats.map(({ id }) => id)
     : chatId
@@ -102,24 +103,32 @@ export const ChatsHeader: React.FC<Props> = (props) => {
             {mainMark && <MarkBadge mark={mainMark} />}
           </NavLink>
         </div>
-        {isWide && tabs.length > 0 && (
+        {isWide && (tabs.length > 0 || isMemory) && (
           <ChatTabs
             agentId={agent.id}
             tabs={tabs}
             openChatId={chatId}
+            isMemoryOpen={isMemory}
             onClose={closeTab}
           />
         )}
         {!isWide && !isMain && (
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
-            <ChatMenu
-              agentId={agent.id}
-              chats={sideChats}
-              shownIds={shownIds}
-              openChatId={chatId}
-              openTitle={title}
-            />
+            {isMemory ? (
+              <span className='flex items-center gap-1.5 px-2 text-sm'>
+                <NotebookPenIcon aria-hidden className='size-3.5' />
+                {title}
+              </span>
+            ) : (
+              <ChatMenu
+                agentId={agent.id}
+                chats={sideChats}
+                shownIds={shownIds}
+                openChatId={chatId}
+                openTitle={title}
+              />
+            )}
           </div>
         )}
         <Button
@@ -144,7 +153,10 @@ export const ChatsHeader: React.FC<Props> = (props) => {
           />
         )}
       </div>
-      <div className='flex items-center'>{actions}</div>
+      <div className='flex items-center gap-1'>
+        {actions}
+        <AgentMenu agent={agent} />
+      </div>
     </PageHeader>
   );
 };

@@ -72,7 +72,11 @@ const waiting = { needsAnswer: true, needsAnswerPosition: 1 };
 const show = (...chatIds: (string | null)[]): OpenChats =>
   chatIds.reduce(
     (openChats, chatId) =>
-      showSelection(openChats, { agentId: agent.id, chatId }, agent),
+      showSelection(
+        openChats,
+        { agentId: agent.id, chatId, isMemory: false },
+        agent,
+      ),
     noOpenChats,
   );
 

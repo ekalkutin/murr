@@ -17,6 +17,7 @@ import { useChats } from '../model/use-chats';
 import type { ChatSelection } from '../model/use-selection';
 
 import { AgentList } from './agent-list';
+import { AgentMemory } from './agent-memory';
 import { Chat } from './chat';
 import { ChatsHeader } from './chats-header';
 import { ScreenState } from './screen-state';
@@ -30,9 +31,10 @@ type Props = {
 
 export const ChatsScreen: React.FC<Props> = (props) => {
   const { selection, openChats, onCloseChat, headerActions } = props;
-  const { agentId, chatId } = selection;
+  const { agentId, chatId, isMemory } = selection;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
+  const memoryTexts = useMessages('agentMemory');
   const isWide = useMediaQuery(WIDE_SCREEN);
   const agent = agents.find(({ id }) => id === agentId);
   const state =
@@ -64,7 +66,12 @@ export const ChatsScreen: React.FC<Props> = (props) => {
     (agent && chatId && chatOfAgent(state, agent, chatId)?.title) ||
     t('newChat');
   const isMain = !!agent && chatId === agent.mainChatId;
-  const title = isMain ? agent.name : agent ? chatTitle : t('title');
+  const titleOf = (): string => {
+    if (!agent) return t('title');
+    if (isMemory) return t('memory');
+    return isMain ? agent.name : chatTitle;
+  };
+  const title = titleOf();
 
   const renderMain = () => {
     if (!agent)
@@ -90,8 +97,17 @@ export const ChatsScreen: React.FC<Props> = (props) => {
             </Button>
           }
         >
-          {t('noMachineText')}
+          {isMemory ? memoryTexts('noMachineText') : t('noMachineText')}
         </ScreenState>
+      );
+    if (isMemory)
+      return (
+        <AgentMemory
+          key={agent.id}
+          agent={agent}
+          machine={agent.machine}
+          state={state}
+        />
       );
     return (
       <Chat
