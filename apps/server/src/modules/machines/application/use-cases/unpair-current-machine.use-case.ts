@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import type { MachineId } from '../../domain/value-objects/index.js';
-import { MachineConnections, MachineRepository } from '../ports/index.js';
+import {
+  DisconnectReason,
+  MachineConnections,
+  MachineRepository,
+} from '../ports/index.js';
 
 /** Машина отвязывает сама себя: её личность уже подтвердил ключ. */
 @Injectable()
@@ -14,7 +18,7 @@ export class UnpairCurrentMachineUseCase {
   ) {}
 
   public async execute(id: MachineId): Promise<void> {
-    await this.unitOfWork.run(() => this.machines.delete(id));
-    this.connections.closeUnpaired(id);
+    await this.unitOfWork.run(() => this.machines.unpair(id));
+    this.connections.close(id, DisconnectReason.Unpaired);
   }
 }

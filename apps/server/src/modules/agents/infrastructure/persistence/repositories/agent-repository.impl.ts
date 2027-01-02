@@ -40,6 +40,8 @@ export class AgentRepositoryImpl extends AgentRepository {
       description: agent.description,
       instructions: agent.instructions,
       avatar: avatar.toJSON(),
+      permissionMode: agent.permissionMode,
+      folders: [...agent.folders],
       runtimeId: agent.runtimeId?.value ?? null,
     };
 

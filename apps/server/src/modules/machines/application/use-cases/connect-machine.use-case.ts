@@ -8,6 +8,7 @@ import {
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import type { MachineId } from '../../domain/value-objects/index.js';
 import {
+  DisconnectReason,
   MachineConnections,
   MachineRepository,
   type MachineConnection,
@@ -26,6 +27,8 @@ type ConnectMachineParams = Readonly<{
 export const ConnectResult = {
   Connected: 'connected',
   Unpaired: 'unpaired',
+  /** Такой машины нет, или её ключ другой. */
+  Unknown: 'unknown',
   UnsupportedProtocol: 'unsupported-protocol',
   /** Соединение закрылось, пока сервер проверял машину. */
   Closed: 'closed',
@@ -48,7 +51,8 @@ export class ConnectMachineUseCase {
     };
 
     const machine = await this.machines.findById(id);
-    if (!machine?.hasSigned(nonce, signature)) return ConnectResult.Unpaired;
+    if (!machine?.hasSigned(nonce, signature))
+      return this.explainMissing(params);
 
     // Машина не в сети, но её владелец должен видеть, что она обновляется.
     if (params.protocolVersion !== MACHINE_PROTOCOL_VERSION) {
@@ -67,7 +71,31 @@ export class ConnectMachineUseCase {
     });
     if (isPaired) return ConnectResult.Connected;
 
-    this.connections.closeUnpaired(id);
-    return ConnectResult.Unpaired;
+    const result = await this.explainMissing(params);
+    this.connections.close(
+      id,
+      result === ConnectResult.Unpaired
+        ? DisconnectReason.Unpaired
+        : DisconnectReason.Unknown,
+    );
+    return result;
+  }
+
+  /**
+   * По ответу `Unpaired` машина стирает чаты, поэтому его получает только та,
+   * которую отвязали. После отката базы сервер может не знать и привязанную.
+   */
+  private async explainMissing({
+    id,
+    nonce,
+    signature,
+  }: ConnectMachineParams): Promise<
+    typeof ConnectResult.Unpaired | typeof ConnectResult.Unknown
+  > {
+    const key = await this.machines.findUnpairedKey(id);
+
+    return key?.hasAuthenticated(id, nonce, signature)
+      ? ConnectResult.Unpaired
+      : ConnectResult.Unknown;
   }
 }

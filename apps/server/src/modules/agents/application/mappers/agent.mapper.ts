@@ -10,5 +10,7 @@ export const toAgentDto = (agent: Agent): AgentDto => ({
   description: agent.description,
   instructions: agent.instructions,
   avatar: toAvatarDto(agent.avatar),
+  permissionMode: agent.permissionMode,
+  folders: [...agent.folders],
   runtimeId: agent.runtimeId?.value ?? null,
 });

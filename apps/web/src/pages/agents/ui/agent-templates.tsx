@@ -17,10 +17,11 @@ import { useMessages } from '../../../shared/i18n';
 import { AgentAvatar } from '../../../shared/ui';
 import { AGENT_TEMPLATES } from '../model/agent-templates';
 
-type Template = Omit<CreateAgentDto, 'runtimeId'>;
+type TemplateField = 'name' | 'description' | 'instructions' | 'avatar';
+type Template = Pick<CreateAgentDto, TemplateField>;
 
 type Props = {
-  draft: Omit<UpdateAgentDto, 'runtimeId'>;
+  draft: Pick<UpdateAgentDto, TemplateField>;
   onSelect: (changes: Partial<Template>) => void;
 };
 

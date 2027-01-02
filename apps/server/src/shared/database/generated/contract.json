@@ -12,6 +12,10 @@
       "model": "Agent",
       "namespace": "agents"
     },
+    "agent_deletion": {
+      "model": "AgentDeletion",
+      "namespace": "agents"
+    },
     "avatar_image": {
       "model": "AvatarImage",
       "namespace": "agents"
@@ -26,6 +30,10 @@
     },
     "runtime": {
       "model": "Runtime",
+      "namespace": "machines"
+    },
+    "unpaired_machine": {
+      "model": "UnpairedMachine",
       "namespace": "machines"
     }
   },
@@ -56,6 +64,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "folders": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
                   "kind": "scalar"
                 }
               },
@@ -91,6 +106,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "permissionMode": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -163,6 +185,9 @@
                 "description": {
                   "column": "description"
                 },
+                "folders": {
+                  "column": "folders"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -178,12 +203,73 @@
                 "ownerId": {
                   "column": "ownerId"
                 },
+                "permissionMode": {
+                  "column": "permissionMode"
+                },
                 "runtimeId": {
                   "column": "runtimeId"
                 }
               },
               "namespaceId": "agents",
               "table": "agent"
+            }
+          },
+          "AgentDeletion": {
+            "fields": {
+              "agentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "folders": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "machineId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "machine": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "machineId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Machine",
+                  "namespace": "machines"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "agentId": {
+                  "column": "agentId"
+                },
+                "folders": {
+                  "column": "folders"
+                },
+                "machineId": {
+                  "column": "machineId"
+                }
+              },
+              "namespaceId": "agents",
+              "table": "agent_deletion"
             }
           },
           "AvatarImage": {
@@ -619,6 +705,50 @@
               "namespaceId": "machines",
               "table": "runtime"
             }
+          },
+          "UnpairedMachine": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "unpairedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "publicKey": {
+                  "column": "publicKey"
+                },
+                "unpairedAt": {
+                  "column": "unpairedAt"
+                }
+              },
+              "namespaceId": "machines",
+              "table": "unpaired_machine"
+            }
           }
         }
       }
@@ -653,6 +783,15 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "folders": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "nullable": false
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -676,6 +815,15 @@
                 "ownerId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "permissionMode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ask"
+                  },
                   "nullable": false
                 },
                 "runtimeId": {
@@ -757,6 +905,68 @@
                   ]
                 }
               ]
+            },
+            "agent_deletion": {
+              "columns": {
+                "agentId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "folders": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "nullable": false
+                },
+                "machineId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "agent_deletion_machineId_idx_285fc70b"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "machineId"
+                    ],
+                    "namespaceId": "agents",
+                    "tableName": "agent_deletion"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "machines",
+                    "tableName": "machine"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "machineId"
+                  ],
+                  "name": "agent_deletion_machineId_idx_285fc70b",
+                  "prefix": "agent_deletion_machineId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "agentId",
+                  "machineId"
+                ]
+              },
+              "uniques": []
             },
             "avatar_image": {
               "columns": {
@@ -1126,6 +1336,40 @@
                   ]
                 }
               ]
+            },
+            "unpaired_machine": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "publicKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "unpairedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           }
         },
@@ -1140,7 +1384,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e9e17e8459a8308ff79937fbc05396ff1c6b6b3afdd1a16b7653f00b61d05039"
+    "storageHash": "2cb49cea9fffb5ab8971830f8e84719360126c4ee4bc7385e25133a5a7ee1b53"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

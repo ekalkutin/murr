@@ -36,6 +36,7 @@ import {
 } from '../../application/ports/index.js';
 import type { Machine } from '../../domain/entities/index.js';
 import { ConnectionLost } from '../connection/connection-lost.exception.js';
+import { MachineUnknown } from '../connection/machine-unknown.exception.js';
 import { reconnect } from '../connection/reconnect.js';
 import { ServerSocket } from '../connection/server-socket.js';
 import { webSocketUrl } from '../connection/server-url.js';
@@ -99,7 +100,9 @@ export class ServerConnectionImpl extends ServerConnection {
     }).pipe(
       timeout(UNPAIR_TIMEOUT_MS),
       catchError((error: unknown) => {
-        if (error instanceof MachineUnpaired) return EMPTY;
+        const isGone =
+          error instanceof MachineUnpaired || error instanceof MachineUnknown;
+        if (isGone) return EMPTY;
         throw error;
       }),
     );
@@ -156,6 +159,8 @@ export class ServerConnectionImpl extends ServerConnection {
         return onAuthenticated(socket);
       // Команды слушает receiveRuntimeUpdates().
       case ServerEvent.UpdateRuntime:
+      // Агентов daemon пока не запускает.
+      case ServerEvent.Agents:
       case ServerEvent.Pong:
         return EMPTY;
     }

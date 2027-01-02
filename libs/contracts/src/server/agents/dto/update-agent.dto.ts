@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { agentAvatarSchema, newAgentAvatarSchema } from './agent-avatar.dto.ts';
 import { createAgentSchema } from './create-agent.dto.ts';
 
+/** Without `permissionMode` or `folders` the agent keeps what it has. */
 export const updateAgentSchema = createAgentSchema.extend({
   /** An `imageId` keeps the image the agent already has. */
   avatar: z.union([newAgentAvatarSchema, agentAvatarSchema]),
