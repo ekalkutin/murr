@@ -85,6 +85,32 @@ it('uses the app of the user', async () => {
   await vi.waitFor(() => expect(service.revocations).toBe(1));
 });
 
+it('asks Google for a sign-in that can be renewed', async () => {
+  Object.assign(service.settings, { isLikeGoogle: true, lifetimeSeconds: 0.5 });
+  service.clients.set('mine', { client_secret: 'app-secret' });
+  mcp = openMcp(directory, { googleOrigin: service.origin });
+  save({ app: { clientId: 'mine', clientSecret: 'app-secret' } });
+
+  for (const round of [1, 2]) {
+    await signIn();
+    const { accessToken, refreshToken } = current()!;
+    expect(refreshToken).not.toBeNull();
+    await vi.waitFor(async () => {
+      await mcp.connections.check(mcp.servers.find(serverId)!);
+      expect(service.renewals).toBe(round);
+    });
+    expect(current()).toMatchObject({ refreshToken });
+    expect(current()!.accessToken).not.toBe(accessToken);
+  }
+});
+
+it('sends the parameters of Google to nobody else', async () => {
+  service.settings.isLikeGoogle = true;
+  const query = new URL(await start()).searchParams;
+  expect(query.has('access_type')).toBe(false);
+  expect(query.has('prompt')).toBe(false);
+});
+
 it('says why it cannot start', async () => {
   const { settings } = service;
   settings.registrationStatus = 400;
@@ -159,7 +185,7 @@ it('waits for the browser on the machine itself', async () => {
   await new Promise((resolve) => probe.close(resolve));
   const origin = `http://127.0.0.1:${port}`;
 
-  mcp = openMcp(directory, new URL(`${origin}/callback`));
+  mcp = openMcp(directory, { returnUrl: new URL(`${origin}/callback`) });
   const url = await mcp.signIns.start({
     serverId,
     return: { to: 'loopback' },

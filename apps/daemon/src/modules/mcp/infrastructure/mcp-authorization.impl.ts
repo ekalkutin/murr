@@ -35,6 +35,7 @@ const TIMEOUT_MS = 30_000;
 const EARLY_RENEWAL_MAX_MS = 60_000;
 const TOO_MANY_REQUESTS = 429;
 const OFFLINE_ACCESS = 'offline_access';
+const GOOGLE_SIGN_IN_ORIGIN = 'https://accounts.google.com';
 /** С ним вход чаще живёт дольше, чем один токен. */
 const GRANT_TYPES = ['authorization_code', 'refresh_token'];
 
@@ -47,6 +48,10 @@ type Service = Readonly<{
 
 export class McpAuthorizationImpl extends McpAuthorization {
   private readonly logger = new Logger('MCP');
+
+  constructor(private readonly googleOrigin = GOOGLE_SIGN_IN_ORIGIN) {
+    super();
+  }
 
   public override async start(
     options: StartSignInOptions,
@@ -70,6 +75,8 @@ export class McpAuthorizationImpl extends McpAuthorization {
           resource: resource ?? undefined,
         },
       );
+      if (authorizationUrl.origin === this.googleOrigin)
+        askGoogleForRenewal(authorizationUrl);
       return {
         url: authorizationUrl.href,
         finish: (code, issuer) =>
@@ -267,6 +274,15 @@ const fetchFor =
       throw new Error('the service has an address without HTTPS');
     return request(input, init);
   };
+
+/**
+ * `offline_access` у Google нет, вместо него параметр. А без `prompt` токен для
+ * продления он даёт только при первом входе, и повторный прожил бы час.
+ */
+const askGoogleForRenewal = ({ searchParams }: URL): void => {
+  searchParams.set('access_type', 'offline');
+  searchParams.set('prompt', 'consent');
+};
 
 const appOf = ({ app }: McpUrlConnection): Client | null =>
   app && {

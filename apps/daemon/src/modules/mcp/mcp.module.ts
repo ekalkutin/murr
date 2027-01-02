@@ -30,7 +30,10 @@ import { ReturnListenerImpl } from './infrastructure/return-listener.impl.js';
     McpProxy,
     AgentConnections,
     { provide: McpConnections, useClass: McpConnectionsImpl },
-    { provide: McpAuthorization, useClass: McpAuthorizationImpl },
+    {
+      provide: McpAuthorization,
+      useFactory: () => new McpAuthorizationImpl(),
+    },
     { provide: ReturnListener, useFactory: () => new ReturnListenerImpl() },
     {
       provide: McpServersStore,

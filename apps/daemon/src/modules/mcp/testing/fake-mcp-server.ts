@@ -15,9 +15,14 @@ type Answer = Readonly<{
   headers?: Record<string, string>;
 }>;
 
-type Grant = { isActive: boolean };
+type Grant = { isActive: boolean; isRenewable: boolean };
 type Token = { grant: Grant; clientId: string };
-type Code = { challenge: string; clientId: string; redirectUri: string };
+type Code = {
+  challenge: string;
+  clientId: string;
+  redirectUri: string;
+  isRenewable: boolean;
+};
 
 const TOOLS = [
   {
@@ -59,6 +64,11 @@ export class FakeMcpServer {
     registrationStatus: 201,
     hasRegistration: true,
     hasPkce: true,
+    /**
+     * Токен для продления не меняется, и даёт его сервис только по
+     * `access_type=offline`, а со второго раза — ещё и по `prompt=consent`.
+     */
+    isLikeGoogle: false,
     /** Вместо ответов на запросы MCP. */
     answer: null as Answer | null,
   };
@@ -69,6 +79,7 @@ export class FakeMcpServer {
   /** Сервис входа отвечает только после этого. */
   public serviceIsReady: Promise<void> = Promise.resolve();
   private readonly grants = new Set<Grant>();
+  private readonly knownClients = new Set<string>();
   private readonly codes = new Map<string, Code>();
   private readonly accessTokens = new Map<string, Token & { until: number }>();
   private readonly refreshTokens = new Map<
@@ -109,9 +120,17 @@ export class FakeMcpServer {
   public allow(signInUrl: string, code: string = randomUUID()): URL {
     const query = new URL(signInUrl).searchParams;
     const redirectUri = query.get('redirect_uri')!;
+    const clientId = query.get('client_id')!;
+    const isRenewable =
+      !this.settings.isLikeGoogle ||
+      (query.get('access_type') === 'offline' &&
+        (!this.knownClients.has(clientId) ||
+          query.get('prompt') === 'consent'));
+    this.knownClients.add(clientId);
     this.codes.set(code, {
       redirectUri,
-      clientId: query.get('client_id')!,
+      clientId,
+      isRenewable,
       challenge: query.get('code_challenge')!,
     });
     const url = new URL(redirectUri);
@@ -170,7 +189,9 @@ export class FakeMcpServer {
               'none',
               'client_secret_basic',
             ],
-            scopes_supported: ['orders', 'offline_access'],
+            scopes_supported: settings.isLikeGoogle
+              ? ['orders']
+              : ['orders', 'offline_access'],
             authorization_response_iss_parameter_supported: true,
           },
         };
@@ -217,8 +238,9 @@ export class FakeMcpServer {
         token.grant.isActive = false;
       }
       if (!token?.grant.isActive) return refused;
-      token.isUsed = true;
       this.renewals++;
+      if (this.settings.isLikeGoogle) return this.issue(token, false);
+      token.isUsed = true;
       return this.issue(token);
     }
 
@@ -234,18 +256,23 @@ export class FakeMcpServer {
       form.get('resource') !== this.url
     )
       return refused;
-    const grant = { isActive: true };
+    const { isRenewable } = code;
+    const grant = { isActive: true, isRenewable };
     this.grants.add(grant);
     return this.issue({ grant, clientId });
   }
 
-  private issue({ grant, clientId }: Token): Answer {
+  private issue(
+    { grant, clientId }: Token,
+    canRenew = grant.isRenewable,
+  ): Answer {
     const { lifetimeSeconds } = this.settings;
     const access = `access-${randomUUID()}`;
-    const refresh = `refresh-${randomUUID()}`;
+    const refresh = canRenew ? `refresh-${randomUUID()}` : undefined;
     const until = Date.now() + lifetimeSeconds * 1000;
     this.accessTokens.set(access, { grant, clientId, until });
-    this.refreshTokens.set(refresh, { grant, clientId, isUsed: false });
+    if (refresh)
+      this.refreshTokens.set(refresh, { grant, clientId, isUsed: false });
     return {
       status: 200,
       body: {

@@ -16,10 +16,13 @@ export const MACHINE_ID = '5b0c9f0e-7f57-4f0c-8a53-6f1f8a3c9d21';
 export const WEB = { to: 'web', origin: 'https://murr.example.com' } as const;
 
 /** Модуль целиком, с файлом в `directory`. */
-export const openMcp = (directory: string, returnUrl?: URL) => {
+export const openMcp = (
+  directory: string,
+  { returnUrl, googleOrigin }: { returnUrl?: URL; googleOrigin?: string } = {},
+) => {
   const executables = new Executables(async () => process.env.PATH ?? '');
   const servers = new McpServers(new McpServersStoreImpl(directory));
-  const authorization = new McpAuthorizationImpl();
+  const authorization = new McpAuthorizationImpl(googleOrigin);
   const tokens = new McpTokens(servers, authorization);
   const upstream = new McpUpstream(servers, tokens);
   const proxy = new McpProxy(servers, upstream);
