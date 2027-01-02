@@ -184,6 +184,7 @@ describe('events', () => {
           action,
           approval,
           questionForm,
+          { ...item, kind: 'session-lost' },
           { ...questionForm, status: 'answered', answers },
         ],
         runs: [run],

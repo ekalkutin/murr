@@ -108,8 +108,8 @@ const addChat = (database: DatabaseSync) =>
       VALUES ('chat', 'agent', 'Title', 'now', 'now');
     INSERT INTO run (id, chat_id, position, status, started_at)
       VALUES ('run', 'chat', 0, 'completed', 'now');
-    INSERT INTO item (id, chat_id, run_id, position, kind, status, created_at)
-      VALUES ('item', 'chat', 'run', 1, 'action', 'completed', 'now');
+    INSERT INTO item (id, chat_id, run_id, position, kind, created_at)
+      VALUES ('item', 'chat', 'run', 1, 'action', 'now');
   `);
 const REBUILD_CHAT = `
   CREATE TABLE new_chat AS SELECT * FROM chat;

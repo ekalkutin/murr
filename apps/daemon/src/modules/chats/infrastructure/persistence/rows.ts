@@ -23,7 +23,7 @@ export type Row = Record<string, SQLOutputValue>;
 
 /** Поля, которые есть не у каждого вида записи. */
 type ItemFields = Readonly<{
-  status: string;
+  status: string | null;
   author: string | null;
   text: string | null;
   title: string | null;
@@ -34,7 +34,8 @@ type ItemFields = Readonly<{
   answers: string | null;
 }>;
 
-const NO_FIELDS = {
+const NO_FIELDS: ItemFields = {
+  status: null,
   author: null,
   text: null,
   title: null,
@@ -134,6 +135,8 @@ export const toItem = (row: Row): ChatItemDto => {
           }
         : { ...form, status };
     }
+    case ChatItemKind.SessionLost:
+      return { ...item, kind };
   }
 };
 
@@ -164,5 +167,7 @@ export const toItemFields = (item: NewChatItem | ChatItemDto): ItemFields => {
         questions: JSON.stringify(item.questions),
         answers: 'answers' in item ? JSON.stringify(item.answers) : null,
       };
+    case ChatItemKind.SessionLost:
+      return NO_FIELDS;
   }
 };

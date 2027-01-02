@@ -65,6 +65,7 @@ export const isOpenItem = (item: ChatItemDto): item is OpenItem => {
     case ChatItemKind.Approval:
       return item.status === ApprovalStatus.Pending;
     case ChatItemKind.QuestionForm:
+    case ChatItemKind.SessionLost:
       return false;
   }
 };

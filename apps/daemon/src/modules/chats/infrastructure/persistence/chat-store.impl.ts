@@ -86,6 +86,7 @@ const affectsChat = (item: NewChatItem | ChatItemDto): boolean => {
     case ChatItemKind.QuestionForm:
       return true;
     case ChatItemKind.Action:
+    case ChatItemKind.SessionLost:
       return false;
   }
 };
@@ -410,7 +411,25 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public saveRuntimeSessionId(chatId: string, id: string): void {
-    this.run('UPDATE chat SET runtime_session_id = ? WHERE id = ?', id, chatId);
+    this.run(
+      'UPDATE chat SET runtime_session_id = ?, needs_digest = 0 WHERE id = ?',
+      id,
+      chatId,
+    );
+  }
+
+  public forgetRuntimeSession(chatId: string): void {
+    this.run(
+      'UPDATE chat SET runtime_session_id = NULL, needs_digest = 1 WHERE id = ?',
+      chatId,
+    );
+  }
+
+  public needsDigest(chatId: string): boolean {
+    return !!this.get(
+      'SELECT 1 FROM chat WHERE id = ? AND needs_digest = 1',
+      chatId,
+    );
   }
 
   public findAnswer(commandId: string): CommandAnswer | null {

@@ -21,6 +21,7 @@ import {
 import {
   AgentEventType,
   ChatsNotSaved,
+  RuntimeSessionNotFound,
   type AgentEvent,
 } from './application/ports/index.js';
 import { ChatsOfAnotherMachine } from './infrastructure/index.js';
@@ -376,6 +377,77 @@ it('still asks to continue the work after the daemon has crashed twice', async (
   ]);
 });
 
+const loseSession = () => {
+  daemon.runtime.openWith = async (session) => {
+    if (daemon.runtime.opened.at(-1)?.sessionId)
+      throw new RuntimeSessionNotFound('not found');
+    daemon.runtime.sessions.push(session);
+    return session;
+  };
+};
+
+it('goes on in a new session with a digest when the runtime lost the old one', async () => {
+  const chatId = await createChat();
+  reply('Fixed');
+  requestApproval();
+  say(chatId, 'Delete the branch');
+  restart();
+  expect(textsOf(chatId).at(-1)).toEqual([
+    'Delete the branch',
+    MessageDelivery.Undelivered,
+  ]);
+
+  loseSession();
+  say(chatId, 'And the tests');
+  await wait();
+
+  const [sent] = daemon.runtime.session.sent;
+  expect(daemon.runtime.session.sent).toHaveLength(1);
+  expect(sent).toMatch(/User: Fix the build\nYou: Fixed\n[^]*And the tests$/);
+  expect(sent).not.toContain('Delete the branch');
+  expect(itemsOf(chatId).slice(-2)).toMatchObject([
+    { text: 'And the tests', delivery: MessageDelivery.Delivered },
+    { kind: ChatItemKind.SessionLost, runId: runOf(chatId).id },
+  ]);
+  expect(client.of(ChatEvent.ItemChanged)).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        item: expect.objectContaining({ kind: ChatItemKind.SessionLost }),
+      }),
+    }),
+  );
+
+  say(chatId, 'Thanks');
+  await wait();
+  expect(daemon.runtime.session.sent.at(-1)).toBe('Thanks');
+});
+
+it('passes the digest again when the first attempt in a new session fails', async () => {
+  const chatId = await createChat();
+  restart();
+  daemon.runtime.openWith = async (session) => {
+    if (daemon.runtime.opened.at(-1)?.sessionId)
+      throw new RuntimeSessionNotFound('not found');
+    session.send = () => Promise.reject(new Error('crashed'));
+    return session;
+  };
+  say(chatId, 'Delete the branch');
+  await wait();
+  expect(textsOf(chatId).at(-1)?.[1]).toBe(MessageDelivery.Unknown);
+
+  daemon.runtime.openWith = null;
+  say(chatId, 'And the tests');
+  await wait();
+
+  expect(daemon.runtime.opened.at(-1)?.sessionId).toBeNull();
+  const [sent] = daemon.runtime.session.sent;
+  expect(sent).toContain('User: Fix the build');
+  expect(sent).not.toContain('Delete the branch');
+  expect(
+    itemsOf(chatId).filter(({ kind }) => kind === ChatItemKind.SessionLost),
+  ).toHaveLength(1);
+});
+
 it('keeps the session when opening it fails for any other reason', async () => {
   const chatId = await createChat();
   daemon.runtime.session.events.error(new Error('crashed'));
@@ -394,6 +466,9 @@ it('keeps the session when opening it fails for any other reason', async () => {
     'native-1',
   ]);
   expect(daemon.runtime.session.sent.at(-1)).toBe('Again');
+  expect(itemsOf(chatId).map(({ kind }) => kind)).not.toContain(
+    ChatItemKind.SessionLost,
+  );
 });
 
 it('does not remember a session that has got nothing', async () => {

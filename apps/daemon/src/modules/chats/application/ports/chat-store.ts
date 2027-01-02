@@ -109,6 +109,10 @@ export abstract class ChatStore {
 
   public abstract findRuntimeSessionId(chatId: string): string | null;
   public abstract saveRuntimeSessionId(chatId: string, id: string): void;
+  /** Runtime потерял сессию: новой понадобится выдержка из чата. */
+  public abstract forgetRuntimeSession(chatId: string): void;
+  /** До тех пор, пока не сохранили id новой сессии. */
+  public abstract needsDigest(chatId: string): boolean;
 
   public abstract findAnswer(commandId: string): CommandAnswer | null;
   public abstract saveAnswer(commandId: string, answer: CommandAnswer): void;

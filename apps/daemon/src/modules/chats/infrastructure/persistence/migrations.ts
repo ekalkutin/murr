@@ -14,6 +14,8 @@ export const MIGRATIONS: readonly string[] = [
     agent_id TEXT NOT NULL,
     title TEXT NOT NULL,
     runtime_session_id TEXT,
+    -- Прошлая сессия пропала: новой нужно передать выдержку из чата.
+    needs_digest INTEGER NOT NULL DEFAULT 0,
     read_position INTEGER NOT NULL DEFAULT 0,
     -- Run и записи чата нумеруются вместе.
     next_position INTEGER NOT NULL DEFAULT 0,
@@ -42,8 +44,8 @@ export const MIGRATIONS: readonly string[] = [
     run_id TEXT NOT NULL REFERENCES run (id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
     kind TEXT NOT NULL,
-    -- У сообщения аккаунта здесь доставка.
-    status TEXT NOT NULL,
+    -- У сообщения аккаунта здесь доставка, у пропавшей сессии статуса нет.
+    status TEXT,
     is_sending INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     author TEXT,

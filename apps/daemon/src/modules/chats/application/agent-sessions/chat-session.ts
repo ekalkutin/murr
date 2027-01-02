@@ -17,9 +17,11 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { isWorking, type RunResult } from '../../domain/chat-rules.js';
+import { createHistoryDigest } from '../../domain/history-digest.js';
 import {
   AgentEventType,
   ChatsNotSaved,
+  RuntimeSessionNotFound,
   type AgentEvent,
   type AgentRuntime,
   type AgentSession,
@@ -35,6 +37,7 @@ const STOP_TIMEOUT_MS = 10_000;
 /** Больше, чем runtime даёт своим процессам, чтобы завершиться самим. */
 const CLOSE_TIMEOUT_MS = 10_000;
 const FORCED_CLOSE_TIMEOUT_MS = 2000;
+const DIGEST_ITEMS = 500;
 const CONTINUE_PROMPT =
   'Your work was interrupted. Check what is already done and continue.';
 
@@ -249,10 +252,32 @@ export class ChatSession {
     const agentId = store.findChat(chatId)?.agentId;
     if (!agentId) throw new Error(`Chat ${chatId} does not exist`);
 
-    return runtime.open({
-      agentId,
-      sessionId: store.findRuntimeSessionId(chatId),
-      signal: this.forcedEnd.signal,
+    const open = (sessionId: string | null) =>
+      runtime.open({ agentId, sessionId, signal: this.forcedEnd.signal });
+    const sessionId = store.findRuntimeSessionId(chatId);
+    try {
+      return await open(sessionId);
+    } catch (error) {
+      const isLost = sessionId && error instanceof RuntimeSessionNotFound;
+      if (!isLost || this.isClosed) throw error;
+    }
+
+    await this.unsaved.add(() => {
+      if (!this.isClosed) store.write(() => this.recordLostSession());
+    });
+    if (this.isClosed) throw new Error('The chat was closed');
+    return open(null);
+  }
+
+  private recordLostSession(): void {
+    const { chatId, store } = this.options;
+    store.forgetRuntimeSession(chatId);
+    store.addItem({
+      kind: ChatItemKind.SessionLost,
+      id: crypto.randomUUID(),
+      chatId,
+      runId: this.latestRun().id,
+      createdAt: new Date().toISOString(),
     });
   }
 
@@ -303,10 +328,11 @@ export class ChatSession {
     onPassed = () => {},
   ): Promise<void> {
     const { chatId, store } = this.options;
+    const digest = store.needsDigest(chatId) ? this.createDigest() : null;
 
     this.isPassing = true;
     try {
-      await session.send(text);
+      await session.send(digest ? `${digest}\n\n${text}` : text);
     } finally {
       this.isPassing = false;
     }
@@ -321,6 +347,18 @@ export class ChatSession {
       }),
     );
     if (this.stopsAfterPassing && !this.isClosed) await this.stop();
+  }
+
+  private createDigest(): string | null {
+    const { chatId, store } = this.options;
+    const items: ChatItemDto[] = [];
+    let hasMore = true;
+    while (hasMore && items.length < DIGEST_ITEMS) {
+      const page = store.listItems(chatId, items[0]?.position ?? null);
+      items.unshift(...page.items);
+      hasMore = page.hasMore;
+    }
+    return createHistoryDigest(items, hasMore);
   }
 
   /** Если runtime не останавливается сам, закрывает сессию. */
