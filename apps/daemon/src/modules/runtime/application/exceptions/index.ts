@@ -1,2 +1,2 @@
-export { RuntimeNotInstalledException } from './runtime-not-installed.exception.js';
+export { RuntimeNotReadyException } from './runtime-not-ready.exception.js';
 export { RuntimeSessionFailedException } from './runtime-session-failed.exception.js';

@@ -1,4 +1,6 @@
-import { RuntimeNotInstalledException } from '../../application/exceptions/index.js';
+import { RuntimeStatus } from '@murr/contracts/server/machines';
+
+import { RuntimeNotReadyException } from '../../application/exceptions/index.js';
 import {
   RuntimeLauncher,
   type OpenRuntimeSessionOptions,
@@ -29,7 +31,8 @@ export abstract class AcpLauncher extends RuntimeLauncher {
     options: OpenRuntimeSessionOptions,
   ): Promise<RuntimeSession> {
     const cli = await this.executables.find(this.command);
-    if (!cli) throw new RuntimeNotInstalledException(this.kind);
+    if (!cli)
+      throw new RuntimeNotReadyException(this.kind, RuntimeStatus.NotInstalled);
 
     const adapterPath = await this.adapters.provide(this.adapter);
     const adapterProcess = new AdapterProcess(adapterPath, {

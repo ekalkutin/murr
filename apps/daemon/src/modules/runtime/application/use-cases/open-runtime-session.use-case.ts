@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { RuntimeKind } from '@murr/contracts/server/machines';
-
 import {
+  RuntimeStatus,
+  type RuntimeKind,
+} from '@murr/contracts/server/machines';
+
+import { RuntimeNotReadyException } from '../exceptions/index.js';
+import {
+  RUNTIME_DETECTORS,
   RUNTIME_LAUNCHERS,
   type OpenRuntimeSessionOptions,
+  type RuntimeDetector,
   type RuntimeLauncher,
   type RuntimeSession,
 } from '../ports/index.js';
@@ -12,6 +18,8 @@ import {
 @Injectable()
 export class OpenRuntimeSessionUseCase {
   constructor(
+    @Inject(RUNTIME_DETECTORS)
+    private readonly detectors: RuntimeDetector[],
     @Inject(RUNTIME_LAUNCHERS)
     private readonly launchers: RuntimeLauncher[],
   ) {}
@@ -20,9 +28,25 @@ export class OpenRuntimeSessionUseCase {
     kind: RuntimeKind,
     options: OpenRuntimeSessionOptions,
   ): Promise<RuntimeSession> {
+    const detector = this.detectors.find((item) => item.kind === kind);
     const launcher = this.launchers.find((item) => item.kind === kind);
-    if (!launcher) throw new Error(`No launcher for ${kind}`);
+    if (!detector || !launcher) throw new Error(`Nothing can open ${kind}`);
+
+    // Последняя проверка могла устареть: из runtime выходят и в терминале.
+    const status = await this.check(detector);
+    if (status !== RuntimeStatus.Ready)
+      throw new RuntimeNotReadyException(kind, status);
 
     return launcher.open(options);
+  }
+
+  private async check(detector: RuntimeDetector): Promise<RuntimeStatus> {
+    try {
+      return (await detector.detect()).status;
+    } catch (cause) {
+      throw new RuntimeNotReadyException(detector.kind, RuntimeStatus.Failed, {
+        cause,
+      });
+    }
   }
 }
