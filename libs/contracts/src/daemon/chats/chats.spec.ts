@@ -87,6 +87,8 @@ describe('commands', () => {
     ['load-items', { chatId: id, beforePosition: null }],
     ['create-chat', { chatId: id, agentId: id, message }],
     ['send-message', { chatId: id, message }],
+    ['resend-message', { messageId: id, delivery: 'undelivered' }],
+    ['resend-message', { messageId: id, delivery: 'unknown' }],
     ['stop-run', { runId: id }],
     ['continue-run', { runId: id }],
     ['answer-approval', { approvalId: id, optionId: 'yes' }],
@@ -106,6 +108,19 @@ describe('commands', () => {
 
     expect(chatCommandSchema.safeParse(command).success).toBe(false);
   });
+
+  it.each(['pending', 'delivered'])(
+    'does not send a %s message again',
+    (delivery) => {
+      const command = {
+        id,
+        command: 'resend-message',
+        data: { messageId: id, delivery },
+      };
+
+      expect(chatCommandSchema.safeParse(command).success).toBe(false);
+    },
+  );
 
   it('keeps the text of a message as it was written', () => {
     const text = '    indented\n';

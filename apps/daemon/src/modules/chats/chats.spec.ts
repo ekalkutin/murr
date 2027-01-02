@@ -836,6 +836,208 @@ it('passes a message once when the user sends it again after a failure', async (
   ]);
 });
 
+const resend = (
+  messageId: string,
+  delivery:
+    | typeof MessageDelivery.Undelivered
+    | typeof MessageDelivery.Unknown = MessageDelivery.Undelivered,
+  id?: string,
+) =>
+  client.send(
+    { command: ChatCommand.ResendMessage, data: { messageId, delivery } },
+    id,
+  );
+/** Чат, первое сообщение которого не дошло, а run закончился ошибкой. */
+const createUndelivered = async () => {
+  daemon.runtime.openWith = () => Promise.reject(new Error('Signed out'));
+  const chatId = await createChat();
+  daemon.runtime.openWith = null;
+  return { chatId, messageId: itemsOf(chatId)[0]!.id };
+};
+const stopRun = (chatId: string) => {
+  client.send({
+    command: ChatCommand.StopRun,
+    data: { runId: runOf(chatId).id },
+  });
+  emit({
+    type: AgentEventType.RunFinished,
+    result: { status: RunStatus.Cancelled },
+  });
+};
+
+it('sends an undelivered message again once, even if the command repeats', async () => {
+  const { chatId, messageId } = await createUndelivered();
+  const failed = runOf(chatId).id;
+  const commandId = crypto.randomUUID();
+
+  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
+  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
+  expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
+  await settle();
+  expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
+
+  expect(runOf(chatId).id).not.toBe(failed);
+  expect(itemsOf(chatId)).toMatchObject([
+    {
+      id: messageId,
+      runId: runOf(chatId).id,
+      delivery: MessageDelivery.Delivered,
+    },
+  ]);
+  expect(daemon.runtime.session.sent).toEqual(['Fix the build']);
+
+  const { session } = daemon.runtime;
+  restart();
+  client = daemon.openClient();
+  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
+  await settle();
+  expect(daemon.runtime.sessions).toEqual([]);
+  expect(session.sent).toHaveLength(1);
+});
+
+it.each([
+  ['in the current run', false],
+  ['in a new run', true],
+])(
+  'sends a message again after a later run has started, %s',
+  async (_, isFinished) => {
+    const { chatId, messageId } = await createUndelivered();
+    client.send(messageTo(chatId, 'And the tests'));
+    await settle();
+    const later = runOf(chatId).id;
+    expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+    if (isFinished) finish();
+
+    expect(resend(messageId)).toBeNull();
+    await settle();
+
+    expect(daemon.runtime.session.sent).toEqual([
+      'And the tests',
+      'Fix the build',
+    ]);
+    expect(runOf(chatId).id === later).toBe(!isFinished);
+    expect(itemsOf(chatId)[0]).toMatchObject({
+      id: messageId,
+      runId: runOf(chatId).id,
+    });
+  },
+);
+
+it('sends a message again after its run was cancelled', async () => {
+  const chatId = await createChat();
+  requestApproval();
+  client.send(messageTo(chatId, 'And the tests'));
+  stopRun(chatId);
+  await settle();
+  const cancelled = runOf(chatId);
+  expect(cancelled.status).toBe(RunStatus.Cancelled);
+
+  expect(resend(itemsOf(chatId).at(-1)!.id)).toBeNull();
+  await settle();
+
+  expect(runOf(chatId).id).not.toBe(cancelled.id);
+  expect(daemon.runtime.session.sent).toEqual([
+    'Fix the build',
+    'And the tests',
+  ]);
+});
+
+it('holds a message sent again until the approval is answered', async () => {
+  const { chatId, messageId } = await createUndelivered();
+  client.send(messageTo(chatId, 'And the tests'));
+  await settle();
+  requestApproval();
+
+  expect(resend(messageId)).toBeNull();
+  await settle();
+  expect(deliveriesIn(chatId)[0]).toEqual([
+    'Fix the build',
+    MessageDelivery.Pending,
+  ]);
+  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+
+  client.send({
+    command: ChatCommand.AnswerApproval,
+    data: { approvalId: approvalIn(chatId).id, optionId: 'yes' },
+  });
+  await settle();
+  expect(daemon.runtime.session.received).toEqual([
+    'And the tests',
+    ['native-approval', 'yes'],
+    'Fix the build',
+  ]);
+});
+
+it('does not pass a message sent again once more when the run is continued', async () => {
+  const { chatId, messageId } = await createUndelivered();
+  resend(messageId);
+  await settle();
+  restart();
+  client = daemon.openClient();
+
+  expect(continueRun(chatId)).toBeNull();
+  await settle();
+
+  expect(daemon.runtime.session.sent).toEqual([
+    expect.stringContaining('interrupted'),
+  ]);
+});
+
+it('passes a message once when sending it again did not reach the agent', async () => {
+  const { chatId, messageId } = await createUndelivered();
+  daemon.runtime.openWith = () => Promise.reject(new Error('Signed out'));
+  resend(messageId);
+  await settle();
+  expect(deliveriesIn(chatId)).toEqual([
+    ['Fix the build', MessageDelivery.Undelivered],
+  ]);
+
+  daemon.runtime.openWith = null;
+  expect(continueRun(chatId)).toBeNull();
+  await settle();
+  expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
+  expect(daemon.runtime.session.sent).toEqual(['Fix the build']);
+});
+
+it('sends an unknown message again only if the user knows it may have arrived', async () => {
+  const chatId = await createChat();
+  daemon.runtime.session.send = () => Promise.reject(new Error('closed'));
+  client.send(messageTo(chatId, 'And the tests'));
+  await settle();
+  const messageId = itemsOf(chatId).at(-1)!.id;
+
+  expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
+  expect(resend(messageId, MessageDelivery.Unknown)).toBeNull();
+  await settle();
+
+  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+});
+
+it('skips open questions before it sends a message again', async () => {
+  const { chatId, messageId } = await createUndelivered();
+  client.send(messageTo(chatId, 'And the tests'));
+  await settle();
+  askQuestions();
+
+  resend(messageId);
+  await settle();
+
+  expect(formIn(chatId)).toMatchObject({ status: QuestionFormStatus.Skipped });
+  expect(daemon.runtime.session.received).toEqual([
+    'And the tests',
+    ['native-form', null],
+    'Fix the build',
+  ]);
+});
+
+it('sends again only messages of the account', async () => {
+  const chatId = await createChat();
+  reply('Done');
+
+  for (const id of [itemsOf(chatId).at(-1)!.id, crypto.randomUUID()])
+    expect(resend(id)).toBe(ChatsErrorCode.MessageNotFound);
+});
+
 it('stops the agent, or the run alone while the session is opening', async () => {
   const stop = (chatId: string) =>
     client.send({

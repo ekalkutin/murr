@@ -28,12 +28,14 @@ export const MessageDelivery = {
   Pending: 'pending',
   Delivered: 'delivered',
   /**
-   * The agent has not got it. Only `continue-run` of its own run passes it again.
-   * Once another run has started or this one was cancelled, the user has to send
-   * the message anew.
+   * The agent has not got it. `continue-run` of its own run passes it again, and
+   * `resend-message` does at any time.
    */
   Undelivered: 'undelivered',
-  /** The daemon or the runtime stopped while passing it. It is not passed again. */
+  /**
+   * The daemon or the runtime stopped while passing it. Only `resend-message`
+   * passes it again.
+   */
   Unknown: 'unknown',
 } as const;
 export type MessageDelivery =

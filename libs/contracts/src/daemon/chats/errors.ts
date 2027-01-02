@@ -9,6 +9,9 @@ export const ChatsErrorCode = {
   IdTaken: 'ID_TAKEN',
   AgentNotFound: 'AGENT_NOT_FOUND',
   ChatNotFound: 'CHAT_NOT_FOUND',
+  MessageNotFound: 'MESSAGE_NOT_FOUND',
+  /** Its delivery is not what the user saw: another client may have sent it again. */
+  MessageDeliveryChanged: 'MESSAGE_DELIVERY_CHANGED',
   RunNotFound: 'RUN_NOT_FOUND',
   /** Only the latest run of a chat can be continued, if it failed or was interrupted. */
   RunNotContinuable: 'RUN_NOT_CONTINUABLE',

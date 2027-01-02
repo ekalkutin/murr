@@ -13,10 +13,12 @@ import {
   type AnswerApprovalDto,
   type AnswerQuestionsDto,
   type ChatCommandDto,
+  type ChatDto,
   type ContinueRunDto,
   type CreateChatDto,
   type MarkReadDto,
   type NewMessageDto,
+  type ResendMessageDto,
   type RunDto,
   type SendMessageDto,
   type StopRunDto,
@@ -79,6 +81,8 @@ export class ExecuteChatCommandUseCase {
         return this.createChat(command.data);
       case ChatCommand.SendMessage:
         return this.sendMessage(command.data);
+      case ChatCommand.ResendMessage:
+        return this.resendMessage(command.data);
       case ChatCommand.StopRun:
         return this.stopRun(command.data);
       case ChatCommand.ContinueRun:
@@ -104,7 +108,8 @@ export class ExecuteChatCommandUseCase {
       createdAt: new Date().toISOString(),
     });
     const run = this.store.addRun(chatId);
-    return this.addMessage(run, message);
+    this.addMessage(run, message);
+    return () => this.sessions.findOrCreate(chatId).deliver();
   }
 
   private sendMessage({ chatId, message }: SendMessageDto): Outcome {
@@ -112,17 +117,28 @@ export class ExecuteChatCommandUseCase {
     if (!chat) return ChatsErrorCode.ChatNotFound;
     if (this.store.findItem(message.id)) return ChatsErrorCode.IdTaken;
 
-    const { latestRun } = chat;
-    const run = isWorking(latestRun) ? latestRun : this.store.addRun(chatId);
-    // Написали вместо ответа: агент должен узнать об этом до сообщения.
-    const skipped = this.store.listPendingForms(chatId);
-    closeForms(this.store, skipped, QuestionFormStatus.Skipped);
-    const deliver = this.addMessage(run, message);
-    return () => {
-      const session = this.sessions.find(chatId);
-      for (const { id } of skipped) session?.answerQuestions(id, null);
-      deliver();
-    };
+    return this.passMessage(chat, (run) => this.addMessage(run, message));
+  }
+
+  private resendMessage({ messageId, delivery }: ResendMessageDto): Outcome {
+    const message = this.store.findItem(messageId);
+    if (
+      message?.kind !== ChatItemKind.Message ||
+      message.author !== MessageAuthor.Account
+    )
+      return ChatsErrorCode.MessageNotFound;
+    if (message.delivery !== delivery)
+      return ChatsErrorCode.MessageDeliveryChanged;
+
+    const chat = this.store.findChat(message.chatId);
+    if (!chat) return ChatsErrorCode.ChatNotFound;
+    return this.passMessage(chat, (run) =>
+      this.store.saveItem({
+        ...message,
+        runId: run.id,
+        delivery: MessageDelivery.Pending,
+      }),
+    );
   }
 
   private stopRun({ runId }: StopRunDto): Outcome {
@@ -223,10 +239,26 @@ export class ExecuteChatCommandUseCase {
     return () => {};
   }
 
+  private passMessage(
+    { id: chatId, latestRun }: ChatDto,
+    save: (run: RunDto) => void,
+  ): () => void {
+    // Написали вместо ответа: агент должен узнать об этом до сообщения.
+    const skipped = this.store.listPendingForms(chatId);
+    save(isWorking(latestRun) ? latestRun : this.store.addRun(chatId));
+    closeForms(this.store, skipped, QuestionFormStatus.Skipped);
+
+    return () => {
+      const session = this.sessions.findOrCreate(chatId);
+      for (const { id } of skipped) session.answerQuestions(id, null);
+      session.deliver();
+    };
+  }
+
   private addMessage(
     { id: runId, chatId }: RunDto,
     { id, text }: NewMessageDto,
-  ): () => void {
+  ): void {
     this.store.addItem({
       kind: ChatItemKind.Message,
       id,
@@ -237,6 +269,5 @@ export class ExecuteChatCommandUseCase {
       delivery: MessageDelivery.Pending,
       text,
     });
-    return () => this.sessions.findOrCreate(chatId).deliver();
   }
 }
