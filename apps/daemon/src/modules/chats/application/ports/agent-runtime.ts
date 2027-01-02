@@ -22,6 +22,7 @@ export const AgentEventType = {
   ApprovalClosed: 'approval-closed',
   QuestionsAsked: 'questions-asked',
   QuestionsClosed: 'questions-closed',
+  InstructionsForgotten: 'instructions-forgotten',
 } as const;
 
 /**
@@ -63,6 +64,8 @@ export type AgentEvent = Readonly<
     }
   /** Агенту ответ больше не нужен. */
   | { type: typeof AgentEventType.QuestionsClosed; formId: string }
+  /** `instructionsHash` изменился, сохраните его. */
+  | { type: typeof AgentEventType.InstructionsForgotten }
 >;
 
 export abstract class AgentSession {

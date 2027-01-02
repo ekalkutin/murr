@@ -370,6 +370,19 @@ it('reports a run once, even if its state is repeated', async () => {
   ]);
 });
 
+it('reports only a finished compaction of the history', async () => {
+  await open();
+  for (const status of ['in_progress', 'failed', 'completed'] as const)
+    await update({
+      sessionUpdate: 'compaction_update',
+      compactionId: 'compaction',
+      status,
+    });
+
+  await vi.waitFor(() => expect(events).not.toHaveLength(0));
+  expect(events).toEqual([{ type: RuntimeSessionEventType.HistoryCompacted }]);
+});
+
 it('reports the work in the background before the run ends', async () => {
   const background = [{ type: 'subagent' as const, sessionId: 'child' }];
   await open();

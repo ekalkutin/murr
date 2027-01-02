@@ -320,6 +320,11 @@ export class AcpSession extends RuntimeSession {
         messageId: update.messageId,
         text: textOf(update.content),
       });
+    else if (
+      SessionUpdate.isCompactionUpdate(update) &&
+      update.status === 'completed'
+    )
+      this.events.next({ type: RuntimeSessionEventType.HistoryCompacted });
   }
 
   /** ACP присылает снимки состояния, и один и тот же может прийти дважды. */

@@ -19,6 +19,7 @@ export const RuntimeSessionEventType = {
   QuestionsAsked: 'questions-asked',
   QuestionsClosed: 'questions-closed',
   BackgroundWork: 'background-work',
+  HistoryCompacted: 'history-compacted',
 } as const;
 
 export const RunResult = {
@@ -106,6 +107,8 @@ export type RuntimeSessionEvent = Readonly<
       type: typeof RuntimeSessionEventType.BackgroundWork;
       workIds: readonly string[];
     }
+  /** Runtime заменил переписку кратким пересказом: прежние сообщения могли пропасть. */
+  | { type: typeof RuntimeSessionEventType.HistoryCompacted }
 >;
 
 export abstract class RuntimeSession {
