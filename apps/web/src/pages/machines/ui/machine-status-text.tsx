@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import {
   MachineStatus,
@@ -28,19 +28,13 @@ export const MachineStatusText: React.FC<Props> = (props) => {
   if (updateStatus === MachineUpdateStatus.Updating) return t('updating');
   if (updateStatus === MachineUpdateStatus.Failed)
     return (
-      <React.Fragment>
-        <span className='text-destructive'>{t('updateFailed')}</span>
-        <CommandHint command={UPDATE_COMMAND} />
-      </React.Fragment>
+      <span className='text-destructive'>
+        <CommandHint command={UPDATE_COMMAND}>{t('updateFailed')}</CommandHint>
+      </span>
     );
   if (status === MachineStatus.Online) return t('online');
   if (lastSeenAt)
     return t('offlineSince', { moment: formatMoment(lastSeenAt, locale) });
 
-  return (
-    <React.Fragment>
-      {t('neverSeen')}
-      <CommandHint command={START_COMMAND} />
-    </React.Fragment>
-  );
+  return <CommandHint command={START_COMMAND}>{t('neverSeen')}</CommandHint>;
 };

@@ -47,7 +47,7 @@ export const MachineRow: React.FC<Props> = (props) => {
         <ItemTitle>
           <span className='font-medium'>{machine.name}</span>
         </ItemTitle>
-        <ItemDescription className='flex-wrap gap-x-2! gap-y-0! text-[13px]'>
+        <ItemDescription className='text-[13px]'>
           <MachineStatusText machine={machine} isStale={isStale} />
         </ItemDescription>
       </ItemContent>
