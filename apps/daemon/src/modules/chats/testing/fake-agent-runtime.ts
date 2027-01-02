@@ -20,6 +20,7 @@ export class FakeAgentSession extends AgentSession {
   public isFree = true;
   public lastActiveAt = 0;
   public isOutdated = false;
+  public instructionsHash: string | null = null;
   public isStopped = false;
   public isClosed = false;
 
@@ -54,7 +55,8 @@ export class FakeAgentSession extends AgentSession {
 }
 
 export class FakeAgentRuntime extends AgentRuntime {
-  public readonly opened: Omit<OpenSessionOptions, 'signal'>[] = [];
+  public readonly opened: Pick<OpenSessionOptions, 'agentId' | 'sessionId'>[] =
+    [];
   /** Последней сессии. */
   public signal: AbortSignal | null = null;
   public readonly sessions: FakeAgentSession[] = [];
@@ -78,6 +80,7 @@ export class FakeAgentRuntime extends AgentRuntime {
     const session = new FakeAgentSession(
       options.sessionId ?? `native-${this.sessions.length + 1}`,
     );
+    session.instructionsHash = options.instructionsHash;
     if (this.openWith) return this.openWith(session);
     this.sessions.push(session);
     return session;

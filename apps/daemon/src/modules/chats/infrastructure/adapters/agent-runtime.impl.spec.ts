@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -91,12 +91,30 @@ afterEach(() => {
   rmSync(project, { recursive: true });
 });
 
-const open = (sessionId: string | null = null) =>
+const open = (
+  sessionId: string | null = null,
+  instructionsHash: string | null = null,
+) =>
   runtime.open({
     agentId: agent.id,
     sessionId,
+    instructionsHash,
     signal: new AbortController().signal,
   });
+
+const inProject = (path: string) => join(project, path);
+
+/** Папка агента — `/work/app`, в фоне что-то осталось. */
+const openWithBackgroundWork = async () => {
+  const folder = inProject('/work/app');
+  mkdirSync(folder, { recursive: true });
+  agents.replace([{ ...agent, folders: [folder] }]);
+  const session = await open();
+  session.events.subscribe();
+  runtimeEvents.next(backgroundWork('server'));
+  expect(session.isOutdated).toBe(false);
+  return session;
+};
 
 it('opens a session in the folder of the agent with its settings', async () => {
   await open('previous');
@@ -145,6 +163,92 @@ it('is outdated once the settings have changed and the agent is free', async () 
 
   agents.replace([{ ...agent }]);
   expect(session.isOutdated).toBe(false);
+});
+
+it('sends changed instructions once, with the next message', async () => {
+  const session = await open();
+  const { instructionsHash } = session;
+  await session.send('Hi');
+  expect(sendToRuntime.mock.lastCall![0]).not.toContain('<murr-instructions>');
+
+  // Сессию с фоновой работой заново не открывают.
+  runtimeEvents.next(backgroundWork('server'));
+  agents.replace([{ ...agent, instructions: 'Be kind.' }]);
+  await session.send('/compact');
+  expect(sendToRuntime.mock.lastCall![0]).toBe('/compact');
+  sendToRuntime.mockRejectedValueOnce(new Error('closed'));
+  await expect(session.send('Lost')).rejects.toThrow('closed');
+  expect(session.instructionsHash).toBe(instructionsHash);
+
+  await session.send('Second');
+  const [text] = sendToRuntime.mock.lastCall!;
+  expect(text).toMatch(
+    /<murr-instructions>[^]*Kitty[^]*Be kind\.[^]*\n\nSecond$/,
+  );
+  expect(text).not.toContain('Be brief.');
+  expect(session.instructionsHash).not.toBe(instructionsHash);
+
+  await session.send('Third');
+  expect(sendToRuntime.mock.lastCall![0]).toBe('Third');
+});
+
+it('remembers which instructions a continued session has got', async () => {
+  const { instructionsHash } = await open();
+  const isSent = async (known: string | null) => {
+    const session = await open('previous', known);
+    await session.send('Hi');
+    return sendToRuntime.mock.lastCall![0].includes('<murr-instructions>');
+  };
+
+  expect(await isSent(instructionsHash)).toBe(false);
+  expect(await isSent(null)).toBe(true);
+  agents.replace([{ ...agent, instructions: '' }]);
+  expect(await isSent(instructionsHash)).toBe(true);
+});
+
+it.each([
+  ['its parent is left', ['/work'], false],
+  ['it is written in another way', ['/work/app/', '/other'], false],
+  ['only a name like it is left', ['/work/app2', '/work/ap'], true],
+  ['only a folder inside it is left', ['/work/app/src'], true],
+  ['another one is left', ['/other'], true],
+])('knows whether a folder is taken away: %s', async (_, folders, isLost) => {
+  const session = await openWithBackgroundWork();
+
+  agents.replace([{ ...agent, folders: folders.map(inProject) }]);
+
+  expect(session.isOutdated).toBe(isLost);
+});
+
+it('keeps the background work while the agent is missing from the list', async () => {
+  const session = await openWithBackgroundWork();
+
+  agents.replace([]);
+
+  expect(session.isOutdated).toBe(false);
+});
+
+it('is outdated without waiting for the background once a folder is taken away', async () => {
+  const session = await open();
+  session.events.subscribe();
+  await session.send('Start a server');
+  runtimeEvents.next(backgroundWork('server'));
+
+  agents.replace([{ ...agent, folders: ['/missing'] }]);
+  // Сообщение дополнит идущий run, обрывать его нельзя.
+  expect(session.isOutdated).toBe(false);
+
+  runtimeEvents.next(runFinished);
+  expect(session.isOutdated).toBe(true);
+
+  agents.replace([{ ...agent, folders: [...agent.folders, '/new'] }]);
+  expect(session.isOutdated).toBe(false);
+  // Эта папка агенту и так не досталась.
+  agents.replace([{ ...agent, folders: [project] }]);
+  expect(session.isOutdated).toBe(false);
+
+  runtimeEvents.next(backgroundWork());
+  expect(session.isOutdated).toBe(true);
 });
 
 it('remembers when the work in the background ended', async () => {

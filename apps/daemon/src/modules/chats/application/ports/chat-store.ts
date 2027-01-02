@@ -13,6 +13,8 @@ import type {
 
 import type { OpenItem, UnansweredForm } from '../../domain/chat-rules.js';
 
+import type { AgentSession } from './agent-runtime.js';
+
 export type ChatStoreEvent = Extract<
   ChatEventDto,
   {
@@ -58,6 +60,8 @@ export type CommandAnswer = Readonly<{
   /** `null` — команда выполнена. */
   rejection: ChatsErrorCode | null;
 }>;
+
+export type SavedSession = Pick<AgentSession, 'id' | 'instructionsHash'>;
 
 /** Менять данные можно только внутри `write()`. */
 export abstract class ChatStore {
@@ -122,8 +126,11 @@ export abstract class ChatStore {
   /** После падения по этой отметке видно, что сообщение могло дойти. */
   public abstract markSending(messageId: string): void;
 
-  public abstract findRuntimeSessionId(chatId: string): string | null;
-  public abstract saveRuntimeSessionId(chatId: string, id: string): void;
+  public abstract findRuntimeSession(chatId: string): SavedSession | null;
+  public abstract saveRuntimeSession(
+    chatId: string,
+    session: SavedSession,
+  ): void;
   /** Runtime потерял сессию: новой понадобится выдержка из чата. */
   public abstract forgetRuntimeSession(chatId: string): void;
   /** До тех пор, пока не сохранили id новой сессии. */

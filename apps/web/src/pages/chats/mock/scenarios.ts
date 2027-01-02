@@ -25,6 +25,7 @@ export const Scenario = {
   UnknownDelivery: 'unknown-delivery',
   SessionLost: 'session-lost',
   PermissionsTightened: 'permissions-tightened',
+  FolderTaken: 'folder-taken',
   Parallel: 'parallel',
   Offline: 'offline',
   ConnectionLost: 'connection-lost',
@@ -458,6 +459,18 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       null,
       RunFailureCode.PermissionsTightened,
     );
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.FolderTaken]: () => {
+    const chat = migrationChat(20);
+    chat.agentMessage('Колонка готова, сервер работает в фоне.');
+    chat.setRunStatus(RunStatus.Completed);
+    chat.startRun();
+    chat.accountMessage('Теперь обнови описание.');
+    chat.workStopped();
+    chat.agentMessage('Обновил. Сервер придётся запустить ещё раз.');
+    chat.setRunStatus(RunStatus.Completed);
     chat.markRead();
     return withChat(chat);
   },

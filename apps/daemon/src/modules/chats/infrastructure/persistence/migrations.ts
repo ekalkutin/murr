@@ -91,4 +91,8 @@ export const MIGRATIONS: readonly string[] = [
     id TEXT PRIMARY KEY
   ) STRICT;
   `,
+  `
+  -- Каких инструкций: сессию продолжают с ними, а новые присылают с сообщением.
+  ALTER TABLE chat ADD COLUMN instructions_hash TEXT;
+  `,
 ];

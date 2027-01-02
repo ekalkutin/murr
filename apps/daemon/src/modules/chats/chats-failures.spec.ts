@@ -648,13 +648,13 @@ it('keeps the session when opening it fails for any other reason', async () => {
 it('does not remember a session that has got nothing', async () => {
   openWith((session) => (session.send = () => Promise.reject(new Error('no'))));
   const chatId = await createChat();
-  expect(daemon.store.findRuntimeSessionId(chatId)).toBeNull();
+  expect(daemon.store.findRuntimeSession(chatId)).toBeNull();
 
   openWith(() => {});
   say(chatId, 'Again');
   await wait();
   expect(daemon.runtime.opened.at(-1)?.sessionId).toBeNull();
-  expect(daemon.store.findRuntimeSessionId(chatId)).toBe(
+  expect(daemon.store.findRuntimeSession(chatId)?.id).toBe(
     daemon.runtime.session.id,
   );
 });
@@ -671,7 +671,7 @@ it('returns to the session of an agent that worked before sending failed', async
     };
   });
   const chatId = await createChat();
-  expect(daemon.store.findRuntimeSessionId(chatId)).toBe('native-1');
+  expect(daemon.store.findRuntimeSession(chatId)?.id).toBe('native-1');
 
   openWith(() => {});
   say(chatId, 'Again');
@@ -687,7 +687,7 @@ it('does not save a session for events that came before any message', async () =
     });
   });
   const chatId = await createChat();
-  expect(daemon.store.findRuntimeSessionId(chatId)).toBeNull();
+  expect(daemon.store.findRuntimeSession(chatId)).toBeNull();
 });
 
 it('treats the session as lost when the agent worked but its id is unknown', async () => {

@@ -1,9 +1,10 @@
 import { mkdir, realpath, rename, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 
+import { containsPath } from '../../../shared/contains-path.js';
 import { AgentFolders } from '../application/agent-folders.js';
 import type { KnownAgents } from '../application/known-agents.js';
 
@@ -58,7 +59,7 @@ export class AgentFoldersImpl extends AgentFolders {
   private async findProjectIn(folder: string): Promise<string | null> {
     const roots = await pathsOf(folder);
     const isInside = (path: string) =>
-      roots.known.some((root) => contains(root, path));
+      roots.known.some((root) => containsPath(root, path));
 
     // Путь другой ОС здесь никуда не ведёт.
     for (const project of this.agents.projectFolders.filter(isAbsolute)) {
@@ -101,9 +102,4 @@ const pathsOf = async (path: string): Promise<Paths> => {
       reachable: parent.reachable ?? parent.known.at(-1),
     };
   }
-};
-
-const contains = (folder: string, path: string): boolean => {
-  const way = relative(folder, path);
-  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 };
