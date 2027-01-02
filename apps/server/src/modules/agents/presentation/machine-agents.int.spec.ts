@@ -124,7 +124,7 @@ const connect = ({ id, privateKey }: TestMachine) => {
       },
     });
   });
-  return { socket, send, latest: () => lists.at(-1), settled };
+  return { socket, send, latest: () => lists.at(-1), lists, settled };
 };
 
 const createAgent = async (runtimeId: string): Promise<AgentDto> => {
@@ -478,6 +478,22 @@ describe('an agent the server has lost', () => {
 
     await vi.waitFor(() => expect(daemon.settled).toHaveLength(1));
     expect(daemon.settled).not.toContain(agent.id);
+
+    // На каждый список машина отвечает новым предложением.
+    const count = daemon.lists.length;
+    daemon.send({
+      event: DaemonEvent.OfferAgents,
+      data: {
+        accountId: owner.id,
+        agents: [{ ...toOffered(agent), runtimeKind: RuntimeKind.ClaudeCode }],
+      },
+    });
+    daemon.send({
+      event: DaemonEvent.OfferAgents,
+      data: { accountId: stranger.id, agents: [toOffered(agent)] },
+    });
+    await vi.waitFor(() => expect(daemon.settled).toHaveLength(2));
+    expect(daemon.lists).toHaveLength(count);
     expect(await readAgent(agent.id)).toBeUndefined();
   });
 
