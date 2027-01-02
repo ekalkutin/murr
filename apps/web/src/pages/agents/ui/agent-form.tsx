@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React from 'react';
+import React, { useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import {
   AgentsErrorCode,
   AgentsLimits,
+  PermissionMode,
   type UpdateAgentDto,
 } from '@murr/contracts/server/agents';
 import type { MachineDto } from '@murr/contracts/server/machines';
@@ -27,9 +28,14 @@ import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { AgentAvatar, PageHeader, PagePanel } from '../../../shared/ui';
+import { withChosenAccess } from '../lib/with-chosen-access';
+import { findRuntime } from '../model/usable-runtimes';
+import { useFolderDraft } from '../model/use-folder-draft';
 
+import { AccessField } from './access-field';
 import { AgentTemplates } from './agent-templates';
 import { AvatarField } from './avatar-field';
+import { FoldersField } from './folders-field';
 import { RuntimeField } from './runtime-field';
 
 type Props<Agent extends UpdateAgentDto> = {
@@ -41,6 +47,8 @@ type Props<Agent extends UpdateAgentDto> = {
   onSubmit: (agent: Agent) => Promise<unknown>;
   isSubmitDisabled?: boolean;
   hasTemplates?: boolean;
+  /** It may be working while it is being changed. */
+  isExisting?: boolean;
 };
 
 const ElementId = {
@@ -64,18 +72,20 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
     onSubmit,
     isSubmitDisabled = false,
     hasTemplates = false,
+    isExisting = false,
   } = props;
   const t = useMessages('agentForm');
   const errorText = useErrorText();
   const navigate = useNavigate();
   const {
     control,
-    formState: { errors, isSubmitting },
+    formState: { dirtyFields, errors, isSubmitting },
     getValues,
     handleSubmit,
     register,
     reset,
     setError,
+    setValue,
   } = useForm<UpdateAgentDto, unknown, Agent>({
     resolver: zodResolver(schema),
     defaultValues,
@@ -86,9 +96,21 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
   });
   const name = draftName.trim();
 
+  const chosen = useRef({ permissionMode: false, folders: false });
+  const changeFolders = (folders: string[]) => {
+    chosen.current.folders = true;
+    setValue('folders', folders, { shouldDirty: true, shouldValidate: true });
+  };
+  const folderDraft = useFolderDraft(
+    () => getValues('folders') ?? [],
+    changeFolders,
+  );
+
   const submit = async (agent: Agent) => {
     try {
-      await onSubmit(agent);
+      await onSubmit(
+        isExisting ? withChosenAccess(agent, chosen.current) : agent,
+      );
       await navigate(Routes.Agents);
     } catch (error) {
       setApiError({ getValues, setError }, error, {
@@ -124,7 +146,11 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
         <div className='grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(min-content,1fr)_auto] overflow-y-auto select-none'>
           <form
             noValidate
-            onSubmit={(event) => void handleSubmit(submit)(event)}
+            onSubmit={(event) => {
+              // A typed folder is easy to forget to add.
+              if (folderDraft.add()) void handleSubmit(submit)(event);
+              else event.preventDefault();
+            }}
             className='grid w-[min(420px,calc(100%-2rem))] content-center gap-3 justify-self-center py-4 md:py-6'
           >
             <Controller
@@ -220,6 +246,41 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
                     value={field.value}
                     onChange={field.onChange}
                     error={fieldState.error}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name='permissionMode'
+                render={({ field }) => (
+                  <AccessField
+                    ref={field.ref}
+                    value={field.value ?? PermissionMode.Ask}
+                    onChange={(mode) => {
+                      chosen.current.permissionMode = true;
+                      field.onChange(mode);
+                    }}
+                    savedMode={
+                      isExisting ? defaultValues.permissionMode : undefined
+                    }
+                    savedRuntime={
+                      findRuntime(machines, defaultValues.runtimeId)?.runtime
+                        .kind
+                    }
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name='folders'
+                render={({ field }) => (
+                  <FoldersField
+                    ref={field.ref}
+                    value={field.value ?? []}
+                    onChange={changeFolders}
+                    draft={folderDraft}
+                    error={errors.folders?.find?.(Boolean) ?? errors.folders}
+                    isChanged={isExisting && !!dirtyFields.folders}
                   />
                 )}
               />

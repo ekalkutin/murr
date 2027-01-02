@@ -7,6 +7,7 @@ import {
   OTHER_SITE,
   run,
   SITE,
+  sql,
   turnVpnOn,
   until,
   type Stage,
@@ -21,6 +22,8 @@ type Scenario = {
   vpn?: boolean;
   intercept?: boolean;
   udpPort?: number;
+  silentDns?: 'all' | 'first';
+  slowStun?: boolean;
   play: (stage: Stage) => Promise<unknown>;
 };
 
@@ -92,9 +95,29 @@ const expectNoPath = async (
   await stage.phone.start();
   expectSame(
     await stage.phone.offline(),
-    { problem: 'no-direct-path', reason, machineUdpPort },
+    {
+      problem: 'no-direct-path',
+      reason,
+      machineUdpPort,
+      isLocalNetworkDenied: false,
+    },
     'Причина',
   );
+};
+
+const revokedOn = ({ directory }: Stage): string[] =>
+  run(`cat ${directory}/home/.murr/revoked-devices 2>/dev/null || true`)
+    .split('\n')
+    .flatMap((line) => line.split(' ')[1] ?? []);
+
+const machineIdOf = ({ directory }: Stage): string =>
+  run(`cat ${directory}/home/.murr/devices.json`).match(
+    /"machineId": "([^"]+)"/,
+  )![1]!;
+
+const reload = async ({ phone }: Stage) => {
+  await phone.page.reload();
+  await phone.page.waitForFunction(() => 'check' in window);
 };
 
 export const scenarios: Record<string, Scenario> = {
@@ -127,6 +150,51 @@ export const scenarios: Record<string, Scenario> = {
   'симметричный NAT оператора': {
     carrier: 'symmetric',
     play: (stage) => expectNoPath(stage, 'device-nat-strict'),
+  },
+  'симметричный NAT оператора, второй STUN отвечает поздно': {
+    carrier: 'symmetric',
+    slowStun: true,
+    play: (stage) => expectNoPath(stage, 'device-nat-strict'),
+  },
+  'одна сеть Wi-Fi, DNS машины молчит': {
+    wifi: true,
+    silentDns: 'all',
+    play: (stage) => expectDirectPath(stage, 'over the local network'),
+  },
+  'домашний NAT, первый DNS машины молчит': {
+    silentDns: 'first',
+    play: async (stage) => {
+      const ms = await connect(stage);
+      const attempts = stage.daemonLog().match(/did not connect/g) ?? [];
+      expect(ms < 6000 && attempts.length === 0, 'С первой попытки', ms);
+      return `подключение ${ms} мс`;
+    },
+  },
+  'телефон вышел из Wi-Fi во время подключения': {
+    wifi: true,
+    play: async (stage) => {
+      nft('phone', 'add table ip check');
+      nft(
+        'phone',
+        "'add chain ip check output { type filter hook output priority 0; }'",
+      );
+      nft(
+        'phone',
+        'add rule ip check output oifname wlan0 meta l4proto udp drop',
+      );
+      await stage.phone.start();
+      await sleep(4500);
+      const since = Date.now();
+      wifi('down');
+      // Chromium may keep silent about networks made by hand.
+      await stage.phone.page.evaluate(() =>
+        window.dispatchEvent(new Event('online')),
+      );
+      await stage.phone.online();
+      const ms = Date.now() - since;
+      expect(ms < 6000, 'Без ожидания прежней попытки', ms);
+      return `связь через ${ms} мс`;
+    },
   },
 
   'сервер: входящий UDP закрыт': {
@@ -165,6 +233,30 @@ export const scenarios: Record<string, Scenario> = {
     firewall: 'all',
     udpPort: 41_000,
     play: (stage) => expectNoPath(stage, 'machine-firewall', 41_000),
+  },
+
+  'сервер: порт занят другой программой': {
+    firewall: 'port',
+    udpPort: 41_000,
+    play: async (stage) => {
+      const other = stage.spawnIn('machine', [
+        process.execPath,
+        '-e',
+        "require('node:dgram').createSocket('udp4').bind(41000)",
+      ]);
+      await until('порт занят', () =>
+        run('ip netns exec machine ss -Hunal').includes(':41000'),
+      );
+      await stage.phone.start();
+      expectSame(
+        await stage.phone.offline(),
+        { problem: 'machine-udp-port-busy', machineUdpPort: 41_000 },
+        'Причина',
+      );
+      other.kill();
+      await reload(stage);
+      return `порт освободили, подключение ${await connect(stage)} мс`;
+    },
   },
 
   'потери 20 %': {
@@ -268,6 +360,38 @@ export const scenarios: Record<string, Scenario> = {
       await stage.startDaemon();
       await reconnected(stage.phone, since);
       return `остановка ${stopMs} мс, обрыв замечен через ${noticedMs} мс`;
+    },
+  },
+
+  'daemon трижды упал со связью': {
+    play: async (stage) => {
+      await connect(stage);
+      // Normal stops do not count.
+      for (let count = 0; count < 3; count++) {
+        await stage.stopDaemon();
+        await stage.startDaemon();
+        await reload(stage);
+        await connect(stage);
+      }
+      for (let count = 0; count < 3; count++) {
+        await stage.killDaemon();
+        await stage.startDaemon();
+        await reload(stage);
+        if (count < 2) await connect(stage);
+      }
+      const unable = { problem: 'machine-unable' };
+      await stage.phone.start();
+      expectSame(await stage.phone.offline(), unable, 'Связи на паузе');
+      await stage.stopDaemon();
+      await stage.startDaemon();
+      await reload(stage);
+      await stage.phone.start();
+      expectSame(await stage.phone.offline(), unable, 'И после перезапуска');
+      const { data } = await stage.phone.api<{ isOnline: boolean }[]>(
+        'GET',
+        '/machines',
+      );
+      expect(data.length === 1, 'Машина работает', data);
     },
   },
 
@@ -385,15 +509,42 @@ export const scenarios: Record<string, Scenario> = {
       await stage.phone.page.evaluate(() => window.check.signOut());
       await stage.startDaemon();
       await until('машина узнала об отзыве', () => {
-        const file = run(`cat ${stage.directory}/home/.murr/devices.json`);
-        const { publicKeys, revokedDeviceIds } = JSON.parse(file) as Record<
-          string,
-          string[]
-        >;
-        return publicKeys!.length === 0 && revokedDeviceIds!.length === 1;
+        const { publicKeys } = JSON.parse(
+          run(`cat ${stage.directory}/home/.murr/devices.json`),
+        ) as { publicKeys: string[] };
+        return publicKeys.length === 0 && revokedOn(stage).length === 1;
       });
-      // The account is still signed in here, so a new key is let in.
+      // Its session is over as well, so only the password lets a new key in.
+      await stage.signIn();
       await connect(stage);
+    },
+  },
+
+  'базу вернули из копии, где устройство ещё не отозвано': {
+    play: async (stage) => {
+      await connect(stage);
+      await stage.phone.page.evaluate(() => window.check.stop());
+      const owner = `"ownerId" = (select "ownerId" from machines.machine where id = '${machineIdOf(stage)}')`;
+      const id = sql(`select id from links.device where ${owner}`);
+      await stage.phone.api('DELETE', `/devices/${id}`);
+      await until('машина узнала об отзыве', () =>
+        revokedOn(stage).includes(id),
+      );
+      sql(`update links.device set "revokedAt" = null where id = '${id}'`);
+      sql(
+        `update identity.session set "endedAt" = null where id = (select "sessionId" from links.device where id = '${id}')`,
+      );
+
+      await stage.phone.page.evaluate(() => window.check.restart());
+      expectSame(
+        await stage.phone.offline(),
+        { problem: 'signed-out' },
+        'Без пароля новый ключ не дают',
+      );
+      const active = sql(
+        `select count(*) from links.device where ${owner} and "revokedAt" is null`,
+      );
+      expectSame(active, '0', 'Действующих ключей нет');
     },
   },
 

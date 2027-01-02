@@ -22,13 +22,17 @@ import {
 } from '@murr/contracts/server/links';
 import { machineSchema } from '@murr/contracts/server/machines';
 
-import { CurrentAccountId } from '../../../../shared/http/index.js';
-import type { AccountId } from '../../../../shared/kernel/index.js';
+import {
+  CurrentAccountId,
+  CurrentSessionId,
+} from '../../../../shared/http/index.js';
+import type { AccountId, SessionId } from '../../../../shared/kernel/index.js';
 import { MachineId } from '../../../machines/index.js';
 import {
   AuthorizeDeviceUseCase,
   OpenLinkUseCase,
   RevokeDeviceUseCase,
+  UseDeviceUseCase,
 } from '../../application/use-cases/index.js';
 
 @Controller()
@@ -36,6 +40,7 @@ export class LinksController {
   constructor(
     private readonly authorizeDeviceUseCase: AuthorizeDeviceUseCase,
     private readonly revokeDeviceUseCase: RevokeDeviceUseCase,
+    private readonly useDeviceUseCase: UseDeviceUseCase,
     private readonly openLinkUseCase: OpenLinkUseCase,
   ) {}
 
@@ -43,9 +48,10 @@ export class LinksController {
   @HttpCode(HttpStatus.OK)
   public async authorizeDevice(
     @CurrentAccountId() accountId: AccountId,
+    @CurrentSessionId() sessionId: SessionId,
     @Body({ schema: authorizeDeviceSchema }) dto: AuthorizeDeviceDto,
   ): Promise<AuthorizedDeviceDto> {
-    return this.authorizeDeviceUseCase.execute(accountId, dto);
+    return this.authorizeDeviceUseCase.execute(accountId, sessionId, dto);
   }
 
   @Delete(LinksApi.RevokeDevice)
@@ -61,9 +67,11 @@ export class LinksController {
   @HttpCode(HttpStatus.OK)
   public async open(
     @CurrentAccountId() accountId: AccountId,
+    @CurrentSessionId() sessionId: SessionId,
     @Param('machineId', { schema: machineSchema.shape.id }) machineId: string,
     @Body({ schema: linkOfferSchema }) offer: LinkOfferDto,
   ): Promise<LinkAnswerDto> {
+    await this.useDeviceUseCase.execute(accountId, sessionId, offer.deviceId);
     return this.openLinkUseCase.execute(
       accountId,
       new MachineId(machineId),

@@ -19,8 +19,10 @@ export const LinkProblem = {
   ClientOutdated: 'client-outdated',
   /** Too many tabs or attempts. */
   TooManyLinks: 'too-many-links',
-  /** WebRTC does not work on the machine. */
+  /** WebRTC does not work on the machine, or has crashed there repeatedly. */
   MachineUnable: 'machine-unable',
+  /** Another program on the machine has taken the port for links. */
+  MachineUdpPortBusy: 'machine-udp-port-busy',
   ChatsUnavailable: 'chats-unavailable',
   NoDirectPath: 'no-direct-path',
   /** The path is there, but the channel closes before it can be used. */
@@ -37,7 +39,10 @@ export type LinkProblem = (typeof LinkProblem)[keyof typeof LinkProblem];
 
 /** The most likely reason, the first one that fits. */
 export const NoPathReason = {
-  /** The user or the browser has forbidden access to the local network. */
+  /**
+   * Both are in one network, but the user or the browser has forbidden access to
+   * it.
+   */
   LocalNetworkDenied: 'local-network-denied',
   /** No STUN server has answered this device. */
   DeviceUdpBlocked: 'device-udp-blocked',
@@ -47,24 +52,42 @@ export const NoPathReason = {
   /** NAT with another port for every address. */
   DeviceNatStrict: 'device-nat-strict',
   MachineNatStrict: 'machine-nat-strict',
-  /** Both sides know their addresses, but packets do not get through. */
+  /**
+   * Both sides know their addresses, but packets do not get through. NAT may be
+   * strict here too: with an answer of one STUN server nobody can tell.
+   */
   PacketsBlocked: 'packets-blocked',
 } as const;
 export type NoPathReason = (typeof NoPathReason)[keyof typeof NoPathReason];
 
+/** Says everything by itself. */
+export type PlainProblem = Exclude<
+  LinkProblem,
+  typeof LinkProblem.NoDirectPath | typeof LinkProblem.MachineUdpPortBusy
+>;
+
 export type LinkFailure =
-  | { problem: Exclude<LinkProblem, typeof LinkProblem.NoDirectPath> }
+  | { problem: PlainProblem }
+  | {
+      problem: typeof LinkProblem.MachineUdpPortBusy;
+      machineUdpPort: number;
+    }
   | {
       problem: typeof LinkProblem.NoDirectPath;
       reason: NoPathReason;
       /** What has to be open on the machine, or `null` if it is any port. */
       machineUdpPort: number | null;
+      /**
+       * It may be in the way besides the reason: behind a VPN two sides of one
+       * network do not know that they are close.
+       */
+      isLocalNetworkDenied: boolean;
     };
 
 export class LinkFailed extends Error {
   readonly failure: LinkFailure;
 
-  constructor(failure: LinkFailure | LinkFailure['problem'], cause?: unknown) {
+  constructor(failure: LinkFailure | PlainProblem, cause?: unknown) {
     const full = (
       typeof failure === 'string' ? { problem: failure } : failure
     ) as LinkFailure;
@@ -79,13 +102,18 @@ export type DeviceNetwork = Pick<
   MachineNetworkDto,
   'hasExternalAddress' | 'portMapping'
 > &
-  Readonly<{ isLocalNetworkDenied: boolean }>;
+  Readonly<{
+    isLocalNetworkDenied: boolean;
+    /** The machine has the same external address. */
+    isSameNetwork: boolean;
+  }>;
 
 export const explainNoPath = (
   device: DeviceNetwork,
   machine: MachineNetworkDto,
 ): NoPathReason => {
-  if (device.isLocalNetworkDenied) return NoPathReason.LocalNetworkDenied;
+  if (device.isLocalNetworkDenied && device.isSameNetwork)
+    return NoPathReason.LocalNetworkDenied;
   if (!device.hasExternalAddress) return NoPathReason.DeviceUdpBlocked;
   if (machine.isPublic) return NoPathReason.MachineFirewall;
   if (!machine.hasExternalAddress) return NoPathReason.MachineUdpBlocked;

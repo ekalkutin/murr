@@ -5,9 +5,10 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 
-import { dropDraftsOfChat, dropLostDrafts } from '../model/chat-drafts';
+import { dropLostDrafts } from '../model/chat-drafts';
 import type { ChatMachine, ChatsSource } from '../model/chats-source';
 import { ConnectedMachines } from '../model/connected-machines';
+import { dropUnsentOfLostAgents } from '../model/unsent-messages';
 import { ChatsContext, type Chats } from '../model/use-chats';
 
 type Props = {
@@ -35,9 +36,7 @@ const OpenLink: React.FC<OpenLinkProps> = (props) => {
 export const ChatsProvider: React.FC<Props> = (props) => {
   const { source, children } = props;
   const { agents, hasFailed, retry, storage, connect } = source;
-  const [connected] = useState(
-    () => new ConnectedMachines((id) => dropDraftsOfChat(storage, id)),
-  );
+  const [connected] = useState(() => new ConnectedMachines(storage));
   const machines = useSyncExternalStore(connected.subscribe, connected.get);
   const agentMachines = new Map(
     agents?.flatMap(({ machine }) => (machine ? [[machine.id, machine]] : [])),
@@ -47,7 +46,9 @@ export const ChatsProvider: React.FC<Props> = (props) => {
     .join();
 
   useEffect(() => {
-    if (agents) dropLostDrafts(storage, agents, connected.get());
+    if (!agents) return;
+    dropLostDrafts(storage, agents, connected.get());
+    dropUnsentOfLostAgents(storage, agents);
   }, [storage, agents, connected, loadedMachines]);
 
   const chats: Chats = useMemo(
@@ -58,6 +59,7 @@ export const ChatsProvider: React.FC<Props> = (props) => {
       storage,
       machines,
       send: connected.send,
+      sendHeld: connected.sendHeld,
       dismissRejection: connected.dismissRejection,
       reconnect: connected.reconnect,
     }),

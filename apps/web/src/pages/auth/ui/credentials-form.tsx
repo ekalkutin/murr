@@ -42,6 +42,7 @@ type Props = CredentialsFormState & {
   passwordAutoComplete: 'current-password' | 'new-password';
   passwordHint?: string;
   submitLabel: string;
+  notice?: React.ReactNode;
   onManualInput?: () => void;
   onSubmit: (credentials: Credentials) => Promise<unknown>;
 };
@@ -68,6 +69,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
     passwordAutoComplete,
     passwordHint,
     submitLabel,
+    notice,
     onManualInput,
     onSubmit,
     email,
@@ -114,6 +116,7 @@ export const CredentialsForm: React.FC<Props> = (props) => {
       }}
       onSubmit={(event) => void handleSubmit(submit)(event)}
     >
+      {notice}
       <Field data-invalid={!!errors.email}>
         <FieldLabel htmlFor={ElementId.Email}>{t('email')}</FieldLabel>
         <Input

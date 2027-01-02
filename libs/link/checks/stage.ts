@@ -34,6 +34,21 @@ export const run = (command: string): string =>
 export const nft = (namespace: string, rule: string): string =>
   run(`ip netns exec ${namespace} ${process.env.NFT ?? 'nft'} ${rule}`);
 
+/** Runs SQL in the database of the server. */
+export const sql = (query: string): string =>
+  execFileSync(
+    'curl',
+    [
+      '-sS',
+      '--unix-socket',
+      process.env.CHECK_DATABASE!,
+      '-d',
+      query,
+      'http://database/',
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+
 export const turnVpnOn = () =>
   run(
     'for half in 0.0.0.0/1 128.0.0.0/1; do ip -n machine route add $half via 10.8.0.1 dev eth9; done',
@@ -123,6 +138,8 @@ export class Device {
 export type Stage = {
   directory: string;
   phone: Device;
+  /** With the password, on the phone. */
+  signIn: () => Promise<void>;
   browser: Browser;
   openDevice: () => Promise<Device>;
   spawnIn: (namespace: string, command: string[]) => ChildProcess;
@@ -159,6 +176,9 @@ export const withStage = async (
     udpPort: number | null;
     wifi: boolean;
     vpn: boolean;
+    /** STUN servers have names, and DNS servers of the machine are silent. */
+    silentDns: 'all' | 'first' | null;
+    slowStun: boolean;
   },
   play: (stage: Stage) => Promise<void>,
 ): Promise<void> => {
@@ -187,7 +207,9 @@ export const withStage = async (
     XDG_DATA_HOME: join(home, 'data'),
     XDG_CONFIG_HOME: join(home, 'config'),
     PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
-    MURR_STUN_SERVERS: STUN_SERVERS.join(','),
+    MURR_STUN_SERVERS: options.silentDns
+      ? 'one.stun.test:3478,two.stun.test:3478'
+      : STUN_SERVERS.join(','),
   };
   const murr = (...args: string[]) =>
     execFileSync(
@@ -243,7 +265,21 @@ export const withStage = async (
       process.execPath,
       join(import.meta.dirname, 'internet.ts'),
       '--role=stun',
+      ...(options.slowStun ? ['--slow'] : []),
     ]);
+    if (options.silentDns) {
+      const file = join(directory, 'resolv.conf');
+      const servers =
+        options.silentDns === 'first'
+          ? ['198.51.100.1', '203.0.113.1']
+          : ['198.51.100.1'];
+      await writeFile(
+        file,
+        servers.map((server) => `nameserver ${server}\n`).join(''),
+      );
+      // Only in the namespace of this scenario.
+      run(`mount --bind ${file} /etc/resolv.conf`);
+    }
     if (options.vpn) turnVpnOn();
     if (!options.wifi) run('ip -n phone link set wlan0 down');
     await startSite(...(options.intercept ? ['--intercept'] : []));
@@ -263,10 +299,11 @@ export const withStage = async (
     };
     const phone = await openPage();
     first = phone;
-    await phone.api('POST', '/auth/sign-up', {
+    const credentials = {
       email: `${randomUUID()}@murr.test`,
       password: 'correct horse',
-    });
+    };
+    await phone.api('POST', '/auth/sign-up', credentials);
     const { data } = await phone.api<{ code: string }>(
       'POST',
       '/machines/pairing-codes',
@@ -338,6 +375,9 @@ export const withStage = async (
     await play({
       directory,
       phone,
+      signIn: async () => {
+        await phone.api('POST', '/auth/sign-in', credentials);
+      },
       browser: launched,
       openDevice: openPage,
       spawnIn,

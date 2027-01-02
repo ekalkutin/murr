@@ -64,6 +64,11 @@ const check = {
   signOut,
   send: (command: ChatCommandDto) => client!.send(command),
   stop: () => client!.stop(),
+  /** Without a look at the account: the session may have ended. */
+  restart: () => {
+    log.length = 0;
+    client!.start();
+  },
 };
 export type CheckPage = typeof check;
 declare global {

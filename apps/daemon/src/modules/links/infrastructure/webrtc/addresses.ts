@@ -14,6 +14,9 @@ for (const [network, prefix] of [
   ['172.16.0.0', 12],
   ['192.168.0.0', 16],
   ['169.254.0.0', 16],
+  ['192.0.0.0', 24],
+  // Отсюда берут адрес для компьютера VPN вроде Clash.
+  ['198.18.0.0', 15],
 ] as const)
   PRIVATE.addSubnet(network, prefix);
 PRIVATE.addSubnet('fc00::', 7, 'ipv6');

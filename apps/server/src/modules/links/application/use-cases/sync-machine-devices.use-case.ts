@@ -50,14 +50,13 @@ export class SyncMachineDevicesUseCase {
     const machine = await this.findMachine.execute(id);
     if (!machine) return;
 
-    const devices = await this.devices.findByOwner(machine.ownerId);
+    const [active, revokedDeviceIds] = await Promise.all([
+      this.devices.findActive(machine.ownerId),
+      this.devices.findRevokedIds(machine.ownerId),
+    ]);
     this.channel.sendDevices(id, {
-      publicKeys: devices
-        .filter(({ isRevoked }) => !isRevoked)
-        .map(({ publicKey }) => publicKey.value),
-      revokedDeviceIds: devices
-        .filter(({ isRevoked }) => isRevoked)
-        .map((device) => device.id),
+      publicKeys: active.map(({ publicKey }) => publicKey.value),
+      revokedDeviceIds,
     });
   }
 }

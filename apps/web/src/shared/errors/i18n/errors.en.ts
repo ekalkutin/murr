@@ -23,8 +23,11 @@ export default {
     passwordTooLong:
       'Use no more than {{identity.passwordMaxLength}} characters.',
     unauthenticated: 'Sign in to continue.',
+    sessionEnded: 'Another device ended this session. Sign in again.',
     invalidCredentials: 'Incorrect email or password.',
     emailAlreadyTaken: 'This email already has an account.',
+    tooManyAttempts: 'Too many attempts. Wait {{minutes}} min.',
+    newDeviceNotFound: 'This notice is out of date. Reload the page.',
   },
   machines: {
     machineNotFound: 'This machine is already unpaired.',

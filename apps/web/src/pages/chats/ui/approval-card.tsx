@@ -4,7 +4,7 @@ import {
   ShieldQuestionMarkIcon,
   ShieldXIcon,
 } from 'lucide-react';
-import type React from 'react';
+import React from 'react';
 
 import {
   ApprovalOptionKind,
@@ -42,18 +42,29 @@ export const ApprovalCard: React.FC<Props> = (props) => {
   const { approval, isDisabled, onAnswer } = props;
   const { title, description, options, status } = approval;
   const t = useMessages('chats');
-  const heading = headingMessage(title);
-  const subject = heading ? (
-    <span className='font-sans'>{t(heading)}</span>
-  ) : (
-    title
+  const { reason, details } = splitDescription(title, description);
+  // Without details it is the command itself, whatever it is called.
+  const heading = details ? headingMessage(title) : null;
+  const subject = (
+    <React.Fragment>
+      <p
+        className={`wrap-anywhere whitespace-pre-wrap ${heading ? '' : 'font-mono'}`}
+      >
+        {heading ? t(heading) : title}
+      </p>
+      {details && (
+        <p className='mt-1.5 font-mono wrap-anywhere whitespace-pre-wrap'>
+          {details}
+        </p>
+      )}
+    </React.Fragment>
   );
 
   if (status !== ApprovalStatus.Pending) {
     const record = RECORDS[status];
     return (
       <RequestRecord icon={record.icon} title={t(record.title)}>
-        <p className='font-mono text-xs/5 wrap-anywhere'>{subject}</p>
+        <div className='text-xs/5'>{subject}</div>
       </RequestRecord>
     );
   }
@@ -64,8 +75,6 @@ export const ApprovalCard: React.FC<Props> = (props) => {
   const rejecting = options.filter(
     ({ kind }) => kind === ApprovalOptionKind.Reject,
   );
-
-  const { reason, details } = splitDescription(title, description);
 
   // Only a choice of several needs the names that the runtime gives.
   const nameOf = ({ kind, name }: ApprovalOptionDto): string => {
@@ -79,17 +88,10 @@ export const ApprovalCard: React.FC<Props> = (props) => {
   return (
     <RequestCard icon={ShieldQuestionMarkIcon}>
       <h3 className='text-sm/5 font-semibold'>{t('approvalTitle')}</h3>
-      <p className='mt-1.5 font-mono text-[13px]/5 wrap-anywhere text-description'>
-        {subject}
-      </p>
+      <div className='mt-1.5 text-[13px]/5 text-description'>{subject}</div>
       {reason && (
-        <p className='mt-1.5 text-[13px]/5 text-muted-foreground'>
-          {t('approvalReason', { reason })}
-        </p>
-      )}
-      {details && (
         <p className='mt-1.5 text-[13px]/5 wrap-anywhere whitespace-pre-wrap text-muted-foreground'>
-          {details}
+          {t('approvalReason', { reason })}
         </p>
       )}
       <div className='mt-3 flex flex-wrap justify-end gap-1.5'>

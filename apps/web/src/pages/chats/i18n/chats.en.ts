@@ -97,6 +97,8 @@ export default {
   undelivered: 'Not delivered',
   undeliveredHint:
     'The agent stopped before it got the message. It will not be sent by itself.',
+  unconfirmedHint:
+    'The page closed before the machine confirmed the message. It will not be sent by itself.',
   deliveryUnknown: 'May not have been delivered',
   deliveryUnknownWarning:
     'The connection to the agent broke while the message was on its way. If the agent got it, sending again repeats the task.',
@@ -122,7 +124,7 @@ export default {
   approvalMcpUrl: 'Open a link of an MCP server',
   approvalPlan: 'Start on the plan',
   approvalTool: 'Use a tool',
-  approvalReason: 'Reason: {{reason}}',
+  approvalReason: 'The agent explains: {{reason}}',
   approveForTurn: 'Allow this time',
   approveWithReview: 'Allow with review',
   rejectAndContinue: 'Continue without it',
@@ -171,6 +173,8 @@ export default {
   browserUnsupported:
     'This browser does not work. Open Murr in Chrome, Edge, Firefox or Safari.',
   browserOutdated: 'This browser is out of date. Update it.',
+  machineUdpPortBusy:
+    'UDP port {{port}} is taken there. Choose another: “murr udp-port {{freePort}}”.',
   allowLocalNetwork:
     'Allow access to the local network in the site settings of the browser.',
   changeNetwork:
@@ -179,6 +183,7 @@ export default {
   machineUdpBlocked:
     'Its network blocks UDP. Connect both devices to a VPN like Tailscale.',
   useVpn: 'Connect both devices to the same VPN, for example Tailscale.',
+  inSameNetwork: 'Is the machine in the same network?',
   inCloud: 'Is the machine in a cloud?',
   howToOpenPort: 'How to open the port',
   runOnMachine: 'Run on the machine',
