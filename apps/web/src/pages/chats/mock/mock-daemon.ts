@@ -191,6 +191,13 @@ export class MockDaemon {
           data: { commandId: command.id, hash },
         });
       }
+      case ChatCommand.ListSkills:
+      case ChatCommand.FindSkills:
+      case ChatCommand.PreviewSkill:
+      case ChatCommand.LoadSkillFile:
+      case ChatCommand.InstallSkill:
+      case ChatCommand.RemoveSkill:
+        throw new Rejection(ChatsErrorCode.InvalidCommand);
     }
   }
 
