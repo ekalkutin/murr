@@ -1,7 +1,7 @@
 export const LinksApi = {
   /** Safe to repeat. Every machine of the account knows the device afterwards. */
   AuthorizeDevice: '/devices',
-  /** Also for a device that is already gone. */
+  /** Ends its session as well. Also for a device that is already gone. */
   RevokeDevice: '/devices/:deviceId',
   /** Passes the offer to the machine and returns its answer. */
   Open: '/machines/:machineId/links',

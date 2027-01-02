@@ -26,7 +26,7 @@ import {
 } from '@murr/contracts/daemon/links';
 import { API_PREFIX } from '@murr/contracts/server/address';
 import { apiErrorSchema } from '@murr/contracts/server/errors';
-import { IdentityApi } from '@murr/contracts/server/identity';
+import { accountSchema, IdentityApi } from '@murr/contracts/server/identity';
 import {
   authorizedDeviceSchema,
   LinksApi,
@@ -47,10 +47,15 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { createApp } from '../../../../test/create-app.js';
+import { AccountId, UnitOfWork } from '../../../shared/kernel/index.js';
+import { EndExpiredSessionsUseCase } from '../../identity/application/use-cases/index.js';
+import { DeviceRepository } from '../application/ports/index.js';
+import { Device } from '../domain/entities/index.js';
 
 let app: INestApplication;
 let url: string;
 let cookie: string;
+let email: string;
 const sockets: WebSocket[] = [];
 
 const request = (
@@ -65,15 +70,24 @@ const request = (
     body: body && JSON.stringify(body),
   });
 
-const signUp = async (): Promise<string> => {
-  const response = await request(
-    'POST',
-    IdentityApi.SignUp,
-    { email: `${randomUUID()}@murr.run`, password: 'correct horse' },
-    '',
+const password = 'correct horse';
+
+const sessionOf = (response: Response): string =>
+  response.headers.getSetCookie()[0]!.split(';')[0]!;
+
+const signUp = async (newEmail = `${randomUUID()}@murr.run`) =>
+  sessionOf(
+    await request(
+      'POST',
+      IdentityApi.SignUp,
+      { email: newEmail, password },
+      '',
+    ),
   );
-  return response.headers.getSetCookie()[0]!.split(';')[0]!;
-};
+
+/** Ещё одно устройство того же аккаунта. */
+const signIn = async () =>
+  sessionOf(await request('POST', IdentityApi.SignIn, { email, password }, ''));
 
 const errorCodeOf = async (response: Response) =>
   apiErrorSchema.parse(await response.json()).code;
@@ -199,7 +213,8 @@ beforeAll(async () => {
   url = `${await app.getUrl()}${API_PREFIX}`;
 });
 beforeEach(async () => {
-  cookie = await signUp();
+  email = `${randomUUID()}@murr.run`;
+  cookie = await signUp(email);
 });
 afterEach(() => sockets.splice(0).forEach((socket) => socket.terminate()));
 afterAll(() => app.close());
@@ -223,7 +238,7 @@ describe('devices', () => {
   it('tells a machine that was offline about a revoked device', async () => {
     const machine = await pair();
     const kept = await authorizeNew();
-    const lost = await authorizeNew();
+    const lost = await authorizeNew(await signIn());
 
     await revoke(lost.deviceId);
 
@@ -234,7 +249,7 @@ describe('devices', () => {
   });
 
   it('never lets a revoked key back', async () => {
-    const { publicKey, deviceId } = await authorizeNew();
+    const { publicKey, deviceId } = await authorizeNew(await signIn());
     await revoke(deviceId);
 
     const response = await authorize(publicKey);
@@ -260,16 +275,128 @@ describe('devices', () => {
   it('revokes the device seen least recently when there are too many', async () => {
     const machine = await connect(await pair());
     const first = await authorizeNew();
-    const second = await authorizeNew();
+    const lost = await signIn();
+    const second = await authorizeNew(lost);
     await authorize(first.publicKey);
 
-    for (let count = 0; count < 19; count++) await authorizeNew();
+    for (let count = 0; count < 19; count++) await authorizeNew(await signIn());
 
     await vi.waitFor(() => {
       expect(machine.devices()?.publicKeys).toHaveLength(20);
       expect(machine.devices()?.publicKeys).toContain(first.publicKey);
       expect(machine.devices()?.revokedDeviceIds).toEqual([second.deviceId]);
     });
+    expect((await authorize(createKey(), lost)).status).toBe(401);
+  });
+
+  it('does not push out a device that opens links', async () => {
+    const machine = await pair();
+    (await connect(machine)).answerWith(() => accepted);
+    const used = await authorizeNew();
+    const forgotten = await authorizeNew(await signIn());
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 3_600_000 });
+    try {
+      await open(machine.machineId, createOffer(used.deviceId));
+      for (let count = 0; count < 19; count++)
+        await authorizeNew(await signIn());
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect((await authorize(used.publicKey)).status).toBe(200);
+    expect(
+      await errorCodeOf(await authorize(forgotten.publicKey, cookie)),
+    ).toBe(LinksErrorCode.DeviceRevoked);
+  });
+
+  it('replaces the key of a browser that has lost it', async () => {
+    const machine = await connect(await pair());
+    const lost = await authorizeNew();
+
+    const current = await authorizeNew();
+
+    await vi.waitFor(() =>
+      expect(machine.devices()).toEqual({
+        publicKeys: [current.publicKey],
+        revokedDeviceIds: [lost.deviceId],
+      }),
+    );
+  });
+
+  it.each([
+    ['signs out', IdentityApi.SignOut],
+    ['signs out everywhere', IdentityApi.SignOutEverywhere],
+  ])('revokes the device when it %s', async (_, path) => {
+    const offline = await pair();
+    const online = await connect(await pair());
+    const { deviceId } = await authorizeNew();
+
+    await request('POST', path);
+
+    const revoked = { publicKeys: [], revokedDeviceIds: [deviceId] };
+    await vi.waitFor(() => expect(online.devices()).toEqual(revoked));
+    expect((await connect(offline)).devices()).toEqual(revoked);
+  });
+
+  it('does not let a signed-out device to a machine paired again', async () => {
+    const lost = await signIn();
+    const { publicKey } = await authorizeNew(lost);
+    const { machineId } = await pair();
+    await request('POST', IdentityApi.SignOutEverywhere);
+    cookie = await signIn();
+    await request(
+      'DELETE',
+      MachinesApi.Unpair.replace(':machineId', machineId),
+    );
+
+    const again = await connect(await pair());
+
+    expect((await authorize(publicKey, lost)).status).toBe(401);
+    expect((await authorize(createKey(), lost)).status).toBe(401);
+    expect(again.devices()?.publicKeys).toEqual([]);
+  });
+
+  it('revokes the device of a session that has expired', async () => {
+    const machine = await connect(await pair());
+    const { deviceId } = await authorizeNew();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31 * 86_400_000 });
+    try {
+      await app.get(EndExpiredSessionsUseCase).execute();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await vi.waitFor(() =>
+      expect(machine.devices()).toEqual({
+        publicKeys: [],
+        revokedDeviceIds: [deviceId],
+      }),
+    );
+  });
+
+  it('forgets the oldest revoked devices when there are too many', async () => {
+    const response = await request('GET', IdentityApi.Me);
+    const { id } = accountSchema.parse(await response.json());
+    const devices = app.get(DeviceRepository);
+    const revoked = Array.from({ length: 1005 }, (_, index) =>
+      Device.reconstitute({
+        ownerId: id,
+        publicKey: createKey(),
+        sessionId: null,
+        seenAt: new Date(index),
+        revokedAt: new Date(index),
+      }),
+    );
+    await app.get(UnitOfWork).run(async () => {
+      for (const device of revoked) await devices.save(device);
+    });
+
+    await authorizeNew();
+
+    const ids = await devices.findRevokedIds(new AccountId(id));
+    expect(ids).toHaveLength(1000);
+    expect(ids).toContain(revoked.at(-1)!.id);
+    expect(ids).not.toContain(revoked[0]!.id);
   });
 
   it('rejects a key it cannot use', async () => {
@@ -347,10 +474,12 @@ describe('opening a link', () => {
 
     expect((await open(machine.machineId, offer, stranger)).status).toBe(404);
     expect((await open(machine.machineId, offer, '')).status).toBe(401);
-    await revoke(deviceId);
-    const response = await open(machine.machineId, offer);
-
-    expect(await errorCodeOf(response)).toBe(LinksErrorCode.DeviceNotFound);
+    const other = await signIn();
+    expect(await errorCodeOf(await open(machine.machineId, offer, other))).toBe(
+      LinksErrorCode.DeviceNotFound,
+    );
+    await revoke(deviceId, other);
+    expect((await open(machine.machineId, offer)).status).toBe(401);
     expect(answer).not.toHaveBeenCalled();
   });
 

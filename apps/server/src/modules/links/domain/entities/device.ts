@@ -1,12 +1,15 @@
-import { AccountId } from '../../../../shared/kernel/index.js';
+import { AccountId, SessionId } from '../../../../shared/kernel/index.js';
 import { DevicePublicKey } from '../value-objects/index.js';
 
 type Props = Readonly<{
   ownerId: AccountId;
   publicKey: DevicePublicKey;
+  sessionId: SessionId | null;
   seenAt: Date;
   revokedAt: Date | null;
 }>;
+
+const SEEN_PRECISION_MS = 60 * 60_000;
 
 /** Браузер или Desktop, которому разрешено подключаться к машинам аккаунта. */
 export class Device {
@@ -15,10 +18,12 @@ export class Device {
   public static authorize(
     ownerId: AccountId,
     publicKey: DevicePublicKey,
+    sessionId: SessionId,
   ): Device {
     return new Device({
       ownerId,
       publicKey,
+      sessionId,
       seenAt: new Date(),
       revokedAt: null,
     });
@@ -27,12 +32,14 @@ export class Device {
   public static reconstitute(row: {
     ownerId: string;
     publicKey: string;
+    sessionId: string | null;
     seenAt: Date;
     revokedAt: Date | null;
   }): Device {
     return new Device({
       ownerId: new AccountId(row.ownerId),
       publicKey: new DevicePublicKey(row.publicKey),
+      sessionId: row.sessionId ? new SessionId(row.sessionId) : null,
       seenAt: row.seenAt,
       revokedAt: row.revokedAt,
     });
@@ -48,6 +55,11 @@ export class Device {
 
   public get publicKey(): DevicePublicKey {
     return this.props.publicKey;
+  }
+
+  /** Вход, вместе с которым доступ закончится. */
+  public get sessionId(): SessionId | null {
+    return this.props.sessionId;
   }
 
   public get seenAt(): Date {
@@ -66,8 +78,16 @@ export class Device {
     return this.props.ownerId.equals(accountId);
   }
 
-  public markSeen(): Device {
-    return new Device({ ...this.props, seenAt: new Date() });
+  public get isSeenLongAgo(): boolean {
+    return Date.now() - this.props.seenAt.getTime() > SEEN_PRECISION_MS;
+  }
+
+  public belongsTo(sessionId: SessionId): boolean {
+    return !!this.props.sessionId?.equals(sessionId);
+  }
+
+  public markSeenIn(sessionId: SessionId): Device {
+    return new Device({ ...this.props, sessionId, seenAt: new Date() });
   }
 
   /** Навсегда: чтобы подключиться снова, устройству нужен новый ключ. */
