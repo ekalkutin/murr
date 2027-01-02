@@ -55,6 +55,18 @@ it('stops the work on request', async () => {
   await expectStopped(pid);
 });
 
+it('does not put secrets and the home folder into the error', async () => {
+  vi.stubEnv('HOME', folder);
+  const cli = await create(
+    'echo "token=abcdef123456 in $0: no space left" >&2; exit 1',
+  );
+
+  await expect(cli.complete(['update'])).rejects.toThrow(
+    /^~\/cli update exited with code 1\. token=\[hidden\] in ~\/cli: no space left$/,
+  );
+  vi.unstubAllEnvs();
+});
+
 it('does not wait for what the program left in the background', async () => {
   const cli = await create('echo done; sleep 3 &');
   const startedAt = Date.now();

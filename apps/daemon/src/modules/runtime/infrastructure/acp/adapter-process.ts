@@ -7,9 +7,10 @@ import {
 } from '@agentclientprotocol/sdk/experimental/v2';
 
 import { ProcessGroup } from '../../../../shared/process-group.js';
+import { outputForLog } from '../../../../shared/program-output.js';
 
 const STOP_TIMEOUT_MS = 5_000;
-const OUTPUT_TAIL_LENGTH = 2_000;
+const OUTPUT_TAIL_LENGTH = 10_000;
 
 /**
  * Процесс ACP-адаптера. Он сам запускает CLI, поэтому работает в своей группе:
@@ -47,7 +48,7 @@ export class AdapterProcess {
 
   /** Адаптер пишет сюда и обычный лог, поэтому это не причина сбоя. */
   public lastOutput(): string {
-    return this.errorOutput.trim();
+    return outputForLog(this.errorOutput);
   }
 
   /** Возвращает, как завершился процесс. Можно вызвать повторно. */
@@ -59,9 +60,13 @@ export class AdapterProcess {
   private async stopGroup(): Promise<string> {
     this.group.leader.stdin.destroy();
 
-    const hasEnded =
-      (await this.group.hasEnded(this.stopTimeoutMs)) ||
-      (await this.group.stop());
-    return hasEnded ? this.exited : 'did not stop';
+    try {
+      const hasEnded =
+        (await this.group.hasEnded(this.stopTimeoutMs)) ||
+        (await this.group.stop());
+      return hasEnded ? await this.exited : 'did not stop';
+    } finally {
+      this.group.release();
+    }
   }
 }

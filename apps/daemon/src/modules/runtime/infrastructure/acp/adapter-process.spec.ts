@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -90,6 +90,34 @@ it('stops the CLI that a crashed adapter left', async () => {
 
   expect(await adapter.stop()).toBe('exited with code 1');
   await vi.waitFor(() => expect(isAlive(cliPid!)).toBe(false));
+});
+
+it('hides secrets in the output of the adapter', async () => {
+  const adapter = await start(
+    `process.stderr.write('token=abcdef123456 was rejected');`,
+  );
+  await adapter.stop();
+
+  expect(adapter.lastOutput()).toBe('token=[hidden] was rejected');
+});
+
+it('leaves no guard when the CLI ends by itself after the adapter', async () => {
+  const path = await writeAdapter(`
+    const { spawn } = require('node:child_process');
+    spawn(process.execPath, ['-e', 'setTimeout(() => {}, 300)']);
+    process.stderr.write(String(process.pid), () => process.exit(1));
+  `);
+  const adapter = new AdapterProcess(path, process.env);
+  const pid = await vi.waitFor(() => {
+    expect(adapter.lastOutput()).not.toBe('');
+    return adapter.lastOutput();
+  });
+  const findGuard = () =>
+    spawnSync('pgrep', ['-f', `kill -TERM .* sh ${pid}$`]).stdout.toString();
+  expect(findGuard()).not.toBe('');
+
+  expect(await adapter.stop()).toBe('exited with code 1');
+  await vi.waitFor(() => expect(findGuard()).toBe(''));
 });
 
 it('kills the CLI that ignores the request to stop', async () => {

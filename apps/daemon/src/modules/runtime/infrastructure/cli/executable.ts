@@ -3,6 +3,7 @@ import type { Readable } from 'node:stream';
 import { setTimeout as wait } from 'node:timers/promises';
 
 import { ProcessGroup } from '../../../../shared/process-group.js';
+import { outputForLog, redact } from '../../../../shared/program-output.js';
 
 const TIMEOUT_MS = 15_000;
 /** CLI весят сотни мегабайт, а сеть бывает медленной. */
@@ -109,7 +110,7 @@ export class Executable {
   private failure(args: string[], { code, stderr }: Result): Error {
     const outcome = code === null ? 'was killed' : `exited with code ${code}`;
     return new Error(
-      `${[this.path, ...args].join(' ')} ${outcome}. ${stderr}`.trim(),
+      `${redact([this.path, ...args].join(' '))} ${outcome}. ${outputForLog(stderr)}`.trim(),
     );
   }
 }
