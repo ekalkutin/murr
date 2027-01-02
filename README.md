@@ -1,71 +1,68 @@
-# Murr
+<p align="center">
+  <img src="docs/images/banner.png" alt="Murr: a black cat working on a laptop under the full moon">
+</p>
 
-[Архитектура](docs/architecture.md) · [Словарь](docs/glossary.md) · [Контракты](libs/contracts/README.md) · [Компоненты и тема](libs/ui/README.md)
+<h3 align="center">One place for the coding agents on all your machines</h3>
 
-## Запуск
+<p align="center">
+  Claude Code and Codex on your workstation, home server and WSL,<br>
+  in the browser or a desktop app.
+</p>
 
-Скопируйте `.env.example` в `.env` и заполните `JWT_SECRET`.
+<p align="center">
+  <a href="https://github.com/ekalkutin/murr/releases/latest"><img src="https://img.shields.io/github/v/release/ekalkutin/murr?color=8b6fc9" alt="Latest release"></a>
+</p>
 
-```sh
-docker compose up -d postgres
-pnpm --filter @murr/server db:migrate
-pnpm dev
-```
+<p align="center">
+  <a href="https://app.murr.run"><b>Open Murr</b></a> ·
+  <a href="https://github.com/ekalkutin/murr/releases/latest"><b>Download for desktop</b></a> ·
+  <a href="#self-hosting"><b>Self-host</b></a>
+</p>
 
-| Команда                        | Действие                                        |
-| ------------------------------ | ----------------------------------------------- |
-| `pnpm dev`                     | Web на `http://localhost:5173`, Electron и API  |
-| `pnpm nx dev @murr/web`        | Web и API без Electron                          |
-| `pnpm test`                    | Тесты, нужен запущенный Docker                  |
-| `pnpm nx build @murr/desktop`  | Desktop без установщика                         |
-| `pnpm nx make @murr/desktop`   | Установщики для текущей ОС                      |
-| `pnpm make:win`                | Установщик Windows x64 из WSL, нужен PowerShell |
-| `docker compose up -d --build` | Весь стек с миграциями                          |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/machines-dark.png">
+  <img src="docs/images/machines-light.png" alt="The Machines page: three computers, their status, and the versions of Claude Code and Codex on each">
+</picture>
 
-Сборки Desktop лежат в `apps/desktop/build`. Кеш `make:win` в `%TEMP%\MurrBuild` можно удалить.
+## Features
 
-## Daemon
+- **All machines in one list.** See which are online and whether Claude Code and Codex are ready, outdated or signed out.
+- **One command to add a machine.** No open ports, and updates are automatic.
+- **Your own subscriptions.** Murr uses the Claude Code and Codex you already have and never reads their token files.
+- **Self-hosted if you want.** The whole stack runs with Docker Compose.
 
-Команду установки с готовым кодом показывает страница «Машины». Она работает в Ubuntu и WSL с systemd, x64 и arm64. Служба обновляет daemon сама. Чтобы обновить его сразу, выполните `murr update`.
+## Get started
 
-Чтобы удалить, отвяжите машину на странице «Машины» и выполните:
+1. Sign up at [app.murr.run](https://app.murr.run) or in the [desktop app](https://github.com/ekalkutin/murr/releases/latest) for Windows and Linux.
+2. In **Machines**, choose **Add machine** and run the command it shows on Ubuntu or [WSL with systemd](https://learn.microsoft.com/windows/wsl/systemd).
+
+<details>
+<summary>Remove Murr from a machine</summary>
+
+Unpair it in **Machines**, then run:
 
 ```sh
 murr service uninstall
 rm -rf ~/.local/share/murr ~/.local/bin/murr ~/.murr
 ```
 
-Запуск из репозитория:
+</details>
+
+## Self-hosting
 
 ```sh
-pnpm nx build @murr/daemon
-pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
-pnpm --filter @murr/daemon daemon start
+git clone https://github.com/ekalkutin/murr.git && cd murr
+cp .env.example .env
 ```
 
-В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
-
-## Схема базы
-
-Схемы лежат в `infrastructure/persistence/schema` каждого [модуля](apps/server/src/modules). После изменения, из `apps/server`:
+In `.env`, set `JWT_SECRET` to the output of `openssl rand -hex 32` and change `POSTGRES_PASSWORD`, then:
 
 ```sh
-pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrate
+docker compose -f docker-compose.yml up -d
 ```
 
-Коммитьте всю папку `migrations`: от `refs/db.json` строится следующая миграция.
+Murr opens at <http://localhost:8080>. Other devices need HTTPS, so put it behind a reverse proxy with WebSocket support. The images are x64 only, and the desktop app connects only to `app.murr.run`.
 
-## Релизы
+## Development
 
-Мерж в `master` [выпускает релиз](.github/workflows/release.yml), если в нём есть `feat`, `fix`, `perf` или несовместимые изменения. Windows и AppImage обновятся сами, deb нужно обновлять вручную.
-
-- Версию выбирает semantic-release: не ставьте теги `v*` и не меняйте `0.0.0` в `package.json`.
-- Если сборка упала, перезапустите workflow: он продолжит тот же релиз.
-
-## Аналитика
-
-`https://app.murr.run` и собранный Desktop отправляют события в [Umami](https://analytics.kalkutin.dev/websites/bdd0dbdc-e761-4799-957a-15a34dd3bd0a), кроме случаев с включённым Do Not Track. Содержимое полей и параметры URL не передаются.
-
-- Воронку стройте от `sign_in_form_shown`, а не от просмотра `/sign-in`: при первом запуске там сначала открывается выбор языка.
-- `sign_in_started` — первый ручной ввод, без автозаполнения.
-- `sign_in_submitted` — отправка заполненной формы, а не успешный вход.
+[Development guide](docs/development.md) · [Architecture](docs/architecture.md) · [Glossary](docs/glossary.md) (in Russian)
