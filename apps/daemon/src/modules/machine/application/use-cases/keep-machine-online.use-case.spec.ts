@@ -2,7 +2,10 @@ import { Logger } from '@nestjs/common';
 import { BehaviorSubject, NEVER, Subject, throwError } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { WatchRuntimesUseCase } from '../../../runtime/index.js';
+import type {
+  UpdateRuntimeUseCase,
+  WatchRuntimesUseCase,
+} from '../../../runtime/index.js';
 import type { KeepMurrUpdatedUseCase } from '../../../update/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
@@ -57,6 +60,7 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   server,
   updates as unknown as KeepMurrUpdatedUseCase,
   watchRuntimes as unknown as WatchRuntimesUseCase,
+  { execute: async () => {} } as unknown as UpdateRuntimeUseCase,
 );
 
 const start = () => {

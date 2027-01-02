@@ -24,6 +24,7 @@ import {
   ServerEvent,
   type MachineUpdateStatus,
   type ReportedRuntimeDto,
+  type RuntimeKind,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
@@ -51,7 +52,12 @@ export class ServerConnectionImpl extends ServerConnection {
 
   public override connect(
     machine: Machine,
-    { updateStatus, runtimes, onUnsupportedProtocol }: ConnectOptions,
+    {
+      updateStatus,
+      runtimes,
+      onUpdateRuntime,
+      onUnsupportedProtocol,
+    }: ConnectOptions,
   ): Observable<void> {
     return defer(() => {
       const reported = updateStatus.value;
@@ -65,6 +71,7 @@ export class ServerConnectionImpl extends ServerConnection {
           this.sendPings(socket),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
+          this.receiveRuntimeUpdates(socket, onUpdateRuntime),
         ),
       );
     }).pipe(
@@ -147,6 +154,8 @@ export class ServerConnectionImpl extends ServerConnection {
         return EMPTY;
       case ServerEvent.Authenticated:
         return onAuthenticated(socket);
+      // Команды слушает receiveRuntimeUpdates().
+      case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
         return EMPTY;
     }
@@ -172,6 +181,19 @@ export class ServerConnectionImpl extends ServerConnection {
       tap((runtimes) =>
         socket.send({ event: DaemonEvent.ReportRuntimes, data: { runtimes } }),
       ),
+      ignoreElements(),
+    );
+  }
+
+  private receiveRuntimeUpdates(
+    socket: ServerSocket,
+    onUpdateRuntime: (kind: RuntimeKind) => void,
+  ): Observable<never> {
+    return socket.events.pipe(
+      tap((event) => {
+        if (event.event === ServerEvent.UpdateRuntime)
+          onUpdateRuntime(event.data.kind);
+      }),
       ignoreElements(),
     );
   }

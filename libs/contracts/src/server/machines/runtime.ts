@@ -14,3 +14,11 @@ export const RuntimeStatus = {
   Failed: 'failed',
 } as const;
 export type RuntimeStatus = (typeof RuntimeStatus)[keyof typeof RuntimeStatus];
+
+/** What the daemon is doing about a newer version of the runtime. */
+export const RuntimeUpdateStatus = {
+  Updating: 'updating',
+  Failed: 'failed',
+} as const;
+export type RuntimeUpdateStatus =
+  (typeof RuntimeUpdateStatus)[keyof typeof RuntimeUpdateStatus];

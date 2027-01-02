@@ -23,6 +23,7 @@ import {
   pairedMachineSchema,
   RuntimeKind,
   RuntimeStatus,
+  RuntimeUpdateStatus,
   ServerEvent,
   serverEventSchema,
   type AuthenticateMachineDto,
@@ -481,15 +482,77 @@ it('keeps the id of a runtime when its status changes', async () => {
     kind,
     status: RuntimeStatus.NotInstalled,
     version: null,
+    updateStatus: null,
   });
   const ready = await report({
     kind,
     status: RuntimeStatus.Ready,
     version: '0.180.0',
+    updateStatus: null,
   });
 
   expect(ready).toBe(missing);
   socket.close();
+});
+
+it('asks the machine to update a runtime and follows the progress', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  const codex: ReportedRuntimeDto = {
+    kind: RuntimeKind.Codex,
+    status: RuntimeStatus.Outdated,
+    version: '0.99.0',
+    updateStatus: null,
+  };
+  const report = (runtime: ReportedRuntimeDto) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: { runtimes: [runtime] },
+    });
+  const findCodex = async () => (await findMachine(id))?.runtimes[0];
+  report(codex);
+  const runtimeId = await vi.waitFor(async () => {
+    const runtime = await findCodex();
+    expect(runtime).toMatchObject(codex);
+    return runtime!.id;
+  });
+  const update = ({ cookie }: Owner) =>
+    request(
+      'POST',
+      MachinesApi.UpdateRuntime.replace(':runtimeId', runtimeId),
+      { cookie },
+    );
+
+  expect((await update(stranger)).status).toBe(404);
+  expect(await findCodex()).toMatchObject(codex);
+
+  const command = receive(socket);
+  expect((await update(owner)).status).toBe(202);
+  expect(await command).toEqual({
+    event: ServerEvent.UpdateRuntime,
+    data: { kind: RuntimeKind.Codex },
+  });
+  expect(await findCodex()).toMatchObject({
+    updateStatus: RuntimeUpdateStatus.Updating,
+  });
+
+  report({ ...codex, updateStatus: RuntimeUpdateStatus.Failed });
+  await vi.waitFor(async () =>
+    expect(await findCodex()).toMatchObject({
+      updateStatus: RuntimeUpdateStatus.Failed,
+    }),
+  );
+
+  socket.close();
+  await vi.waitFor(async () =>
+    expect(await statusOf(id)).toBe(MachineStatus.Offline),
+  );
+  const refusal = await update(owner);
+  expect(refusal.status).toBe(409);
+  expect(await refusal.json()).toMatchObject({
+    code: MachinesErrorCode.MachineOffline,
+  });
 });
 
 it('does not accept runtimes from a machine that has not proved its identity', async () => {

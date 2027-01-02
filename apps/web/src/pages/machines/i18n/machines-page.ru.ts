@@ -33,6 +33,8 @@ export default {
   runtimeSignedOut: 'Нет входа',
   runtimeFailed: 'Не удалось проверить',
   install: 'Установить',
+  installing: 'Устанавливается…',
+  installFailed: 'Не удалось установить',
   update: 'Обновить',
   signIn: 'Войти',
   details: 'Подробности о «{{name}}»',

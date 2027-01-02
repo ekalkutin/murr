@@ -539,6 +539,13 @@
                   "kind": "scalar"
                 }
               },
+              "updateStatus": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "version": {
                 "nullable": true,
                 "type": {
@@ -578,6 +585,9 @@
                 },
                 "status": {
                   "column": "status"
+                },
+                "updateStatus": {
+                  "column": "updateStatus"
                 },
                 "version": {
                   "column": "version"
@@ -1024,6 +1034,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "updateStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "version": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1089,7 +1104,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b6e22ba8f49fa6e091536543baee3586c45df18814ef4d3b0e863b7f0d13ca41"
+    "storageHash": "06568c9216f221014f2cc0d652243b3dd5668fa71d96b32451ef7cb4722423d0"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

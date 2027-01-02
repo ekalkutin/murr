@@ -12,3 +12,4 @@ export { ReportMachineRuntimesUseCase } from './report-machine-runtimes.use-case
 export { ReportMachineUpdateUseCase } from './report-machine-update.use-case.js';
 export { UnpairCurrentMachineUseCase } from './unpair-current-machine.use-case.js';
 export { UnpairMachineUseCase } from './unpair-machine.use-case.js';
+export { UpdateRuntimeUseCase } from './update-runtime.use-case.js';

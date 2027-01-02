@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b6e22ba8f49fa6e091536543baee3586c45df18814ef4d3b0e863b7f0d13ca41'>;
+  StorageHashBase<'06568c9216f221014f2cc0d652243b3dd5668fa71d96b32451ef7cb4722423d0'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -379,6 +379,7 @@ export namespace Models {
     kind: FieldOutputTypes['machines']['Runtime']['kind'];
     machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
     status: FieldOutputTypes['machines']['Runtime']['status'];
+    updateStatus: FieldOutputTypes['machines']['Runtime']['updateStatus'];
     version: FieldOutputTypes['machines']['Runtime']['version'];
     machine: machines_Machine;
     readonly [RelationKeys]?: 'machine';
@@ -766,6 +767,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updateStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly version: {
@@ -1165,6 +1172,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly updateStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly version: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1192,6 +1203,7 @@ type ContractBase = Omit<
                 readonly kind: { readonly column: 'kind' };
                 readonly machineId: { readonly column: 'machineId' };
                 readonly status: { readonly column: 'status' };
+                readonly updateStatus: { readonly column: 'updateStatus' };
                 readonly version: { readonly column: 'version' };
               };
             };

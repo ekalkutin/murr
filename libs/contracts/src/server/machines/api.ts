@@ -3,6 +3,8 @@ export const MachinesApi = {
   Unpair: '/machines/:machineId',
   CreatePairingCode: '/machines/pairing-codes',
   Pair: '/machines/pair',
+  /** Answers once the machine has the command, the list shows the progress. */
+  UpdateRuntime: '/machines/runtimes/:runtimeId/update',
   /** WebSocket, which the daemon keeps open while it runs. */
   Connect: '/machines/connect',
 } as const;

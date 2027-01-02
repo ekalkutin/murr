@@ -10,6 +10,7 @@ import { MachineConnectionsImpl } from './machine-connections.impl.js';
 
 const createConnection = () => ({
   isOpen: () => true,
+  updateRuntime: () => {},
   close: vi.fn<MachineConnection['close']>(),
 });
 

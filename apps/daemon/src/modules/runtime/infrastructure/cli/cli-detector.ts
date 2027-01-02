@@ -1,10 +1,10 @@
-import {
-  RuntimeStatus,
-  type ReportedRuntimeDto,
-} from '@murr/contracts/server/machines';
+import { RuntimeStatus } from '@murr/contracts/server/machines';
 
 import { isNewerVersion } from '../../../../shared/is-newer-version.js';
-import { RuntimeDetector } from '../../application/ports/index.js';
+import {
+  RuntimeDetector,
+  type DetectedRuntime,
+} from '../../application/ports/index.js';
 
 import type { Executable } from './executable.js';
 import type { Executables } from './executables.js';
@@ -20,7 +20,7 @@ export abstract class CliDetector extends RuntimeDetector {
     super();
   }
 
-  public override async detect(): Promise<ReportedRuntimeDto> {
+  public override async detect(): Promise<DetectedRuntime> {
     const { kind } = this;
     const cli = await this.executables.find(this.command);
     if (!cli)

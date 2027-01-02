@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { fromEvent, lastValueFrom, takeUntil } from 'rxjs';
 
-import { WatchRuntimesUseCase } from '../../../runtime/index.js';
+import {
+  UpdateRuntimeUseCase,
+  WatchRuntimesUseCase,
+} from '../../../runtime/index.js';
 import { KeepMurrUpdatedUseCase } from '../../../update/index.js';
 import type { Machine } from '../../domain/entities/index.js';
 import {
@@ -21,6 +24,7 @@ export class KeepMachineOnlineUseCase {
     private readonly server: ServerConnection,
     private readonly updates: KeepMurrUpdatedUseCase,
     private readonly watchRuntimes: WatchRuntimesUseCase,
+    private readonly updateRuntime: UpdateRuntimeUseCase,
   ) {}
 
   public async execute(stop: AbortSignal): Promise<void> {
@@ -76,6 +80,7 @@ export class KeepMachineOnlineUseCase {
       .connect(machine, {
         updateStatus: this.updates.status,
         runtimes: this.watchRuntimes.runtimes,
+        onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })
       .pipe(takeUntil(fromEvent(stop, 'abort')));

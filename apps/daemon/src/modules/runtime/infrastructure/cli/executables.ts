@@ -1,5 +1,6 @@
 import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 
 import { Executable } from './executable.js';
@@ -30,7 +31,12 @@ export class Executables {
       this.shellPath = this.readShellPath();
       this.shellPathReadAt = Date.now();
     }
-    const paths = [await this.shellPath, process.env.PATH];
+    const paths = [
+      await this.shellPath,
+      process.env.PATH,
+      // Сюда ставят CLI их установщики, но в PATH эта папка есть не у всех.
+      join(homedir(), '.local', 'bin'),
+    ];
 
     return [
       ...new Set(

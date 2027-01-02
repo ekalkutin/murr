@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
 import { reportedRuntimeSchema } from './dto/runtime.dto.ts';
+import { RuntimeKind } from './runtime.ts';
 import { MachineUpdateStatus } from './update.ts';
 
 export const ServerEvent = {
   Challenge: 'challenge',
   Authenticated: 'authenticated',
   Pong: 'pong',
+  /** Brings the latest version, also when the runtime is not installed. */
+  UpdateRuntime: 'update-runtime',
 } as const;
 
 export const serverEventSchema = z.discriminatedUnion('event', [
@@ -16,6 +19,10 @@ export const serverEventSchema = z.discriminatedUnion('event', [
   }),
   z.object({ event: z.literal(ServerEvent.Authenticated) }),
   z.object({ event: z.literal(ServerEvent.Pong) }),
+  z.object({
+    event: z.literal(ServerEvent.UpdateRuntime),
+    data: z.object({ kind: z.enum(RuntimeKind) }),
+  }),
 ]);
 export type ServerEventDto = z.infer<typeof serverEventSchema>;
 

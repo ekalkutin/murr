@@ -1,8 +1,6 @@
 import type React from 'react';
 
 import type { RuntimeDto } from '@murr/contracts/server/machines';
-import { WarningBadge } from '@murr/ui/components/warning-badge';
-import { Button } from '@murr/ui/primitives/button';
 import {
   Item,
   ItemActions,
@@ -14,9 +12,8 @@ import {
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { RuntimeLogo } from '../../../shared/ui';
-import { runtimeState } from '../lib/runtime-state';
 
-import { CommandPopover } from './command-popover';
+import { RuntimeActions } from './runtime-actions';
 
 type Props = {
   runtime: RuntimeDto;
@@ -28,7 +25,6 @@ export const RuntimeRow: React.FC<Props> = (props) => {
   const { runtime, isKnown } = props;
   const { kind, version } = runtime;
   const name = RUNTIME_NAMES[kind];
-  const { text, needsAttention, fix } = runtimeState(runtime);
   const t = useMessages('machinesPage');
 
   return (
@@ -49,28 +45,7 @@ export const RuntimeRow: React.FC<Props> = (props) => {
         </ItemTitle>
       </ItemContent>
       <ItemActions className='ms-auto'>
-        {isKnown &&
-          text &&
-          (needsAttention ? (
-            <WarningBadge>{t(text)}</WarningBadge>
-          ) : (
-            <span className='text-[13px] text-muted-foreground'>{t(text)}</span>
-          ))}
-        {isKnown && fix && (
-          <CommandPopover
-            command={fix.command}
-            align='end'
-            trigger={
-              <Button
-                variant='secondary'
-                size='sm'
-                aria-label={`${t(fix.label)}: ${name}`}
-              >
-                {t(fix.label)}
-              </Button>
-            }
-          />
-        )}
+        {isKnown && <RuntimeActions runtime={runtime} />}
       </ItemActions>
     </Item>
   );

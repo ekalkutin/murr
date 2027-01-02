@@ -17,7 +17,7 @@
 ## Действия и статусы
 
 - **Машина:** `pair` / `unpair`, «привязать» / «отвязать», одноразовый код — `PairingCode`. Статус — `online` / `offline`. Обновление Murr — `updating`, `failed`.
-- **Runtime:** `ready`, `not-installed`, `outdated`, `signed-out`, `failed` (не удалось проверить).
+- **Runtime:** `ready`, `not-installed`, `outdated`, `signed-out`, `failed` (не удалось проверить). Обновление и установка — `updating`, `failed`.
 - **Устройство:** `authorize` / `revoke`, «разрешить доступ» / «отозвать доступ».
 - **Действие агента:** `approve` / `reject`, «одобрить» / «отклонить».
 - **Run:** `queued`, `running`, `waiting` (ждёт ответа или одобрения), `completed`, `failed`, `cancelled`.

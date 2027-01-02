@@ -31,6 +31,8 @@ export default {
   runtimeSignedOut: 'Signed out',
   runtimeFailed: 'Couldn’t check',
   install: 'Install',
+  installing: 'Installing…',
+  installFailed: 'Couldn’t install',
   update: 'Update',
   signIn: 'Sign in',
   details: 'Details of “{{name}}”',

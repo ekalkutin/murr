@@ -12,6 +12,7 @@ import {
   ReportMachineUpdateUseCase,
   UnpairCurrentMachineUseCase,
   UnpairMachineUseCase,
+  UpdateRuntimeUseCase,
 } from './use-cases/index.js';
 
 export const APPLICATION_PROVIDERS: Provider[] = [
@@ -26,4 +27,5 @@ export const APPLICATION_PROVIDERS: Provider[] = [
   ReportMachineUpdateUseCase,
   UnpairCurrentMachineUseCase,
   UnpairMachineUseCase,
+  UpdateRuntimeUseCase,
 ];

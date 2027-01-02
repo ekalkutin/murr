@@ -5,31 +5,41 @@ import {
 
 import { RUNTIME_COMMANDS } from './runtime-commands';
 
-/** What the row says and which command helps, the keys are messages. */
+/** What the row says and offers, the texts are keys of messages. */
 export const runtimeState = ({ kind, status }: RuntimeDto) => {
   const { installCommand, signInCommand, updateCommand } =
     RUNTIME_COMMANDS[kind];
+  const install = {
+    label: 'install',
+    progress: 'installing',
+    failure: 'installFailed',
+    command: installCommand,
+  } as const;
+  const update = {
+    label: 'update',
+    progress: 'updating',
+    failure: 'updateFailed',
+    command: updateCommand,
+  } as const;
 
   switch (status) {
     case RuntimeStatus.Ready:
-      return { text: 'runtimeReady' } as const;
+      return { text: 'runtimeReady', update } as const;
     case RuntimeStatus.NotInstalled:
-      return {
-        fix: { label: 'install', command: installCommand },
-      } as const;
+      return { update: install } as const;
     case RuntimeStatus.Outdated:
       return {
         text: 'runtimeOutdated',
         needsAttention: true,
-        fix: { label: 'update', command: updateCommand },
+        update,
       } as const;
     case RuntimeStatus.SignedOut:
       return {
         text: 'runtimeSignedOut',
         needsAttention: true,
-        fix: { label: 'signIn', command: signInCommand },
+        signInCommand,
       } as const;
     case RuntimeStatus.Failed:
-      return { text: 'runtimeFailed', needsAttention: true } as const;
+      return { text: 'runtimeFailed', needsAttention: true, update } as const;
   }
 };

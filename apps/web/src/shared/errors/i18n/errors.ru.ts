@@ -19,6 +19,7 @@ export default {
   },
   machines: {
     machineNotFound: 'Эта машина уже отвязана.',
+    machineOffline: 'Эта машина не в сети.',
   },
   agents: {
     agentNotFound: 'Этого агента уже удалили.',

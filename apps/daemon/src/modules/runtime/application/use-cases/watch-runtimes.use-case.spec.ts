@@ -18,11 +18,13 @@ const codex = (status: RuntimeStatus): ReportedRuntimeDto => ({
   kind: RuntimeKind.Codex,
   status,
   version: null,
+  updateStatus: null,
 });
 const claudeCode: ReportedRuntimeDto = {
   kind: RuntimeKind.ClaudeCode,
   status: RuntimeStatus.Ready,
   version: '2.1.358',
+  updateStatus: null,
 };
 
 const detectCodex = vi.fn<RuntimeDetector['detect']>();

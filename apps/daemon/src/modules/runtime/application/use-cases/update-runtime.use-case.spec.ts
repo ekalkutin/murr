@@ -1,0 +1,111 @@
+import { Logger } from '@nestjs/common';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+import {
+  RuntimeKind,
+  RuntimeStatus,
+  RuntimeUpdateStatus,
+  type ReportedRuntimeDto,
+} from '@murr/contracts/server/machines';
+
+import type {
+  DetectedRuntime,
+  RuntimeDetector,
+  RuntimeUpdater,
+} from '../ports/index.js';
+
+import { UpdateRuntimeUseCase } from './update-runtime.use-case.js';
+import { WatchRuntimesUseCase } from './watch-runtimes.use-case.js';
+
+const kind = RuntimeKind.Codex;
+const outdated: DetectedRuntime = {
+  kind,
+  status: RuntimeStatus.Outdated,
+  version: '0.99.0',
+};
+const updated: DetectedRuntime = {
+  kind,
+  status: RuntimeStatus.SignedOut,
+  version: '0.180.0',
+};
+
+const detect = vi.fn<RuntimeDetector['detect']>();
+const update = vi.fn<RuntimeUpdater['update']>();
+let watchRuntimes: WatchRuntimesUseCase;
+let updateRuntime: UpdateRuntimeUseCase;
+let reports: ReportedRuntimeDto[];
+
+beforeEach(async () => {
+  Logger.overrideLogger(false);
+  vi.resetAllMocks();
+  detect.mockResolvedValue(outdated);
+  watchRuntimes = new WatchRuntimesUseCase([{ kind, detect }]);
+  updateRuntime = new UpdateRuntimeUseCase([{ kind, update }], watchRuntimes);
+  reports = [];
+  watchRuntimes.runtimes.subscribe(([runtime]) => reports.push(runtime!));
+  await watchRuntimes.check();
+});
+
+it('reports the new version before it says the update is over', async () => {
+  update.mockImplementation(async () => {
+    detect.mockResolvedValue(updated);
+  });
+
+  await updateRuntime.execute(kind);
+
+  const { Updating } = RuntimeUpdateStatus;
+  expect(reports).toEqual([
+    { ...outdated, updateStatus: null },
+    { ...outdated, updateStatus: Updating },
+    { ...updated, updateStatus: Updating },
+    { ...updated, updateStatus: null },
+  ]);
+});
+
+it('fails when the updater fails or changes nothing', async () => {
+  const failed = { ...outdated, updateStatus: RuntimeUpdateStatus.Failed };
+
+  update.mockRejectedValueOnce(new Error('no space left'));
+  await updateRuntime.execute(kind);
+  expect(reports.at(-1)).toEqual(failed);
+
+  await updateRuntime.execute(kind);
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(reports.at(-1)).toEqual(failed);
+});
+
+it('forgets the failure once the runtime is updated by hand', async () => {
+  update.mockRejectedValue(new Error('no space left'));
+  await updateRuntime.execute(kind);
+
+  await watchRuntimes.check();
+  expect(reports.at(-1)?.updateStatus).toBe(RuntimeUpdateStatus.Failed);
+
+  detect.mockResolvedValue(updated);
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
+it('runs one update of a runtime at a time', async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  update.mockReturnValue(promise);
+
+  const first = updateRuntime.execute(kind);
+  await updateRuntime.execute(kind);
+  resolve();
+  await first;
+
+  expect(update).toHaveBeenCalledOnce();
+});
+
+it('does not trust a check that started before the update ended', async () => {
+  const { promise, resolve } = Promise.withResolvers<DetectedRuntime>();
+  detect.mockReturnValueOnce(promise).mockResolvedValue(updated);
+  const earlyCheck = watchRuntimes.check();
+
+  const updating = updateRuntime.execute(kind);
+  resolve(outdated);
+  await Promise.all([earlyCheck, updating]);
+
+  expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});

@@ -1,4 +1,8 @@
-export { RUNTIME_DETECTORS, RuntimeDetector } from './runtime-detector.js';
+export {
+  RUNTIME_DETECTORS,
+  RuntimeDetector,
+  type DetectedRuntime,
+} from './runtime-detector.js';
 export {
   RUNTIME_LAUNCHERS,
   RuntimeLauncher,
@@ -14,3 +18,4 @@ export {
   type Approval,
   type RuntimeSessionEvent,
 } from './runtime-session.js';
+export { RUNTIME_UPDATERS, RuntimeUpdater } from './runtime-updater.js';

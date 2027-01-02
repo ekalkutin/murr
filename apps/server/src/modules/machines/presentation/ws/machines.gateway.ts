@@ -63,6 +63,9 @@ type SocketState = {
   machineId?: MachineId;
 };
 
+const send = (socket: WebSocket, event: ServerEventDto): void =>
+  socket.send(JSON.stringify(event));
+
 /** Машина в сети, пока её daemon держит здесь подтверждённое соединение. */
 @Public()
 @UseFilters(CloseOnErrorFilter)
@@ -90,11 +93,7 @@ export class MachinesGateway
     );
     this.states.set(socket, { nonce, silenceTimer });
 
-    const challenge: ServerEventDto = {
-      event: ServerEvent.Challenge,
-      data: { nonce },
-    };
-    socket.send(JSON.stringify(challenge));
+    send(socket, { event: ServerEvent.Challenge, data: { nonce } });
   }
 
   public handleDisconnect(socket: WebSocket): void {
@@ -122,6 +121,8 @@ export class MachinesGateway
     const id = new MachineId(machineId);
     const connection: MachineConnection = {
       isOpen: () => socket.readyState === WebSocket.OPEN,
+      updateRuntime: (kind) =>
+        send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
       close: (reason) => socket.close(closeCodes[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));

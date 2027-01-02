@@ -35,6 +35,7 @@ let machine: Machine;
 let subscription: Subscription | undefined;
 const updateStatus = new BehaviorSubject<MachineUpdateStatus | null>(null);
 const onUnsupportedProtocol = vi.fn<() => void>();
+const onUpdateRuntime = vi.fn<(kind: RuntimeKind) => void>();
 let runtimes: ReplaySubject<ReportedRuntimeDto[]>;
 
 beforeEach(async () => {
@@ -42,6 +43,7 @@ beforeEach(async () => {
   updateStatus.next(null);
   runtimes = new ReplaySubject(1);
   onUnsupportedProtocol.mockReset();
+  onUpdateRuntime.mockReset();
   server = new WebSocketServer({ port: 0, path: '/api/machines/connect' });
   await once(server, 'listening');
 
@@ -61,7 +63,12 @@ afterEach(() => {
   server.close();
 });
 
-const options = () => ({ updateStatus, runtimes, onUnsupportedProtocol });
+const options = () => ({
+  updateStatus,
+  runtimes,
+  onUpdateRuntime,
+  onUnsupportedProtocol,
+});
 
 const connect = async () => {
   const onOnline = vi.fn<() => void>();
@@ -195,7 +202,12 @@ it('tells the server when an update starts', async () => {
 
 it('tells the server about the runtimes after every connection', async () => {
   const reported: ReportedRuntimeDto[] = [
-    { kind: RuntimeKind.Codex, status: RuntimeStatus.Ready, version: '1.0.0' },
+    {
+      kind: RuntimeKind.Codex,
+      status: RuntimeStatus.Ready,
+      version: '1.0.0',
+      updateStatus: null,
+    },
   ];
   const expected = {
     event: DaemonEvent.ReportRuntimes,
@@ -214,6 +226,21 @@ it('tells the server about the runtimes after every connection', async () => {
   const second = receive(next);
   send(next, { event: ServerEvent.Authenticated });
   expect(await second).toEqual(expected);
+});
+
+it('passes on the request to update a runtime', async () => {
+  const { onOnline, socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  await vi.waitFor(() => expect(onOnline).toHaveBeenCalledOnce());
+
+  send(socket, {
+    event: ServerEvent.UpdateRuntime,
+    data: { kind: RuntimeKind.Codex },
+  });
+
+  await vi.waitFor(() =>
+    expect(onUpdateRuntime).toHaveBeenCalledExactlyOnceWith(RuntimeKind.Codex),
+  );
 });
 
 it('closes the connection when unsubscribed', async () => {

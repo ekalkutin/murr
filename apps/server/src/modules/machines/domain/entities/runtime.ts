@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
+import {
+  RuntimeKind,
+  RuntimeStatus,
+  RuntimeUpdateStatus,
+} from '@murr/contracts/server/machines';
 
 import { Aggregate, RuntimeId } from '../../../../shared/kernel/index.js';
 import { MachineId } from '../value-objects/index.js';
@@ -10,11 +14,13 @@ type CreateProps = Readonly<{
   kind: RuntimeKind;
   status: RuntimeStatus;
   version: string | null;
+  updateStatus: RuntimeUpdateStatus | null;
 }>;
 
 type UpdateProps = Readonly<{
   status: RuntimeStatus;
   version: string | null;
+  updateStatus: RuntimeUpdateStatus | null;
 }>;
 
 type ReconstituteProps = Readonly<{
@@ -23,6 +29,7 @@ type ReconstituteProps = Readonly<{
   kind: string;
   status: string;
   version: string | null;
+  updateStatus: string | null;
 }>;
 
 /** На машине один runtime каждого вида. */
@@ -33,6 +40,7 @@ export class Runtime extends Aggregate<RuntimeId> {
     readonly kind: RuntimeKind,
     readonly status: RuntimeStatus,
     readonly version: string | null,
+    readonly updateStatus: RuntimeUpdateStatus | null,
   ) {
     super(id);
   }
@@ -44,6 +52,7 @@ export class Runtime extends Aggregate<RuntimeId> {
       props.kind,
       props.status,
       props.version,
+      props.updateStatus,
     );
   }
 
@@ -54,11 +63,19 @@ export class Runtime extends Aggregate<RuntimeId> {
       z.enum(RuntimeKind).parse(props.kind),
       z.enum(RuntimeStatus).parse(props.status),
       props.version,
+      z.enum(RuntimeUpdateStatus).nullable().parse(props.updateStatus),
     );
   }
 
   /** Сохраняет `id`: на него ссылаются агенты. */
-  public update({ status, version }: UpdateProps): Runtime {
-    return new Runtime(this.id, this.machineId, this.kind, status, version);
+  public update({ status, version, updateStatus }: UpdateProps): Runtime {
+    return new Runtime(
+      this.id,
+      this.machineId,
+      this.kind,
+      status,
+      version,
+      updateStatus,
+    );
   }
 }
