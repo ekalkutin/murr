@@ -1,8 +1,7 @@
-import { UnplugIcon } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from 'react-router';
 
-import { Button } from '@murr/ui/primitives/button';
+import { LinkStatus } from '@murr/link/client';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -15,7 +14,6 @@ import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PagePanel } from '../../../shared/ui';
 import { PANEL_BESIDE_LIST, WIDE_SCREEN } from '../lib/screen-queries';
 import { allChats, ListedStatus } from '../model/all-chats';
-import { ConnectionStatus } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import {
@@ -33,6 +31,7 @@ import { AllChatsList } from './all-chats-list';
 import { AllChatsSkeleton } from './all-chats-skeleton';
 import { ChatPanel } from './chat-panel';
 import { NewChatForm } from './new-chat-form';
+import { OfflineRow } from './offline-row';
 import { ScreenState } from './screen-state';
 import { SidePanel } from './side-panel';
 import { StartedChat } from './started-chat';
@@ -65,22 +64,19 @@ export const AllChats: React.FC<Props> = (props) => {
     machine,
     state: machines[machine.id] ?? initialMachineChats,
   }));
-  const offline = agentMachines.filter(
-    ({ state }) => state.connection.status === ConnectionStatus.Offline,
+  const offline = agentMachines.flatMap(({ machine, state: { link } }) =>
+    link.status === LinkStatus.Offline
+      ? [{ machine, failure: link.failure }]
+      : [],
   );
   // The composer tells about the machine of its agent itself.
   const otherOffline = offline.filter(
     ({ machine }) => machine.id !== picked?.machine?.id,
   );
-  const unsupported = agentMachines.filter(({ state }) => state.isUnsupported);
   const isLoading = agentMachines.some(
-    ({ state }) =>
-      !state.isLoaded &&
-      !state.isUnsupported &&
-      state.connection.status !== ConnectionStatus.Offline,
+    ({ state }) => !state.isLoaded && state.link.status !== LinkStatus.Offline,
   );
-  const isEmpty =
-    !chats.length && !isLoading && !offline.length && !unsupported.length;
+  const isEmpty = !chats.length && !isLoading && !offline.length;
 
   const openAgent = agents.find(({ id }) => id === open?.agentId);
   const openChat = chats.find(
@@ -142,31 +138,13 @@ export const AllChats: React.FC<Props> = (props) => {
             />
           )}
         </div>
-        {otherOffline.map(({ machine }) => (
-          <div
+        {otherOffline.map(({ machine, failure }) => (
+          <OfflineRow
             key={machine.id}
-            className='mb-2 flex items-center gap-3 px-2 text-sm text-muted-foreground'
-          >
-            <UnplugIcon aria-hidden className='size-4 shrink-0' />
-            <span className='min-w-0 flex-1'>
-              {t('offlineTitle', { machine: machine.name })}
-            </span>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() => reconnect(machine.id)}
-            >
-              {t('retry')}
-            </Button>
-          </div>
-        ))}
-        {unsupported.map(({ machine }) => (
-          <p
-            key={machine.id}
-            className='mb-2 px-2 text-sm text-muted-foreground'
-          >
-            {t('unsupportedText', { machine: machine.name })}
-          </p>
+            machineName={machine.name}
+            failure={failure}
+            onRetry={() => reconnect(machine.id)}
+          />
         ))}
         <AllChatsList
           chats={chats}

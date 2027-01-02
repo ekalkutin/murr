@@ -21,10 +21,11 @@ import {
   noOpenChats,
   showSelection,
   withoutMissing,
+  withTabsOf,
   type OpenChats,
 } from './open-chats';
 
-const MACHINE = { id: 'machine', name: 'Laptop' };
+const MACHINE = { id: 'machine', name: 'Laptop', publicKey: 'key' };
 const agent: ChatAgent = {
   id: 'agent',
   mainChatId: 'main',
@@ -130,6 +131,17 @@ it('skips tabs with chats of another agent', () => {
   ).toEqual({ [agent.id]: { chatIds: [], shownId: 'main' } });
 });
 
+it('takes the tabs of another window and keeps showing its own chat', () => {
+  const own = show('a', 'b');
+  const other = closeChat(show('b', 'a', 'c'), agent, 'b');
+  const merged = withTabsOf(own, other);
+  expect(merged.byAgent[agent.id]).toEqual({
+    chatIds: ['a', 'c'],
+    shownId: 'b',
+  });
+  expect(withTabsOf(merged, other)).toBe(merged);
+});
+
 describe('chatToOpen', () => {
   it('opens the main chat at first and the last open one later', () => {
     const chats = [chat('a'), chat('main')];
@@ -200,7 +212,10 @@ it('lists a chat before its machine creates it', () => {
       },
     },
     sentAt: '2026-01-01T00:00:00.000Z',
+    isAccepted: false,
     rejection,
+    isLeftover: false,
+    isHeld: false,
   });
   expect(
     listedIds({

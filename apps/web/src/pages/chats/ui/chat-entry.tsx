@@ -14,11 +14,11 @@ import { Marker, MarkerContent } from '@murr/ui/primitives/marker';
 
 import { useLanguage, useMessages } from '../../../shared/i18n';
 import { formatDateTime } from '../lib/format-time';
+import { DraftKind, draftName } from '../model/chat-drafts';
 import type { FeedEntry, FeedItem } from '../model/chat-feed';
 import { isRequested, rejectionText } from '../model/chat-requests';
 import { isBroken } from '../model/chat-status';
-import { ConnectionStatus } from '../model/chats-source';
-import type { MachineChats } from '../model/machine-chats';
+import { isOnline, type MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
 
 import { ActionSteps } from './action-steps';
@@ -30,6 +30,7 @@ import { RunOutcome } from './run-outcome';
 
 type Props = {
   entry: FeedEntry;
+  agentId: string;
   machineId: string;
   state: MachineChats;
   chatId: string;
@@ -43,11 +44,11 @@ const PASSING_COMMANDS = [
 ];
 
 export const ChatEntry: React.FC<Props> = (props) => {
-  const { entry, machineId, state, chatId, chat } = props;
+  const { entry, agentId, machineId, state, chatId, chat } = props;
   const t = useMessages('chats');
   const { locale } = useLanguage();
-  const { send, dismissRejection } = useChats();
-  const isOffline = state.connection.status !== ConnectionStatus.Online;
+  const { send, sendHeld, dismissRejection } = useChats();
+  const isOffline = !isOnline(state);
   const isPassing =
     isOffline || isRequested(state, chatId, ...PASSING_COMMANDS);
 
@@ -80,7 +81,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
             {(delivery === MessageDelivery.Undelivered ||
               delivery === MessageDelivery.Unknown) && (
               <LostNote
-                delivery={delivery}
+                loss={delivery}
                 isDisabled={isPassing}
                 onResend={() =>
                   send(machineId, {
@@ -113,6 +114,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
         return (
           <QuestionCard
             form={item}
+            draftName={draftName(DraftKind.Answers, agentId, chatId)}
             isDisabled={
               isOffline ||
               isRequested(state, chatId, ChatCommand.AnswerQuestions)
@@ -179,7 +181,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
       );
     }
     case 'outgoing': {
-      const { command, rejection, sentAt } = entry.request;
+      const { command, rejection, isHeld, sentAt } = entry.request;
       return (
         <MessageBubble
           author={MessageAuthor.Account}
@@ -208,6 +210,12 @@ export const ChatEntry: React.FC<Props> = (props) => {
                 {t('sendAgain')}
               </Button>
             </div>
+          ) : isHeld ? (
+            <LostNote
+              loss='unconfirmed'
+              isDisabled={isOffline}
+              onResend={() => sendHeld(machineId, command.id)}
+            />
           ) : (
             <SendingNote />
           )}

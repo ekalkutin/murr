@@ -28,8 +28,6 @@ export type DeviceStore = Readonly<{
     machineId: string,
     publicKey: string,
   ) => Promise<boolean>;
-  /** The private keys cannot be restored afterwards. */
-  clear: () => Promise<void>;
 }>;
 
 type StoredDevice = Readonly<{
@@ -156,8 +154,4 @@ export const createDeviceStore = (): DeviceStore => ({
         (await addOnce(store, `${accountId}/${machineId}`, publicKey)) ===
         publicKey,
     ),
-  clear: async () => {
-    for (const name of [DEVICES, MACHINES])
-      await inStore(name, 'readwrite', (store) => resultOf(store.clear()));
-  },
 });

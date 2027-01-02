@@ -67,9 +67,6 @@ export default {
   noMachineTitle: 'У агента нет машины',
   noMachineText: 'Выберите runtime в его настройках, чтобы начать чат.',
   openSettings: 'Открыть настройки',
-  unsupportedTitle: 'Нужно обновить Murr на машине',
-  unsupportedText:
-    'Программа на машине «{{machine}}» говорит на другой версии протокола. Выполните там «murr update».',
 
   agentOffline: 'нет связи',
   markNeedsAnswer: 'Ждёт вашего ответа',
@@ -82,6 +79,7 @@ export default {
   feed: 'Сообщения',
   loadEarlier: 'Показать более ранние',
   toLatest: 'К последним сообщениям',
+  toAnswer: 'Агент ждёт ответа',
   copy: 'Скопировать',
   copied: 'Скопировано',
   copyFailed: 'Не удалось скопировать',
@@ -100,6 +98,8 @@ export default {
   undelivered: 'Не доставлено',
   undeliveredHint:
     'Агент остановился раньше, чем получил сообщение. Само оно не отправится.',
+  unconfirmedHint:
+    'Страница закрылась раньше, чем машина подтвердила сообщение. Само оно не отправится.',
   deliveryUnknown: 'Возможно, не доставлено',
   deliveryUnknownWarning:
     'Связь с агентом оборвалась, пока сообщение было в пути. Если он его получил, повторная отправка повторит и задачу.',
@@ -116,6 +116,22 @@ export default {
   continue: 'Продолжить',
 
   approvalTitle: 'Агент просит разрешения',
+  approvalCommand: 'Выполнить команду',
+  approvalNetwork: 'Выйти в сеть',
+  approvalEdits: 'Изменить файлы',
+  approvalPermissions: 'Расширить права',
+  approvalMcpTool: 'Запустить инструмент MCP',
+  approvalMcpForm: 'Ответить серверу MCP',
+  approvalMcpUrl: 'Открыть ссылку сервера MCP',
+  approvalPlan: 'Приступить к плану',
+  approvalTool: 'Использовать инструмент',
+  approvalReason: 'Агент поясняет: {{reason}}',
+  approveForTurn: 'Разрешить на этот раз',
+  approveWithReview: 'Разрешить с проверкой',
+  rejectAndContinue: 'Продолжить без этого',
+  rejectAndStop: 'Запретить и остановить',
+  approve: 'Разрешить',
+  reject: 'Запретить',
   approvalApproved: 'Разрешено',
   approvalRejected: 'Запрещено',
   approvalExpired: 'Больше не нужно',
@@ -131,16 +147,51 @@ export default {
   questionsSkipped: 'Вы пропустили вопросы',
   questionsExpired: 'Агент больше не ждёт ответов',
 
-  parallelTitle: 'В этой же папке работает другой чат',
+  parallelTitle: 'Агент уже работает в другом чате',
   parallelText:
-    'Сейчас идёт и «{{title}}». Агенты могут затереть правки друг друга.',
+    'Сейчас идёт «{{title}}». В общих папках правки могут затереть друг друга.',
   openChat: 'Открыть',
-  offlineTitle: 'Нет прямого соединения с машиной «{{machine}}»',
-  offlineBlocked: 'Его не пропускает ваша сеть или сеть машины.',
-  offlineTimedOut: 'Машина перестала отвечать.',
-  offlineAdvice:
-    'Подключите оба устройства к одному VPN, например Tailscale, и попробуйте ещё раз.',
   connecting: 'Подключаемся к машине «{{machine}}»…',
+  reconnecting: 'Связь прервалась, подключаемся снова…',
+  linkFailedTitle: 'Нет связи с машиной «{{machine}}»',
+  machineOfflineTitle: 'Машина «{{machine}}» не в сети',
+  noPathTitle: 'Нет прямой связи с машиной «{{machine}}»',
+  machineOutdatedTitle: 'Обновите Murr на машине «{{machine}}»',
+  serverUnreachable: 'Сервер Murr не отвечает. Проверьте интернет.',
+  signedOut: 'Вы вышли из аккаунта. Войдите ещё раз.',
+  machineOffline: 'Когда она включится, чаты откроются сами.',
+  machineNotFound: 'Её больше нет в вашем аккаунте.',
+  machineNotAnswering:
+    'Возможно, на ней старый Murr. Выполните там «murr update».',
+  machineOutdated: 'Выполните там «murr update».',
+  clientOutdated: 'Страница устарела. Перезагрузите её.',
+  tooManyLinks: 'Слишком много подключений. Закройте лишние вкладки.',
+  machineUnable: 'Прямая связь там не работает. Выполните «murr update».',
+  chatsUnavailable: 'Чаты на ней не открылись. Перезапустите там Murr.',
+  channelLost: 'Она перестала отвечать. Подключаемся снова.',
+  machineNotVerified:
+    'Отвечает кто-то другой. Переустановили Murr? Привяжите машину заново.',
+  deviceRefused:
+    'Она не приняла это устройство. Выйдите из аккаунта и войдите снова.',
+  browserUnsupported:
+    'Этот браузер не подходит. Откройте Murr в Chrome, Edge, Firefox или Safari.',
+  browserOutdated: 'Браузер устарел. Обновите его.',
+  machineUdpPortBusy:
+    'UDP-порт {{port}} на ней занят. Выберите там другой: «murr udp-port {{freePort}}».',
+  allowLocalNetwork:
+    'Разрешите доступ к локальной сети в настройках сайта в браузере.',
+  changeNetwork:
+    'Смените сеть на этом устройстве или включите Tailscale на обоих.',
+  machineFirewall: 'На ней закрыт порт для входящих соединений.',
+  machineUdpBlocked:
+    'Её сеть блокирует UDP. Подключите оба устройства к VPN, например Tailscale.',
+  useVpn: 'Подключите оба устройства к одному VPN, например Tailscale.',
+  inSameNetwork: 'Машина в этой же сети?',
+  inCloud: 'Машина в облаке?',
+  howToOpenPort: 'Как открыть порт',
+  runOnMachine: 'Выполните на машине',
+  openPort:
+    'Откройте входящий UDP-порт {{port}} в панели облака и в файрволе машины.',
   dismiss: 'Закрыть',
 
   message: 'Сообщение',

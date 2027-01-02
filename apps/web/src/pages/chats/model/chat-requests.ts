@@ -1,35 +1,7 @@
 import { ChatCommand, ChatsErrorCode } from '@murr/contracts/daemon/chats';
 
 import type { MachineChats, Request } from './machine-chats';
-
-/** `null` if the command is not about a chat or the chat is not known. */
-const chatIdOf = (
-  { items, runs, chats }: MachineChats,
-  { command }: Request,
-): string | null => {
-  switch (command.command) {
-    case ChatCommand.Subscribe:
-      return null;
-    case ChatCommand.StopRun:
-    case ChatCommand.ContinueRun: {
-      const { runId } = command.data;
-      return (
-        runs[runId]?.chatId ??
-        Object.values(chats).find(({ latestRun }) => latestRun.id === runId)
-          ?.id ??
-        null
-      );
-    }
-    case ChatCommand.ResendMessage:
-      return items[command.data.messageId]?.chatId ?? null;
-    case ChatCommand.AnswerApproval:
-      return items[command.data.approvalId]?.chatId ?? null;
-    case ChatCommand.AnswerQuestions:
-      return items[command.data.formId]?.chatId ?? null;
-    default:
-      return command.data.chatId;
-  }
-};
+import { chatIdOf } from './request-chat';
 
 /** Rejected commands that no entry of the feed shows. */
 const SHOWN_APART: ReadonlySet<ChatCommand> = new Set([
@@ -61,6 +33,7 @@ export const isRequested = (
   Object.values(state.requests).some(
     (request) =>
       request.rejection === null &&
+      !request.isHeld &&
       commands.includes(request.command.command) &&
       chatIdOf(state, request) === chatId,
   );

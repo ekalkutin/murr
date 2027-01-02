@@ -34,7 +34,7 @@ export const ComposerNotice: React.FC<Props> = (props) => {
           <p className='font-medium'>{title}</p>
           {children && <p className='text-description'>{children}</p>}
         </div>
-        <div className='ml-auto'>{action}</div>
+        <div className='ml-auto flex items-center gap-2'>{action}</div>
       </div>
     </div>
   );

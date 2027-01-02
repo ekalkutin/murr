@@ -15,11 +15,11 @@ import {
   type ChatItemDto,
   type RunDto,
 } from '@murr/contracts/daemon/chats';
+import { LinkProblem, LinkStatus, type LinkState } from '@murr/link/client';
 
 import { buildFeed } from './chat-feed';
 import { isRequested, rejectedActions } from './chat-requests';
 import { chatMark, ChatMark, chatsMark, parallelChats } from './chat-status';
-import { ConnectionStatus, OfflineReason } from './chats-source';
 import {
   initialMachineChats,
   machineChatsReducer,
@@ -109,23 +109,24 @@ const loaded = receive(
 );
 
 describe('machineChatsReducer', () => {
-  it('has lost the connection until it is online again', () => {
-    const statuses = [
-      [ConnectionStatus.Connecting, false],
-      [ConnectionStatus.Online, false],
-      [ConnectionStatus.Connecting, true],
-      [ConnectionStatus.Offline, true],
-      [ConnectionStatus.Connecting, true],
-      [ConnectionStatus.Online, false],
-    ] as const;
+  it('has lost the link until it is online again', () => {
+    const offline: LinkState = {
+      status: LinkStatus.Offline,
+      failure: { problem: LinkProblem.MachineOffline },
+    };
+    const links: [LinkState, boolean][] = [
+      [{ status: LinkStatus.Connecting }, false],
+      [{ status: LinkStatus.Online }, false],
+      [{ status: LinkStatus.Reconnecting }, true],
+      [offline, true],
+      [{ status: LinkStatus.Online }, false],
+      // The browser has brought the page back.
+      [{ status: LinkStatus.Connecting }, true],
+    ];
     let state = initialMachineChats;
-    for (const [status, isLost] of statuses) {
-      const connection = { status, reason: OfflineReason.TimedOut };
-      state = machineChatsReducer(state, {
-        type: 'connection-changed',
-        connection,
-      });
-      expect(state.isConnectionLost).toBe(isLost);
+    for (const [link, isLost] of links) {
+      state = machineChatsReducer(state, { type: 'link-changed', link });
+      expect(state.isLinkLost).toBe(isLost);
     }
   });
 
@@ -216,6 +217,114 @@ describe('machineChatsReducer', () => {
   });
 });
 
+const loadItems = (
+  id: string,
+  beforePosition: number | null,
+): ChatCommandDto => ({
+  id,
+  command: ChatCommand.LoadItems,
+  data: { chatId: CHAT_ID, beforePosition },
+});
+
+const itemsLoaded = (
+  commandId: string,
+  items: ChatItemDto[],
+): ChatEventDto => ({
+  event: ChatEvent.ItemsLoaded,
+  data: { commandId, items, runs: [], hasMore: false },
+});
+
+const completed = chat(run('run', 0, RunStatus.Completed));
+
+describe('after a break', () => {
+  const accepted: ChatEventDto = {
+    event: ChatEvent.CommandAccepted,
+    data: { commandId: 'command' },
+  };
+
+  it('asks for the last page again, but not for older ones', () => {
+    const state = [loadItems('last', null), loadItems('older', 7)].reduce(
+      sendCommand,
+      loaded,
+    );
+    expect(Object.keys(receive(state, snapshot(completed)).requests)).toEqual([
+      'last',
+    ]);
+  });
+
+  it('shows a message once if it came back with a page', () => {
+    const state = [sendMessage, loadItems('last', null)].reduce(
+      sendCommand,
+      loaded,
+    );
+    const message: ChatItemDto = {
+      ...item(5),
+      kind: ChatItemKind.Message,
+      author: MessageAuthor.Account,
+      delivery: MessageDelivery.Delivered,
+      text: 'hi',
+    };
+    expect(receive(state, itemsLoaded('last', [message])).requests).toEqual({});
+  });
+
+  it('does not wait for an accepted message that is above the page', () => {
+    const state = [sendMessage, loadItems('last', null)].reduce(
+      sendCommand,
+      loaded,
+    );
+    const page = itemsLoaded('last', [agentMessage(40)]);
+    expect(Object.keys(receive(state, page).requests)).toEqual(['command']);
+    expect(receive(state, accepted, page).requests).toEqual({});
+  });
+});
+
+describe('an erased chat', () => {
+  const deleted: ChatEventDto = {
+    event: ChatEvent.ChatDeleted,
+    data: { seq: 5, chatId: CHAT_ID },
+  };
+  const unsent = [
+    sendMessage,
+    {
+      id: 'stop',
+      command: ChatCommand.StopRun,
+      data: { runId: 'run' },
+    } satisfies ChatCommandDto,
+  ].reduce(sendCommand, receive(loaded, changed(agentMessage(1))));
+
+  it('leaves nothing, even if it is deleted twice', () => {
+    const state = receive(unsent, deleted, deleted);
+    expect(state).toMatchObject({ chats: {}, items: {}, requests: {} });
+    expect(buildFeed(state, AGENT_ID, CHAT_ID)).toEqual([]);
+  });
+
+  it('comes back empty', () => {
+    const state = receive(unsent, deleted, deleted, {
+      event: ChatEvent.ChatChanged,
+      data: { seq: 6, chat: completed },
+    });
+    expect(state.chats[CHAT_ID]).toBeDefined();
+    expect(buildFeed(state, AGENT_ID, CHAT_ID)).toEqual([]);
+  });
+
+  it('takes its messages away when a snapshot lacks it', () => {
+    expect(receive(unsent, snapshot()).requests).toEqual({});
+    // The machine has not created this one yet.
+    const created = sendCommand(loaded, {
+      id: 'create',
+      command: ChatCommand.CreateChat,
+      data: {
+        chatId: 'new',
+        agentId: AGENT_ID,
+        message: { id: 'message', text: 'hi' },
+      },
+    });
+    expect(Object.keys(receive(created, snapshot()).requests)).toEqual([
+      'create',
+    ]);
+  });
+});
+
 describe('buildFeed', () => {
   it('has nothing for another agent, whose chat this is not', () => {
     const state = receive(loaded, changed(agentMessage(1)));
@@ -288,7 +397,10 @@ describe('chat marks', () => {
         chat(completed, { id: 'done' }),
       ),
     );
-    expect(parallelChats(state, open).map(({ id }) => id)).toEqual(['same']);
-    expect(parallelChats(state, chat(completed))).toEqual([]);
+    expect(parallelChats(state, AGENT_ID, CHAT_ID).map(({ id }) => id)).toEqual(
+      ['same'],
+    );
+    // A chat that is only being written has no id.
+    expect(parallelChats(state, AGENT_ID, null)).toHaveLength(2);
   });
 });

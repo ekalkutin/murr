@@ -95,6 +95,24 @@ export const closeChat = (
   };
 };
 
+const hasSameTabs = (a: AgentTabs | undefined, b: AgentTabs): boolean =>
+  a?.chatIds.join() === b.chatIds.join();
+
+/** Takes the tabs of another window, but not what it shows. */
+export const withTabsOf = (own: OpenChats, other: OpenChats): OpenChats => {
+  const changed = Object.entries(other.byAgent).filter(
+    ([agentId, tabs]) => !hasSameTabs(own.byAgent[agentId], tabs),
+  );
+  if (!changed.length) return own;
+  const byAgent = { ...own.byAgent };
+  for (const [agentId, { chatIds, shownId }] of changed)
+    byAgent[agentId] = {
+      chatIds,
+      shownId: own.byAgent[agentId]?.shownId ?? shownId,
+    };
+  return { ...own, byAgent };
+};
+
 /**
  * Where a click on the agent leads: to the chat that wants attention, then to
  * the last open one. If the agent is already on screen, to its main chat.

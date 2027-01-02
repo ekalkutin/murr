@@ -3,12 +3,14 @@ import type React from 'react';
 import { generatePath, Link } from 'react-router';
 
 import { ChatCommand } from '@murr/contracts/daemon/chats';
+import { LinkStatus } from '@murr/link/client';
 import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
-import { initialMachineChats } from '../model/machine-chats';
+import { DraftKind, draftName } from '../model/chat-drafts';
+import type { ChatAgent } from '../model/chats-source';
+import { initialMachineChats, isOnline } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
 
 import { AgentPicker } from './agent-picker';
@@ -16,7 +18,7 @@ import { ChatNotices } from './chat-notices';
 import { Composer } from './composer';
 import { ComposerNotice } from './composer-notice';
 
-const DRAFT_KEY = 'all-chats';
+const DRAFT_NAME = draftName(DraftKind.Message, null, null);
 
 type Props = {
   agent: ChatAgent;
@@ -32,13 +34,8 @@ export const NewChatForm: React.FC<Props> = (props) => {
   const t = useMessages('chats');
   const { machine } = agent;
   const state = (machine && machines[machine.id]) ?? initialMachineChats;
-  const { status } = state.connection;
-  const isOnline =
-    status === ConnectionStatus.Online &&
-    state.isLoaded &&
-    !state.isUnsupported;
   const isFirstConnection =
-    status === ConnectionStatus.Connecting && !state.isLoaded;
+    state.link.status === LinkStatus.Connecting && !state.isLoaded;
 
   const start = (text: string) => {
     if (!machine) return;
@@ -89,7 +86,7 @@ export const NewChatForm: React.FC<Props> = (props) => {
       )}
       <div className='relative'>
         <Composer
-          draftKey={DRAFT_KEY}
+          draftName={DRAFT_NAME}
           label={t('whatToDo')}
           placeholder={t('whatToDo')}
           sendLabel={t('startChat')}
@@ -101,7 +98,7 @@ export const NewChatForm: React.FC<Props> = (props) => {
             />
           }
           takesFocus={takesFocus}
-          isOnline={isOnline}
+          isOnline={isOnline(state) && state.isLoaded}
           onSend={start}
           isStopping={false}
         />

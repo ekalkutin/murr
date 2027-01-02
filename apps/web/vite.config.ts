@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, normalizePath } from 'vite';
+import { defaultClientConditions, defineConfig, normalizePath } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const icons = normalizePath(
@@ -18,6 +18,8 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': { target: 'http://localhost:3000', ws: true } },
   },
+  // Markdown is parsed in a worker, where a package for a page has no `document`.
+  resolve: { conditions: ['worker', ...defaultClientConditions] },
   plugins: [
     react(),
     tailwindcss(),
