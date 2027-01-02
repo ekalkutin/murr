@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable, Writable } from 'node:stream';
+import { setTimeout as wait } from 'node:timers/promises';
 
 import {
   ndJsonStream,
@@ -8,18 +9,29 @@ import {
 } from '@agentclientprotocol/sdk/experimental/v2';
 
 const STOP_TIMEOUT_MS = 5_000;
+const TERMINATION_TIMEOUT_MS = 2_000;
+const CHECK_INTERVAL_MS = 50;
 const OUTPUT_TAIL_LENGTH = 2_000;
 
-/** Процесс ACP-адаптера. Адаптер сам запускает CLI и завершает его за собой. */
+/**
+ * Процесс ACP-адаптера. Он сам запускает CLI, поэтому работает в своей группе:
+ * если зависнет, CLI завершится вместе с ним.
+ */
 export class AdapterProcess {
   public readonly stream: Stream;
   private readonly child: ChildProcessByStdio<Writable, Readable, Readable>;
   private readonly exited: Promise<string>;
   private errorOutput = '';
+  private stopping?: Promise<string>;
 
-  constructor(path: string, environment: NodeJS.ProcessEnv) {
+  constructor(
+    path: string,
+    environment: NodeJS.ProcessEnv,
+    private readonly stopTimeoutMs = STOP_TIMEOUT_MS,
+  ) {
     this.child = spawn(process.execPath, [path], {
       env: environment,
+      detached: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.exited = once(this.child, 'exit').then(
@@ -44,14 +56,40 @@ export class AdapterProcess {
   }
 
   /** Возвращает, как завершился процесс. Можно вызвать повторно. */
-  public async stop(): Promise<string> {
+  public stop(): Promise<string> {
+    this.stopping ??= this.stopGroup();
+    return this.stopping;
+  }
+
+  private async stopGroup(): Promise<string> {
     this.child.stdin.destroy();
-    const killTimer = setTimeout(
-      () => this.child.kill('SIGKILL'),
-      STOP_TIMEOUT_MS,
-    );
-    const outcome = await this.exited;
-    clearTimeout(killTimer);
-    return outcome;
+
+    if (!(await this.hasGroupExited(this.stopTimeoutMs))) {
+      this.signalGroup('SIGTERM');
+      if (!(await this.hasGroupExited(TERMINATION_TIMEOUT_MS)))
+        this.signalGroup('SIGKILL');
+    }
+    return this.exited;
+  }
+
+  private async hasGroupExited(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (this.signalGroup(0)) {
+      if (Date.now() >= deadline) return false;
+      await wait(CHECK_INTERVAL_MS);
+    }
+    return true;
+  }
+
+  /** Возвращает `false`, если в группе никого не осталось. */
+  private signalGroup(signal: NodeJS.Signals | 0): boolean {
+    const { pid } = this.child;
+    if (!pid) return false;
+
+    try {
+      return process.kill(-pid, signal);
+    } catch {
+      return false;
+    }
   }
 }
