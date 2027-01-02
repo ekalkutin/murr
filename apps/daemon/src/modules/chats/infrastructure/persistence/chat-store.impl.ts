@@ -1,4 +1,4 @@
-import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
@@ -22,6 +22,7 @@ import {
 import {
   ChatsNotSaved,
   ChatStore,
+  type ChatHistory,
   type ChatItemsPage,
   type ChatStoreEvent,
   type CommandAnswer,
@@ -35,22 +36,26 @@ import {
   type UnansweredForm,
 } from '../../domain/chat-rules.js';
 
-import { deleteBackup } from './backup.js';
+import { removeBackup } from './database-files.js';
+import { eraseDeleted } from './erase-deleted.js';
 import { inTransaction } from './in-transaction.js';
 import { toChat, toItem, toItemFields, toRun, type Row } from './rows.js';
+import { isBusy, isUnavailable } from './sqlite-errors.js';
 
 const ITEMS_PER_PAGE = 50;
 /** Если изменений больше, снимок обойдётся дешевле. */
 const CATCH_UP_LIMIT = 1000;
-const ERASE_RETRY_MS = 30_000;
+const HISTORY_ITEMS = 200;
+const HISTORY_ACTIONS = 100;
+/** Дольше очистка за раз не занимает, не считая записи на диск. */
+const ERASE_TIME_MS = 8;
 
 /** Слово в слово как в индексах, иначе SQLite их не использует. */
 const IS_ACTIVE = "status IN ('running', 'waiting')";
 const IS_OPEN = "status IN ('pending', 'running', 'streaming')";
-
-/** Основные коды SQLite, при которых та же запись позже может удаться. */
-const BUSY_CODES: ReadonlySet<number> = new Set([5, 6]);
-const UNAVAILABLE_CODES: ReadonlySet<number> = new Set([7, 8, 10, 13, 14]);
+/** Записи и run удалённого чата ещё могут лежать в базе. */
+const IS_VISIBLE =
+  'EXISTS (SELECT 1 FROM chat WHERE chat.id = chat_id AND is_deleted = 0)';
 
 const Entity = {
   Chat: 'chat',
@@ -67,14 +72,14 @@ const orThrow = <T>(entity: T | null, id: string): T => {
   return entity;
 };
 
-const toStoreError = (error: unknown): unknown => {
-  if (!(error instanceof Error) || !('errcode' in error)) return error;
-  // В старших битах SQLite уточняет причину.
-  const code = Number(error.errcode) & 0xff;
-  const isBusy = BUSY_CODES.has(code);
-  return isBusy || UNAVAILABLE_CODES.has(code)
-    ? new ChatsNotSaved(isBusy, error)
-    : error;
+const withStoreErrors = <T>(work: () => T): T => {
+  try {
+    return work();
+  } catch (error) {
+    if (isBusy(error) || isUnavailable(error))
+      throw new ChatsNotSaved(isBusy(error), error as Error);
+    throw error;
+  }
 };
 
 const affectsChat = (item: NewChatItem | ChatItemDto): boolean => {
@@ -105,7 +110,7 @@ export class ChatStoreImpl extends ChatStore {
   /** Что изменила текущая транзакция. */
   private readonly changes = new Map<string, Change>();
   private isEmptied = false;
-  private eraseTimer: NodeJS.Timeout | null = null;
+  private readonly statements = new Map<string, StatementSync>();
 
   constructor(private readonly database: DatabaseSync) {
     super();
@@ -128,7 +133,9 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public snapshot(): ChatStoreEvent {
-    const rows = this.all('SELECT id FROM chat ORDER BY updated_at DESC');
+    const rows = this.all(
+      'SELECT id FROM chat WHERE is_deleted = 0 ORDER BY updated_at DESC',
+    );
     return {
       event: ChatEvent.Snapshot,
       data: {
@@ -155,6 +162,9 @@ export class ChatStoreImpl extends ChatStore {
 
     return rows.flatMap((row) => {
       const chatId = String(row.chat_id);
+      const isErased =
+        row.entity !== Entity.DeletedChat && this.isChatDeleted(chatId);
+      if (isErased) return [];
       return this.skipDamaged(chatId, () =>
         this.toEvent(Number(row.seq), {
           entity: row.entity as Entity,
@@ -165,8 +175,15 @@ export class ChatStoreImpl extends ChatStore {
     });
   }
 
+  public hasChat(id: string): boolean {
+    return !!this.get('SELECT 1 FROM chat WHERE id = ? AND is_deleted = 0', id);
+  }
+
   public findChat(id: string): ChatDto | null {
-    const row = this.get('SELECT * FROM chat WHERE id = ?', id);
+    const row = this.get(
+      'SELECT * FROM chat WHERE id = ? AND is_deleted = 0',
+      id,
+    );
     const latestRun = this.findLatestRun(id);
     if (!row || !latestRun) return null;
 
@@ -182,8 +199,8 @@ export class ChatStoreImpl extends ChatStore {
 
   public listUnsettledChatIds(): string[] {
     return this.all(
-      `SELECT chat_id FROM run WHERE ${IS_ACTIVE}
-       UNION SELECT chat_id FROM item WHERE ${IS_OPEN}`,
+      `SELECT chat_id FROM run WHERE ${IS_ACTIVE} AND ${IS_VISIBLE}
+       UNION SELECT chat_id FROM item WHERE ${IS_OPEN} AND ${IS_VISIBLE}`,
     ).map((row) => String(row.chat_id));
   }
 
@@ -210,17 +227,26 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public isChatIdUsed(id: string): boolean {
-    return !!this.get('SELECT 1 FROM change WHERE entity_id = ?', id);
+    return !!this.get(
+      `SELECT 1 FROM change WHERE entity_id = ?
+       UNION ALL SELECT 1 FROM chat WHERE id = ?`,
+      id,
+      id,
+    );
   }
 
   public findRun(id: string): RunDto | null {
-    const row = this.get('SELECT * FROM run WHERE id = ?', id);
+    const row = this.get(
+      `SELECT * FROM run WHERE id = ? AND ${IS_VISIBLE}`,
+      id,
+    );
     return row ? toRun(row) : null;
   }
 
   public findLatestRun(chatId: string): RunDto | null {
     const row = this.get(
-      'SELECT * FROM run WHERE chat_id = ? ORDER BY position DESC LIMIT 1',
+      `SELECT * FROM run WHERE chat_id = ? AND ${IS_VISIBLE}
+       ORDER BY position DESC LIMIT 1`,
       chatId,
     );
     return row ? toRun(row) : null;
@@ -258,7 +284,10 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public findItem(id: string): ChatItemDto | null {
-    const row = this.get('SELECT * FROM item WHERE id = ?', id);
+    const row = this.get(
+      `SELECT * FROM item WHERE id = ? AND ${IS_VISIBLE}`,
+      id,
+    );
     return row ? toItem(row) : null;
   }
 
@@ -268,7 +297,7 @@ export class ChatStoreImpl extends ChatStore {
   ): ChatItemsPage {
     const end = beforePosition ?? Number.MAX_SAFE_INTEGER;
     const rows = this.all(
-      `SELECT * FROM item WHERE chat_id = ? AND position < ?
+      `SELECT * FROM item WHERE chat_id = ? AND position < ? AND ${IS_VISIBLE}
        ORDER BY position DESC LIMIT ?`,
       chatId,
       end,
@@ -280,7 +309,7 @@ export class ChatStoreImpl extends ChatStore {
 
     // Run может начаться и после записи: недоставленное сообщение переходит в новый.
     const runs = this.all(
-      `SELECT * FROM run WHERE chat_id = ? AND (
+      `SELECT * FROM run WHERE chat_id = ? AND ${IS_VISIBLE} AND (
          (position >= ? AND position < ?) OR id IN (
            SELECT run_id FROM item
            WHERE chat_id = ? AND position >= ? AND position < ?
@@ -298,7 +327,8 @@ export class ChatStoreImpl extends ChatStore {
 
   public listOpenItems(chatId: string): OpenItem[] {
     return this.all(
-      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN} ORDER BY position`,
+      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN} AND ${IS_VISIBLE}
+       ORDER BY position`,
       chatId,
     )
       .map(toItem)
@@ -307,7 +337,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public listPendingForms(chatId: string): UnansweredForm[] {
     return this.all(
-      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN}
+      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN} AND ${IS_VISIBLE}
          AND kind = ? AND status = ? ORDER BY position`,
       chatId,
       ChatItemKind.QuestionForm,
@@ -327,30 +357,93 @@ export class ChatStoreImpl extends ChatStore {
     );
   }
 
+  public hasWorkBefore({ id, runId, position }: AccountMessageDto): boolean {
+    return !!this.get(
+      `SELECT 1 FROM run WHERE id = ? AND continues_work = 1
+       UNION ALL SELECT 1 FROM item WHERE run_id = ? AND id <> ?
+         AND status NOT IN (?, ?, ?) AND (author = ? OR position < ?)
+       LIMIT 1`,
+      runId,
+      runId,
+      id,
+      MessageDelivery.Undelivered,
+      MessageDelivery.Pending,
+      MessageDelivery.Unknown,
+      // Сообщение могли перенести в run, который начался позже него.
+      MessageAuthor.Account,
+      position,
+    );
+  }
+
+  public hasAgentItems(chatId: string): boolean {
+    return !!this.get(
+      `SELECT 1 FROM item WHERE chat_id = ? AND ${IS_VISIBLE}
+         AND author IS NOT ? AND kind <> ? LIMIT 1`,
+      chatId,
+      MessageAuthor.Account,
+      ChatItemKind.SessionLost,
+    );
+  }
+
+  public listHistory(chatId: string): ChatHistory {
+    const list = (filter: string, limit: number, ...values: string[]) =>
+      this.all(
+        `SELECT * FROM item WHERE chat_id = ? AND ${IS_VISIBLE} AND ${filter}
+         LIMIT ?`,
+        chatId,
+        ...values,
+        limit,
+      );
+    const isRequest = 'author = ? AND status = ? ORDER BY position';
+    const request = [MessageAuthor.Account, MessageDelivery.Delivered];
+    const latest = [
+      list(
+        'kind <> ? ORDER BY position DESC',
+        HISTORY_ITEMS,
+        ChatItemKind.Action,
+      ),
+      list(
+        'kind = ? ORDER BY position DESC',
+        HISTORY_ACTIONS,
+        ChatItemKind.Action,
+      ),
+    ];
+    const rows = [
+      ...latest.flat(),
+      ...list(isRequest, 1, ...request),
+      ...list(`${isRequest} DESC`, 1, ...request),
+    ];
+    const byId = new Map(rows.map((row) => [row.id, toItem(row)]));
+    return {
+      items: [...byId.values()].toSorted((a, b) => a.position - b.position),
+      isComplete:
+        latest[0]!.length < HISTORY_ITEMS &&
+        latest[1]!.length < HISTORY_ACTIONS,
+    };
+  }
+
   public addItem(item: NewChatItem): void {
     const fields = toItemFields(item);
-    this.database
-      .prepare(
-        `INSERT INTO item (id, chat_id, run_id, position, kind, status,
+    this.prepare(
+      `INSERT INTO item (id, chat_id, run_id, position, kind, status,
            created_at, author, text, title, description, options, questions)
          VALUES ($id, $chatId, $runId, $position, $kind, $status,
            $createdAt, $author, $text, $title, $description, $options, $questions)`,
-      )
-      .run({
-        $id: item.id,
-        $chatId: item.chatId,
-        $runId: item.runId,
-        $position: this.takePosition(item.chatId),
-        $kind: item.kind,
-        $status: fields.status,
-        $createdAt: item.createdAt,
-        $author: fields.author,
-        $text: fields.text,
-        $title: fields.title,
-        $description: fields.description,
-        $options: fields.options,
-        $questions: fields.questions,
-      });
+    ).run({
+      $id: item.id,
+      $chatId: item.chatId,
+      $runId: item.runId,
+      $position: this.takePosition(item.chatId),
+      $kind: item.kind,
+      $status: fields.status,
+      $createdAt: item.createdAt,
+      $author: fields.author,
+      $text: fields.text,
+      $title: fields.title,
+      $description: fields.description,
+      $options: fields.options,
+      $questions: fields.questions,
+    });
     this.touchItem(item);
   }
 
@@ -378,7 +471,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public listPendingMessages(chatId: string): PendingMessage[] {
     return this.all(
-      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN}
+      `SELECT * FROM item WHERE chat_id = ? AND ${IS_OPEN} AND ${IS_VISIBLE}
          AND author = ? AND status = ? ORDER BY position`,
       chatId,
       MessageAuthor.Account,
@@ -391,7 +484,8 @@ export class ChatStoreImpl extends ChatStore {
 
   public listUndeliveredMessages(runId: string): AccountMessageDto[] {
     return this.all(
-      `SELECT * FROM item WHERE run_id = ? AND kind = ? AND status = ?
+      `SELECT * FROM item WHERE run_id = ? AND ${IS_VISIBLE}
+         AND kind = ? AND status = ?
        ORDER BY position`,
       runId,
       ChatItemKind.Message,
@@ -405,7 +499,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public findRuntimeSessionId(chatId: string): string | null {
     const row = this.get(
-      'SELECT runtime_session_id FROM chat WHERE id = ?',
+      'SELECT runtime_session_id FROM chat WHERE id = ? AND is_deleted = 0',
       chatId,
     );
     return (row?.runtime_session_id ?? null) as string | null;
@@ -428,7 +522,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public needsDigest(chatId: string): boolean {
     return !!this.get(
-      'SELECT 1 FROM chat WHERE id = ? AND needs_digest = 1',
+      'SELECT 1 FROM chat WHERE id = ? AND needs_digest = 1 AND is_deleted = 0',
       chatId,
     );
   }
@@ -460,9 +554,10 @@ export class ChatStoreImpl extends ChatStore {
   }
 
   public listAgentChatIds(agentId: string): string[] {
-    return this.all('SELECT id FROM chat WHERE agent_id = ?', agentId).map(
-      (row) => String(row.id),
-    );
+    return this.all(
+      'SELECT id FROM chat WHERE agent_id = ? AND is_deleted = 0',
+      agentId,
+    ).map((row) => String(row.id));
   }
 
   public isAgentDeleted(agentId: string): boolean {
@@ -476,42 +571,45 @@ export class ChatStoreImpl extends ChatStore {
   public deleteAgent(agentId: string): void {
     this.run('INSERT OR IGNORE INTO deleted_agent (id) VALUES (?)', agentId);
     for (const chatId of this.listAgentChatIds(agentId)) {
-      this.run('DELETE FROM chat WHERE id = ?', chatId);
-      this.run('DELETE FROM change WHERE chat_id = ?', chatId);
+      this.run('UPDATE chat SET is_deleted = 1 WHERE id = ?', chatId);
       this.touch(Entity.DeletedChat, chatId, chatId);
     }
   }
 
   public deleteAll(): void {
-    this.run('DELETE FROM chat');
-    this.run('DELETE FROM change');
+    this.run('UPDATE chat SET is_deleted = 1');
     this.run('DELETE FROM command');
     this.run('DELETE FROM machine');
     this.changes.clear();
     this.isEmptied = true;
   }
 
-  public eraseDeleted(): void {
-    if (this.eraseTimer) clearTimeout(this.eraseTimer);
-    this.eraseTimer = null;
-    if (!this.database.isOpen) return;
+  public setMachine(machineId: string): void {
+    const machine = this.get('SELECT id FROM machine');
+    if (machine && machine.id !== machineId)
+      throw new Error('Delete the chats of the previous machine first');
+    this.run('INSERT OR IGNORE INTO machine (id) VALUES (?)', machineId);
+  }
 
-    if (!this.get('PRAGMA wal_checkpoint(TRUNCATE)')?.busy) return;
-    this.eraseTimer = setTimeout(() => this.eraseDeleted(), ERASE_RETRY_MS);
-    this.eraseTimer.unref();
+  public eraseDeleted(): boolean {
+    return withStoreErrors(() => eraseDeleted(this.database, ERASE_TIME_MS));
+  }
+
+  public truncateLog(): boolean {
+    return !this.get('PRAGMA wal_checkpoint(TRUNCATE)')?.busy;
   }
 
   public deleteBackup(): void {
-    const path = this.database.location();
-    if (path) deleteBackup(path);
+    const file = this.database.location();
+    if (file) removeBackup(file);
   }
 
   private inTransaction<T>(work: () => T): T {
-    try {
-      return inTransaction(this.database, work);
-    } catch (error) {
-      throw toStoreError(error);
-    }
+    return withStoreErrors(() => inTransaction(this.database, work));
+  }
+
+  private isChatDeleted(id: string): boolean {
+    return !!this.get('SELECT 1 FROM chat WHERE id = ? AND is_deleted = 1', id);
   }
 
   /** Один испорченный чат не должен закрывать остальные. */
@@ -539,19 +637,17 @@ export class ChatStoreImpl extends ChatStore {
 
   /** Сообщение после незаконченного ещё не считается, иначе то потерялось бы. */
   private latestAgentMessagePosition(chatId: string): number {
-    const row = this.database
-      .prepare(
-        `SELECT max(position) AS position FROM item
+    const row = this.prepare(
+      `SELECT max(position) AS position FROM item
          WHERE chat_id = $chatId AND author = 'agent' AND position < (
            SELECT coalesce(min(position), $end) FROM item
            WHERE chat_id = $chatId AND ${IS_OPEN} AND status = $streaming
          )`,
-      )
-      .get({
-        $chatId: chatId,
-        $streaming: MessageStatus.Streaming,
-        $end: Number.MAX_SAFE_INTEGER,
-      });
+    ).get({
+      $chatId: chatId,
+      $streaming: MessageStatus.Streaming,
+      $end: Number.MAX_SAFE_INTEGER,
+    });
     return Number(row?.position ?? 0);
   }
 
@@ -636,15 +732,24 @@ export class ChatStoreImpl extends ChatStore {
     return Number(row?.seq ?? 0);
   }
 
+  /** Разбор запроса часто дольше его выполнения. */
+  private prepare(sql: string): StatementSync {
+    const known = this.statements.get(sql);
+    if (known) return known;
+    const statement = this.database.prepare(sql);
+    this.statements.set(sql, statement);
+    return statement;
+  }
+
   private get(sql: string, ...values: SQLInputValue[]): Row | undefined {
-    return this.database.prepare(sql).get(...values);
+    return withStoreErrors(() => this.prepare(sql).get(...values));
   }
 
   private all(sql: string, ...values: SQLInputValue[]): Row[] {
-    return this.database.prepare(sql).all(...values);
+    return withStoreErrors(() => this.prepare(sql).all(...values));
   }
 
   private run(sql: string, ...values: SQLInputValue[]): void {
-    this.database.prepare(sql).run(...values);
+    withStoreErrors(() => this.prepare(sql).run(...values));
   }
 }

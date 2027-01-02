@@ -21,6 +21,9 @@ export const ChatCommand = {
   /**
    * Passes one message again, as `send-message` would. The message keeps its id
    * and place in the chat, but moves to the current or a new run.
+   *
+   * If it was not the first task of an interrupted or failed run, the agent is
+   * first asked to continue the work of that run.
    */
   ResendMessage: 'resend-message',
   /** Accepted for a finished run too: it may end while the command is on its way. */

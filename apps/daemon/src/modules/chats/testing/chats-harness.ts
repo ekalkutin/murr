@@ -18,9 +18,10 @@ import {
   ConnectClientUseCase,
   DeleteAgentChatsUseCase,
   DeleteAllChatsUseCase,
+  EraseDeletedChatsUseCase,
   ExecuteChatCommandUseCase,
-  InterruptUnfinishedRunsUseCase,
   ShutDownChatsUseCase,
+  StartChatsUseCase,
 } from '../application/use-cases/index.js';
 import { ChatStoreImpl, openDatabase } from '../infrastructure/index.js';
 
@@ -121,23 +122,43 @@ export class TestDaemon {
   public readonly deleteAgentChats: DeleteAgentChatsUseCase;
   public readonly deleteAllChats: DeleteAllChatsUseCase;
   public readonly shutDownChats: ShutDownChatsUseCase;
+  public readonly startChats: StartChatsUseCase;
+  /** Без сбоев записи всё готово сразу, ждать не нужно. */
+  public readonly started: Promise<void>;
+  private readonly eraseDeletedChats: EraseDeletedChatsUseCase;
   private readonly connect: ConnectClientUseCase;
   private readonly database: DatabaseSync;
 
   constructor(path: string, machineId = MACHINE_ID) {
-    this.database = openDatabase(path, machineId);
+    this.database = openDatabase({
+      path,
+      machineId,
+      lock: { isAcquired: true },
+    });
     this.store = new ChatStoreImpl(this.database);
     const sessions = new AgentSessions(this.store, this.runtime);
-    new InterruptUnfinishedRunsUseCase(this.store).execute();
+    const eraser = new EraseDeletedChatsUseCase(this.store);
+    this.eraseDeletedChats = eraser;
+    this.startChats = new StartChatsUseCase(this.store, eraser);
 
-    this.deleteAgentChats = new DeleteAgentChatsUseCase(this.store, sessions);
-    this.deleteAllChats = new DeleteAllChatsUseCase(this.store, sessions);
-    this.shutDownChats = new ShutDownChatsUseCase(sessions);
+    this.deleteAgentChats = new DeleteAgentChatsUseCase(
+      this.store,
+      sessions,
+      eraser,
+    );
+    this.deleteAllChats = new DeleteAllChatsUseCase(
+      this.store,
+      sessions,
+      eraser,
+    );
+    this.shutDownChats = new ShutDownChatsUseCase(sessions, eraser);
     this.connect = new ConnectClientUseCase(
       this.store,
       sessions,
       new ExecuteChatCommandUseCase(this.store, sessions),
+      this.startChats,
     );
+    this.started = this.startChats.execute(machineId);
   }
 
   public openClient(cursor: ChatsCursorDto | null = null): TestClient {
@@ -152,6 +173,7 @@ export class TestDaemon {
 
   /** Как при падении: сессии никто не закрывает. */
   public crash(): void {
+    this.eraseDeletedChats.stop();
     this.database.close();
   }
 }

@@ -12,8 +12,16 @@ export {
   ConnectClientUseCase,
   DeleteAgentChatsUseCase,
   DeleteAllChatsUseCase,
+  EraseDeletedChatsUseCase,
   ExecuteChatCommandUseCase,
-  InterruptUnfinishedRunsUseCase,
   ShutDownChatsUseCase,
+  StartChatsUseCase,
+  type DeletionResult,
 } from './application/use-cases/index.js';
-export { ChatStoreImpl, openDatabase } from './infrastructure/index.js';
+export {
+  ChatsOfAnotherMachine,
+  ChatStoreImpl,
+  deleteDatabase,
+  openDatabase,
+  tryOpenDatabase,
+} from './infrastructure/index.js';

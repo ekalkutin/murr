@@ -7,7 +7,11 @@ const MAX_DELAY_MS = 5000;
 /** Столько раз пробуем записать то, что хранилище отвергает без понятной причины. */
 const MAX_ATTEMPTS = 5;
 
-type Work = Readonly<{ save: () => void; resolve: () => void }>;
+type Work = Readonly<{
+  save: () => void;
+  isRequired: boolean;
+  resolve: () => void;
+}>;
 
 /**
  * Записывает по порядку. Что не удалось записать, держит в памяти и повторяет,
@@ -21,13 +25,19 @@ export class SaveQueue {
   private attempts = 0;
   private empty = Promise.withResolvers<void>();
 
-  /** `onFailure` вызывается при первой неудаче каждой записи. */
+  /** `onFailure` вызывается при каждой неудаче. */
   constructor(private readonly onFailure: (error: unknown) => void) {}
 
-  /** Если ждать нечего, записывает сразу. Завершается, когда записано. */
-  public add(save: () => void): Promise<void> {
+  /**
+   * Если ждать нечего, записывает сразу. Завершается, когда записано.
+   * Обязательное повторяет, пока не запишет.
+   */
+  public add(
+    save: () => void,
+    { isRequired } = { isRequired: false },
+  ): Promise<void> {
     const { promise, resolve } = Promise.withResolvers<void>();
-    this.works.push({ save, resolve });
+    this.works.push({ save, isRequired, resolve });
     if (this.works.length === 1) this.retry();
     return promise;
   }
@@ -65,18 +75,18 @@ export class SaveQueue {
   }
 
   /** Возвращает `true`, если запись больше не нужна. */
-  private trySave({ save }: Work): boolean {
+  private trySave({ save, isRequired }: Work): boolean {
     try {
       save();
       return true;
     } catch (error) {
       this.attempts += 1;
-      if (this.attempts === 1) {
+      if (this.attempts === 1)
         this.logger.error('Could not save a chat, trying again', error);
-        this.onFailure(error);
-      }
-      if (error instanceof ChatsNotSaved || this.attempts < MAX_ATTEMPTS)
-        return false;
+      this.onFailure(error);
+
+      const canRetry = isRequired || error instanceof ChatsNotSaved;
+      if (canRetry || this.attempts < MAX_ATTEMPTS) return false;
       this.logger.error('Gave up saving a change of a chat', error);
       return true;
     }

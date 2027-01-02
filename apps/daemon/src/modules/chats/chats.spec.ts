@@ -17,6 +17,7 @@ import {
   ApprovalOptionKind,
   ApprovalStatus,
   ChatCommand,
+  chatCommandSchema,
   ChatEvent,
   ChatItemKind,
   CHATS_PROTOCOL_VERSION,
@@ -402,7 +403,7 @@ it('does not know whether a message arrived when passing it failed', async () =>
   expect(resend(message.id, MessageDelivery.Unknown)).toBeNull();
   await settle();
   expect(chatNow(chatId).unknownMessageId).toBeNull();
-  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+  expect(daemon.runtime.session.sent.at(-1)).toBe('And the tests');
 });
 
 it('does not know whether a message arrived when the daemon stopped meanwhile', async () => {
@@ -1022,7 +1023,119 @@ it('sends an unknown message again only if the user knows it may have arrived', 
   expect(resend(messageId, MessageDelivery.Unknown)).toBeNull();
   await settle();
 
-  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+  expect(daemon.runtime.session.sent.at(-1)).toBe('And the tests');
+});
+
+const ASKS_TO_CONTINUE = expect.stringContaining('interrupted');
+
+it.each([MessageDelivery.Unknown, MessageDelivery.Undelivered] as const)(
+  'asks to continue the interrupted work before an %s message sent again',
+  async (delivery) => {
+    const chatId = await createChat();
+    write('Working');
+    if (delivery === MessageDelivery.Unknown)
+      daemon.runtime.session.send = () => Promise.reject(new Error('closed'));
+    else requestApproval();
+    client.send(messageTo(chatId, 'And the tests'));
+    await settle();
+    restart();
+    client = daemon.openClient();
+    daemon.runtime.openWith = () => Promise.reject(new Error('Signed out'));
+    const { id: messageId } = itemsOf(chatId).findLast(
+      (item) => 'delivery' in item,
+    )!;
+
+    expect(resend(messageId, delivery)).toBeNull();
+    await settle();
+    // Работу помнит и run, который её так и не продолжил.
+    daemon.runtime.openWith = null;
+    expect(resend(messageId)).toBeNull();
+    await settle();
+
+    expect(daemon.runtime.session.sent).toEqual([
+      ASKS_TO_CONTINUE,
+      'And the tests',
+    ]);
+  },
+);
+
+it('sends only the message again when it was the first task', async () => {
+  daemon.runtime.openWith = async (session) => {
+    daemon.runtime.sessions.push(session);
+    session.send = async () => {
+      session.events.next({
+        type: AgentEventType.Message,
+        messageId: 'a',
+        text: 'Started',
+      });
+      throw new Error('closed');
+    };
+    return session;
+  };
+  const chatId = await createChat();
+  daemon.runtime.openWith = null;
+  expect(itemsOf(chatId)).toHaveLength(2);
+
+  resend(itemsOf(chatId)[0]!.id, MessageDelivery.Unknown);
+  await settle();
+
+  expect(daemon.runtime.session.sent).toEqual(['Fix the build']);
+});
+
+it('sends only the message again after the user cancelled the work', async () => {
+  const chatId = await createChat();
+  requestApproval();
+  client.send(messageTo(chatId, 'And the tests'));
+  stopRun(chatId);
+  const messageId = itemsOf(chatId).at(-1)!.id;
+
+  expect(resend(messageId)).toBeNull();
+  await settle();
+
+  expect(daemon.runtime.session.sent).toEqual([
+    'Fix the build',
+    'And the tests',
+  ]);
+});
+
+it('recognizes a repeated command whatever the order of its fields', async () => {
+  const chatId = await createChat();
+  const id = crypto.randomUUID();
+  const message = { id: crypto.randomUUID(), text: 'Go on' };
+
+  client.sendRaw({
+    id,
+    command: ChatCommand.SendMessage,
+    data: { chatId, message },
+  });
+  const repeated = client.sendRaw({
+    data: { message: { text: message.text, id: message.id }, chatId },
+    command: ChatCommand.SendMessage,
+    id,
+  });
+
+  expect(repeated).toBeNull();
+  expect(itemsOf(chatId)).toHaveLength(2);
+});
+
+it('recognizes a repeated command after its contract got a field with a default', async () => {
+  const chatId = await createChat();
+  const input = {
+    id: crypto.randomUUID(),
+    ...messageTo(chatId, 'Go on'),
+  };
+  client.sendRaw(input);
+  const { safeParse } = chatCommandSchema;
+  vi.spyOn(chatCommandSchema, 'safeParse').mockImplementation((received) => {
+    const parsed = safeParse(received);
+    if (parsed.data) Object.assign(parsed.data.data, { mode: 'default' });
+    return parsed;
+  });
+
+  expect(client.sendRaw(input)).toBeNull();
+
+  vi.restoreAllMocks();
+  expect(itemsOf(chatId)).toHaveLength(2);
 });
 
 it('skips open questions before it sends a message again', async () => {

@@ -19,7 +19,7 @@ export class ChatsOfAnotherMachine extends DaemonException {
 export class ChatsDatabaseMissing extends DaemonException {
   constructor(path: string) {
     super(
-      `${path} is missing, but its latest changes are still in ${path}-wal. Put the file back, or move ${path}-wal to another folder to start with no chats.`,
+      `${path} is missing or empty, but other files of the chats are still next to it. Put it back, restore it from ${path}.backup, or move these files to another folder to start with no chats.`,
     );
   }
 }

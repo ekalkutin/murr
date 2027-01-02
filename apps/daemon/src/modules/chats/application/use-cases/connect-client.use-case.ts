@@ -21,6 +21,7 @@ import { AgentSessions } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
 import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
+import { StartChatsUseCase } from './start-chats.use-case.js';
 
 type Send = (event: ChatEventDto) => void;
 
@@ -38,6 +39,7 @@ export class ConnectClientUseCase {
     private readonly store: ChatStore,
     private readonly sessions: AgentSessions,
     private readonly executeCommand: ExecuteChatCommandUseCase,
+    private readonly startChats: StartChatsUseCase,
   ) {}
 
   /**
@@ -45,6 +47,8 @@ export class ConnectClientUseCase {
    * команды нет `id`: ответить на неё нельзя, остаётся закрыть соединение.
    */
   public execute(commands: Observable<unknown>): Observable<ChatEventDto> {
+    if (!this.startChats.isReady)
+      throw new Error('Start chats before accepting clients');
     return new Observable((client) => {
       const send: Send = (event) => client.next(event);
       const changes = new Subscription();
@@ -74,7 +78,7 @@ export class ConnectClientUseCase {
         if (!isSubscribed && !isSubscribing)
           return reject(ChatsErrorCode.NotSubscribed);
 
-        const rejection = this.answer(command, send);
+        const rejection = this.answer(command, input, send);
         if (rejection) return reject(rejection);
 
         if (isSubscribing && !isSubscribed) {
@@ -96,7 +100,11 @@ export class ConnectClientUseCase {
     });
   }
 
-  private answer(command: ChatCommandDto, send: Send): ChatsErrorCode | null {
+  private answer(
+    command: ChatCommandDto,
+    input: unknown,
+    send: Send,
+  ): ChatsErrorCode | null {
     try {
       switch (command.command) {
         case ChatCommand.Subscribe:
@@ -105,7 +113,7 @@ export class ConnectClientUseCase {
         case ChatCommand.LoadItems:
           return this.loadItems(command.id, command.data, send);
         default:
-          return this.executeCommand.execute(command);
+          return this.executeCommand.execute(command, input);
       }
     } catch (error) {
       this.logger.error(`Could not execute "${command.command}"`, error);

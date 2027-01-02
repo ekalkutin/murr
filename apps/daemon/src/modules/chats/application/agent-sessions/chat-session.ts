@@ -37,7 +37,6 @@ const STOP_TIMEOUT_MS = 10_000;
 /** Больше, чем runtime даёт своим процессам, чтобы завершиться самим. */
 const CLOSE_TIMEOUT_MS = 10_000;
 const FORCED_CLOSE_TIMEOUT_MS = 2000;
-const DIGEST_ITEMS = 500;
 const CONTINUE_PROMPT =
   'Your work was interrupted. Check what is already done and continue.';
 
@@ -68,7 +67,7 @@ export class ChatSession {
   private session: AgentSession | null = null;
   private subscription: Subscription | null = null;
   private deliveries: Promise<unknown>;
-  private closing: Promise<void> | null = null;
+  private closing: Promise<boolean> | null = null;
   private readonly unsaved = new SaveQueue((error) => {
     // База скоро освободится, агента из-за этого не останавливаем.
     if (!(error instanceof ChatsNotSaved && error.isBusy)) this.fail(error);
@@ -76,6 +75,9 @@ export class ChatSession {
   /** Срабатывает, когда ждать runtime больше нельзя. */
   private readonly forcedEnd = new AbortController();
   private isPassing = false;
+  /** Id сессии можно сохранить: она уже получила выдержку, если та нужна. */
+  private hasSent = false;
+  private isIdSaved = false;
   /** Остановили, пока передавали сообщение: runtime мог ещё не начать работу. */
   private stopsAfterPassing = false;
   private stopTimer: NodeJS.Timeout | null = null;
@@ -178,9 +180,12 @@ export class ChatSession {
     this.end({ status: RunStatus.Interrupted });
   }
 
-  /** Завершается, когда всё записано и не осталось процессов, даже от прошлых сессий. */
-  public get closed(): Promise<void> {
-    return this.closing ?? Promise.resolve();
+  /**
+   * Завершается, когда всё записано и закрыта эта сессия и прошлые. Возвращает,
+   * завершил ли runtime процессы этой сессии.
+   */
+  public get closed(): Promise<boolean> {
+    return this.closing ?? Promise.resolve(true);
   }
 
   private get isClosed(): boolean {
@@ -198,24 +203,29 @@ export class ChatSession {
     this.options.onClosing(this);
   }
 
-  private async finishClosing(): Promise<void> {
+  private async finishClosing(): Promise<boolean> {
     const closing = this.closeRuntime();
-    if (!(await settlesWithin(closing, CLOSE_TIMEOUT_MS))) {
+    let isSettled = await settlesWithin(closing, CLOSE_TIMEOUT_MS);
+    if (!isSettled) {
       this.logger.warn('The runtime did not close in time, ending it');
       this.forcedEnd.abort();
-      await settlesWithin(closing, FORCED_CLOSE_TIMEOUT_MS);
+      isSettled = await settlesWithin(closing, FORCED_CLOSE_TIMEOUT_MS);
     }
     await this.unsaved.whenEmpty();
     await this.options.previous;
+    return isSettled && (await closing);
   }
 
-  private async closeRuntime(): Promise<void> {
+  /** Возвращает, закрылся ли runtime без ошибки. */
+  private async closeRuntime(): Promise<boolean> {
     // Об ошибке открытия уже сообщил тот, кто открывал.
     const session = await this.opening?.catch(() => null);
     try {
       await session?.close();
+      return true;
     } catch (error) {
       this.logger.warn(`Could not close a session: ${reasonOf(error)}`);
+      return false;
     }
   }
 
@@ -255,12 +265,16 @@ export class ChatSession {
     const open = (sessionId: string | null) =>
       runtime.open({ agentId, sessionId, signal: this.forcedEnd.signal });
     const sessionId = store.findRuntimeSessionId(chatId);
-    try {
-      return await open(sessionId);
-    } catch (error) {
-      const isLost = sessionId && error instanceof RuntimeSessionNotFound;
-      if (!isLost || this.isClosed) throw error;
-    }
+    // Агент работал, но id его сессии не успели сохранить.
+    const isForgotten =
+      !sessionId && !store.needsDigest(chatId) && store.hasAgentItems(chatId);
+    if (!isForgotten)
+      try {
+        return await open(sessionId);
+      } catch (error) {
+        const isLost = sessionId && error instanceof RuntimeSessionNotFound;
+        if (!isLost || this.isClosed) throw error;
+      }
 
     await this.unsaved.add(() => {
       if (!this.isClosed) store.write(() => this.recordLostSession());
@@ -331,6 +345,7 @@ export class ChatSession {
     const digest = store.needsDigest(chatId) ? this.createDigest() : null;
 
     this.isPassing = true;
+    this.hasSent = true;
     try {
       await session.send(digest ? `${digest}\n\n${text}` : text);
     } finally {
@@ -341,24 +356,17 @@ export class ChatSession {
     await this.unsaved.add(() =>
       store.write(() => {
         onPassed();
-        // Сессию, которая ничего не получила, runtime мог и не сохранить.
-        if (store.findRuntimeSessionId(chatId) !== session.id)
-          store.saveRuntimeSessionId(chatId, session.id);
+        store.saveRuntimeSessionId(chatId, session.id);
       }),
     );
+    this.isIdSaved = true;
     if (this.stopsAfterPassing && !this.isClosed) await this.stop();
   }
 
   private createDigest(): string | null {
     const { chatId, store } = this.options;
-    const items: ChatItemDto[] = [];
-    let hasMore = true;
-    while (hasMore && items.length < DIGEST_ITEMS) {
-      const page = store.listItems(chatId, items[0]?.position ?? null);
-      items.unshift(...page.items);
-      hasMore = page.hasMore;
-    }
-    return createHistoryDigest(items, hasMore);
+    const { items, isComplete } = store.listHistory(chatId);
+    return createHistoryDigest(items, { isComplete });
   }
 
   /** Если runtime не останавливается сам, закрывает сессию. */
@@ -383,7 +391,22 @@ export class ChatSession {
 
   private receive(event: AgentEvent): void {
     if (this.isClosed) return;
-    void this.unsaved.add(() => this.record(event));
+    void this.unsaved.add(() => {
+      this.saveSessionId();
+      this.record(event);
+    });
+  }
+
+  /**
+   * Передача может оборваться уже после того, как агент начал работать. Сессию,
+   * которая ничего не получила, не сохраняем: её мог не сохранить и runtime.
+   */
+  private saveSessionId(): void {
+    const { chatId, store } = this.options;
+    const { session } = this;
+    if (!session || !this.hasSent || this.isIdSaved) return;
+    store.write(() => store.saveRuntimeSessionId(chatId, session.id));
+    this.isIdSaved = true;
   }
 
   /** Может повториться, поэтому меняет состояние в памяти только после записи. */
@@ -618,10 +641,12 @@ export class ChatSession {
     if (this.isClosed) return;
     const { chatId, store } = this.options;
     this.close();
-    void this.unsaved.add(() =>
-      store.write(() =>
-        settleChat(store, chatId, result, (id) => this.streamedText(id)),
-      ),
+    void this.unsaved.add(
+      () =>
+        store.write(() =>
+          settleChat(store, chatId, result, (id) => this.streamedText(id)),
+        ),
+      { isRequired: true },
     );
   }
 }

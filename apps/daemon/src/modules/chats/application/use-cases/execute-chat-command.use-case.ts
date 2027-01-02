@@ -26,6 +26,7 @@ import {
   type StopRunDto,
 } from '@murr/contracts/daemon/chats';
 
+import { toCanonicalJson } from '../../domain/canonical-json.js';
 import {
   createTitle,
   fitsQuestions,
@@ -49,10 +50,8 @@ export type ChangingCommandDto = Exclude<
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */
 type Outcome = ChatsErrorCode | (() => void);
 
-const hashOf = ({ command, data }: ChangingCommandDto): string =>
-  createHash('sha256')
-    .update(JSON.stringify([command, data]))
-    .digest('hex');
+const hashOf = (input: unknown): string =>
+  createHash('sha256').update(toCanonicalJson(input)).digest('hex');
 
 @Injectable()
 export class ExecuteChatCommandUseCase {
@@ -61,11 +60,19 @@ export class ExecuteChatCommandUseCase {
     private readonly sessions: AgentSessions,
   ) {}
 
-  /** Возвращает код отказа. Если сохранить не удалось, бросает ошибку. */
-  public execute(command: ChangingCommandDto): ChatsErrorCode | null {
+  /**
+   * Возвращает код отказа. Если сохранить не удалось, бросает ошибку.
+   *
+   * `input` — команда, как её прислал клиент. Повтор сравниваем по ней: к
+   * проверенной новая версия daemon может добавить поля по умолчанию.
+   */
+  public execute(
+    command: ChangingCommandDto,
+    input: unknown,
+  ): ChatsErrorCode | null {
     // Иначе команда увидела бы чат таким, каким он был до сбоя записи.
     this.sessions.saveUnsaved();
-    const hash = hashOf(command);
+    const hash = hashOf(input);
     let afterSave = () => {};
 
     const { rejection } = this.store.write(() => {
@@ -149,12 +156,21 @@ export class ExecuteChatCommandUseCase {
 
     const chat = this.store.findChat(message.chatId);
     if (!chat) return ChatsErrorCode.ChatNotFound;
-    return this.passMessage(chat, (run) =>
-      this.store.saveItem({
-        ...message,
-        runId: run.id,
-        delivery: MessageDelivery.Pending,
-      }),
+
+    // Задачу, которую прервали до этого сообщения, агент сам не вспомнит.
+    const continuesWork =
+      chat.latestRun.id === runId &&
+      isContinuable(chat.latestRun) &&
+      this.store.hasWorkBefore(message);
+    return this.passMessage(
+      chat,
+      (run) =>
+        this.store.saveItem({
+          ...message,
+          runId: run.id,
+          delivery: MessageDelivery.Pending,
+        }),
+      { continuesWork },
     );
   }
 
@@ -261,15 +277,20 @@ export class ExecuteChatCommandUseCase {
   private passMessage(
     { id: chatId, latestRun }: ChatDto,
     save: (run: RunDto) => void,
+    { continuesWork } = { continuesWork: false },
   ): () => void {
     // Написали вместо ответа: агент должен узнать об этом до сообщения.
     const skipped = this.store.listPendingForms(chatId);
-    save(isWorking(latestRun) ? latestRun : this.store.addRun(chatId));
+    const run = isWorking(latestRun)
+      ? latestRun
+      : this.store.addRun(chatId, { continuesWork });
+    save(run);
     closeForms(this.store, skipped, QuestionFormStatus.Skipped);
 
     return () => {
       const session = this.sessions.findOrCreate(chatId);
       for (const { id } of skipped) session.answerQuestions(id, null);
+      if (continuesWork) session.continue(run.id);
       session.deliver();
     };
   }

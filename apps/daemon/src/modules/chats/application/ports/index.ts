@@ -9,6 +9,7 @@ export {
 export { ChatsNotSaved } from './chats-not-saved.exception.js';
 export {
   ChatStore,
+  type ChatHistory,
   type ChatItemsPage,
   type ChatStoreEvent,
   type CommandAnswer,

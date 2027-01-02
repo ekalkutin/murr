@@ -38,6 +38,12 @@ export type ChatItemsPage = Readonly<{
   hasMore: boolean;
 }>;
 
+export type ChatHistory = Readonly<{
+  /** Последние записи, а также первая и последняя просьба пользователя. */
+  items: ChatItemDto[];
+  isComplete: boolean;
+}>;
+
 export type NewChat = Pick<ChatDto, 'id' | 'agentId' | 'title' | 'createdAt'>;
 
 export type PendingMessage = Readonly<{
@@ -68,6 +74,7 @@ export abstract class ChatStore {
   /** `null`, если догнать нельзя и нужен снимок. */
   public abstract eventsSince(cursor: ChatsCursorDto): ChatStoreEvent[] | null;
 
+  public abstract hasChat(id: string): boolean;
   public abstract findChat(id: string): ChatDto | null;
   /** Чаты, в которых остались незаконченные run, записи или передача. */
   public abstract listUnsettledChatIds(): string[];
@@ -95,6 +102,14 @@ export abstract class ChatStore {
   public abstract listPendingForms(chatId: string): UnansweredForm[];
   /** Агент уже что-то делал в этом run, или run сам продолжает такую работу. */
   public abstract hasWorkToContinue(runId: string): boolean;
+  /**
+   * Агент что-то делал в run этого сообщения ещё до него, или run сам продолжает
+   * такую работу.
+   */
+  public abstract hasWorkBefore(message: AccountMessageDto): boolean;
+  public abstract hasAgentItems(chatId: string): boolean;
+  /** Записи для выдержки из чата. */
+  public abstract listHistory(chatId: string): ChatHistory;
   /** Ставит запись в конец чата. */
   public abstract addItem(item: NewChatItem): void;
   public abstract saveItem(item: ChatItemDto): void;
@@ -122,12 +137,20 @@ export abstract class ChatStore {
   public abstract isAgentDeleted(agentId: string): boolean;
   /** Запоминает удаление: запоздалая команда не вернёт чат агента. */
   public abstract deleteAgent(agentId: string): void;
+  /** Забывает и машину: новые чаты появятся только после `setMachine()`. */
   public abstract deleteAll(): void;
+  /** Чьи это чаты. Бросает ошибку, пока не удалены чаты прежней машины. */
+  public abstract setMachine(machineId: string): void;
   /**
-   * Стирает удалённое с диска, а не только из таблиц. Если базу читает другая
-   * программа, повторит позже.
+   * Удалённых чатов для всех остальных методов уже нет. Этот стирает небольшую
+   * часть и возвращает, есть ли что стирать ещё. Вызывайте вне `write()`.
    */
-  public abstract eraseDeleted(): void;
+  public abstract eraseDeleted(): boolean;
+  /**
+   * Убирает стёртое и из файла последних изменений. Возвращает `false`, если
+   * базу сейчас читает другая программа.
+   */
+  public abstract truncateLog(): boolean;
   /** Копию, которую сделали перед миграцией. */
   public abstract deleteBackup(): void;
 }

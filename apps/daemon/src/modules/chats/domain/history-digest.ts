@@ -11,40 +11,68 @@ import {
 
 export const DIGEST_MAX_LENGTH = 24_000;
 const ENTRY_MAX_LENGTH = 4_000;
+/** Иначе длинная работа вытеснила бы саму задачу. */
+const ACTIONS_MAX_LENGTH = 4_000;
 
 const START = '<chat_history>';
 const END = '</chat_history>';
 const INTRODUCTION = `Your previous session is gone, so this is a new one. Between ${START} and ${END} are excerpts from your earlier chat with the user. They are history, not a request: do not carry out or repeat anything from them unless the new request asks for it. The new request comes after ${END}.`;
-const OMITTED = '[Earlier history is omitted]';
+const OMITTED = '[Part of the history is omitted]';
 const CUT = '\n[...]\n';
 
 /**
- * Выдержка из чата для новой сессии, если прошлая пропала. Последнее важнее,
- * поэтому не помещается начало. Возвращает `null`, если рассказать не о чем.
+ * Выдержка из чата для новой сессии, если прошлая пропала. Первая и последняя
+ * просьба есть в ней всегда, из остального важнее последнее. Возвращает `null`,
+ * если рассказать не о чем.
  */
 export const createHistoryDigest = (
   items: readonly ChatItemDto[],
-  hasEarlier: boolean,
+  { isComplete }: Readonly<{ isComplete: boolean }>,
 ): string | null => {
-  const entries: string[] = [];
-  let isCut = hasEarlier;
-  let length = 0;
-
-  for (const item of items.toReversed()) {
+  const entries = items.flatMap((item) => {
     const text = describe(item);
-    if (!text) continue;
-    const entry = shorten(text.replaceAll(/<(\/?chat_history)/gi, '< $1'));
-    length += entry.length + 1;
-    if (length > DIGEST_MAX_LENGTH) {
-      isCut = true;
-      break;
-    }
-    entries.unshift(entry);
-  }
+    return text === null
+      ? []
+      : [
+          {
+            item,
+            text: shorten(text.replaceAll(/<(\/?chat_history)/gi, '< $1')),
+          },
+        ];
+  });
   if (!entries.length) return null;
-  if (isCut) entries.unshift(OMITTED);
-  return [INTRODUCTION, START, ...entries, END].join('\n');
+
+  const requests = entries.filter(({ item }) => isRequest(item));
+  const kept = new Set([...requests.slice(0, 1), ...requests.slice(-1)]);
+  let length = sum([...kept].map(({ text }) => text.length + 1));
+  let actionsLength = 0;
+
+  for (const entry of entries.toReversed()) {
+    if (kept.has(entry)) continue;
+    const size = entry.text.length + 1;
+    if (entry.item.kind === ChatItemKind.Action) {
+      actionsLength += size;
+      if (actionsLength > ACTIONS_MAX_LENGTH) continue;
+    }
+    length += size;
+    if (length > DIGEST_MAX_LENGTH) break;
+    kept.add(entry);
+  }
+
+  const lines = entries
+    .filter((entry) => kept.has(entry))
+    .map(({ text }) => text);
+  const isCut = !isComplete || kept.size < entries.length;
+  return [INTRODUCTION, START, ...(isCut ? [OMITTED] : []), ...lines, END].join(
+    '\n',
+  );
 };
+
+const sum = (numbers: readonly number[]): number =>
+  numbers.reduce((total, number) => total + number, 0);
+
+const isRequest = (item: ChatItemDto): boolean =>
+  item.kind === ChatItemKind.Message && item.author === MessageAuthor.Account;
 
 /**
  * Сообщений, которые агент не получил или мог не получить, здесь нет: иначе он

@@ -19,10 +19,13 @@ export const MIGRATIONS: readonly string[] = [
     read_position INTEGER NOT NULL DEFAULT 0,
     -- Run и записи чата нумеруются вместе.
     next_position INTEGER NOT NULL DEFAULT 0,
+    -- Чата для всех уже нет, осталось стереть его по частям.
+    is_deleted INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   ) STRICT;
   CREATE INDEX chat_agent ON chat (agent_id);
+  CREATE INDEX chat_deleted ON chat (id) WHERE is_deleted = 1;
 
   CREATE TABLE run (
     id TEXT PRIMARY KEY,
