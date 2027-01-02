@@ -12,6 +12,12 @@ const chatIdOf = (
     case ChatCommand.ListMemory:
     case ChatCommand.LoadMemory:
     case ChatCommand.SaveMemory:
+    case ChatCommand.ListSkills:
+    case ChatCommand.FindSkills:
+    case ChatCommand.PreviewSkill:
+    case ChatCommand.LoadSkillFile:
+    case ChatCommand.InstallSkill:
+    case ChatCommand.RemoveSkill:
       return null;
     case ChatCommand.StopRun:
     case ChatCommand.ContinueRun: {

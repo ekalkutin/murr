@@ -49,6 +49,15 @@ export type ChangingCommandDto = Exclude<
   ChatCommandDto,
   | MemoryCommandDto
   | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
+  | {
+      command:
+        | typeof ChatCommand.ListSkills
+        | typeof ChatCommand.FindSkills
+        | typeof ChatCommand.PreviewSkill
+        | typeof ChatCommand.LoadSkillFile
+        | typeof ChatCommand.InstallSkill
+        | typeof ChatCommand.RemoveSkill;
+    }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */

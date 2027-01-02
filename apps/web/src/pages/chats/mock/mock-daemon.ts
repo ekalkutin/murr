@@ -164,6 +164,12 @@ export class MockDaemon {
       case ChatCommand.ListMemory:
       case ChatCommand.LoadMemory:
       case ChatCommand.SaveMemory:
+      case ChatCommand.ListSkills:
+      case ChatCommand.FindSkills:
+      case ChatCommand.PreviewSkill:
+      case ChatCommand.LoadSkillFile:
+      case ChatCommand.InstallSkill:
+      case ChatCommand.RemoveSkill:
         throw new Rejection(ChatsErrorCode.InvalidCommand);
     }
   }

@@ -121,6 +121,13 @@ export class ConnectClientUseCase {
           return null;
         case ChatCommand.LoadItems:
           return this.loadItems(command.id, command.data, send);
+        case ChatCommand.ListSkills:
+        case ChatCommand.FindSkills:
+        case ChatCommand.PreviewSkill:
+        case ChatCommand.LoadSkillFile:
+        case ChatCommand.InstallSkill:
+        case ChatCommand.RemoveSkill:
+          return ChatsErrorCode.InvalidCommand;
         default:
           return this.executeCommand.execute(command, input);
       }
