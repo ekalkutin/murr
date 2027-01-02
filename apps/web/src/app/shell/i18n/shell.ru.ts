@@ -4,6 +4,7 @@ export default {
   sections: 'Разделы',
   back: 'Назад',
   forward: 'Вперёд',
+  chats: 'Чаты',
   agents: 'Агенты',
   machines: 'Машины',
   settings: 'Настройки',

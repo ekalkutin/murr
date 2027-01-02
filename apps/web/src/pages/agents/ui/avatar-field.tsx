@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from '@murr/ui/primitives/toggle-group';
 
 import { useErrorText, type FormError } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
+import { AgentAvatar } from '../../../shared/ui';
 import { readAvatarImage } from '../lib/read-avatar-image';
 import {
   AVATAR_COLORS,
@@ -20,8 +21,6 @@ import {
   randomAvatar,
   type AvatarFace,
 } from '../model/avatar-presets';
-
-import { AgentAvatar } from './agent-avatar';
 
 type Props = {
   value: UpdateAgentDto['avatar'];

@@ -26,9 +26,8 @@ import { Routes } from '../../../shared/config';
 import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
-import { PageHeader, PagePanel } from '../../../shared/ui';
+import { AgentAvatar, PageHeader, PagePanel } from '../../../shared/ui';
 
-import { AgentAvatar } from './agent-avatar';
 import { AgentTemplates } from './agent-templates';
 import { AvatarField } from './avatar-field';
 import { RuntimeField } from './runtime-field';

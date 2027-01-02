@@ -1,0 +1,130 @@
+import { ArrowUpIcon, SquareIcon } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import { ChatsLimits } from '@murr/contracts/daemon/chats';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from '@murr/ui/primitives/input-group';
+
+import { useMessages } from '../../../shared/i18n';
+import { TOUCH_SCREEN, useMediaQuery } from '../lib/use-media-query';
+import { useChats } from '../model/use-chats';
+
+type Props = {
+  draftKey: string;
+  placeholder: string;
+  isOnline: boolean;
+  onSend: (text: string) => void;
+  /** Only while the agent works. */
+  onStop?: () => void;
+  isStopping: boolean;
+};
+
+const ONE_LINE_HEIGHT = 40;
+
+export const Composer: React.FC<Props> = (props) => {
+  const { draftKey, placeholder, isOnline, onSend, onStop, isStopping } = props;
+  const t = useMessages('chats');
+  const { drafts } = useChats();
+  const isTouch = useMediaQuery(TOUCH_SCREEN);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
+  const [isTall, setIsTall] = useState(false);
+  const isTooLong = text.length > ChatsLimits.messageMaxLength;
+  const isEmpty = text.trim() === '';
+  const canSend = isOnline && !isEmpty && !isTooLong;
+
+  useEffect(() => {
+    // On a phone the keyboard would cover the chat.
+    if (!window.matchMedia(TOUCH_SCREEN).matches) textareaRef.current?.focus();
+  }, []);
+
+  // Not every browser has `field-sizing`.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    const height = textarea.scrollHeight;
+    textarea.style.height = `${height}px`;
+    setIsTall(height > ONE_LINE_HEIGHT);
+  }, [text]);
+
+  const change = (next: string) => {
+    setText(next);
+    if (next) drafts.set(draftKey, next);
+    else drafts.delete(draftKey);
+  };
+
+  const send = () => {
+    if (!canSend) return;
+    onSend(text);
+    change('');
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.shiftKey || isTouch) return;
+    if (event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    send();
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+    >
+      {isTooLong && (
+        <p role='alert' className='px-4 pb-1.5 text-[13px] text-destructive'>
+          {t('tooLong')}
+        </p>
+      )}
+      <InputGroup
+        className={`min-h-12 items-end! border-input! bg-control! px-1.5 opacity-100! py-1 ring-0! transition-[border-color,border-radius] has-[textarea:focus-visible]:border-dim-foreground! ${isTall ? 'rounded-xl!' : 'rounded-composer!'}`}
+      >
+        <InputGroupTextarea
+          ref={textareaRef}
+          value={text}
+          onChange={(event) => change(event.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={1}
+          aria-label={t('message')}
+          aria-invalid={isTooLong}
+          placeholder={placeholder}
+          enterKeyHint={isTouch ? 'enter' : 'send'}
+          className='max-h-[33dvh] min-h-10 px-2.5 py-2.5 text-[15px]/5! outline-none! max-md:text-base/5!'
+        />
+        <InputGroupAddon align='inline-end' className='mr-0 py-1 pr-0.5'>
+          {onStop && isEmpty ? (
+            <InputGroupButton
+              variant='default'
+              size='icon-sm'
+              className='rounded-full pointer-coarse:size-9'
+              aria-label={t('stop')}
+              disabled={!isOnline || isStopping}
+              onClick={onStop}
+            >
+              <SquareIcon className='size-3! fill-current' />
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              type='submit'
+              variant='default'
+              size='icon-sm'
+              className='rounded-full pointer-coarse:size-9'
+              aria-label={t('send')}
+              disabled={!canSend}
+            >
+              <ArrowUpIcon />
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
+  );
+};

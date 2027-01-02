@@ -14,9 +14,8 @@ import {
 } from '@murr/ui/primitives/carousel';
 
 import { useMessages } from '../../../shared/i18n';
+import { AgentAvatar } from '../../../shared/ui';
 import { AGENT_TEMPLATES } from '../model/agent-templates';
-
-import { AgentAvatar } from './agent-avatar';
 
 type Template = Omit<CreateAgentDto, 'runtimeId'>;
 

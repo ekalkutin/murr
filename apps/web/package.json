@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint:fsd": "steiger ./src"
   },
@@ -24,8 +25,10 @@
     "react-dom": "catalog:",
     "react-hook-form": "^7.94.0",
     "react-i18next": "^18.0.5",
+    "react-markdown": "^10.1.0",
     "react-redux": "^9.3.3",
     "react-router": "^8.5.5",
+    "remark-gfm": "^4.0.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -37,7 +40,8 @@
     "steiger": "^0.11.1",
     "tailwindcss": "catalog:",
     "vite": "^8.4.6",
-    "vite-plugin-static-copy": "^4.1.1"
+    "vite-plugin-static-copy": "^4.1.1",
+    "vitest": "^5.1.2"
   },
   "nx": {
     "targets": {

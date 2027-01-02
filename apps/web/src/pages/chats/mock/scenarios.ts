@@ -1,0 +1,494 @@
+import {
+  ActionStatus,
+  ApprovalOptionKind,
+  MessageDelivery,
+  MessageStatus,
+  RunStatus,
+  type ApprovalDto,
+  type QuestionDto,
+} from '@murr/contracts/daemon/chats';
+import { AvatarKind } from '@murr/contracts/server/agents';
+
+import { OfflineReason, type ChatAgent } from '../model/chats-source';
+
+import { MockChat } from './mock-chat';
+import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
+
+export const Scenario = {
+  Normal: 'normal',
+  Streaming: 'streaming',
+  Approval: 'approval',
+  Questions: 'questions',
+  Interrupted: 'interrupted',
+  Undelivered: 'undelivered',
+  UnknownDelivery: 'unknown-delivery',
+  SessionLost: 'session-lost',
+  Parallel: 'parallel',
+  Offline: 'offline',
+  ConnectionLost: 'connection-lost',
+  RunFailed: 'run-failed',
+  SendRejected: 'send-rejected',
+  NoChats: 'no-chats',
+  NoAgents: 'no-agents',
+  Loading: 'loading',
+  LoadFailed: 'load-failed',
+} as const;
+export type Scenario = (typeof Scenario)[keyof typeof Scenario];
+
+export type ScenarioData = {
+  agents: ChatAgent[];
+  chats: MockChat[];
+  /** What the scenario shows first. */
+  open: { agentId: string; chatId?: string } | null;
+  start?: (daemon: MockDaemon) => void;
+  offlineReason?: OfflineReason;
+  /** The connection is there at first and breaks after this time. */
+  offlineAfterMs?: number;
+  rejectsMessages?: boolean;
+  agentsLoading?: 'forever' | 'fails-once';
+};
+
+const MAIN_MACHINE = {
+  id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a01',
+  name: 'Рабочий ноутбук',
+};
+const SERVER_MACHINE = {
+  id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a02',
+  name: 'Домашний сервер',
+};
+
+const DEVELOPER: ChatAgent = {
+  id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d001',
+  name: 'Разработчик',
+  description: 'Пишет код и тесты, следит за сборкой.',
+  avatar: {
+    kind: AvatarKind.Generated,
+    shape: 'squircle',
+    expression: 'curieux',
+    color: 'bleu',
+  },
+  machine: MAIN_MACHINE,
+};
+const EDITOR: ChatAgent = {
+  id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d002',
+  name: 'Редактор',
+  description: 'Правит тексты и документацию.',
+  avatar: {
+    kind: AvatarKind.Generated,
+    shape: 'nuage',
+    expression: 'heureux',
+    color: 'violet',
+  },
+  machine: MAIN_MACHINE,
+};
+const ADMIN: ChatAgent = {
+  id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d003',
+  name: 'Администратор',
+  description: 'Присматривает за сервером и резервными копиями.',
+  avatar: {
+    kind: AvatarKind.Generated,
+    shape: 'hexagone',
+    expression: 'attentif',
+    color: 'vert',
+  },
+  machine: SERVER_MACHINE,
+};
+const AGENTS = [DEVELOPER, EDITOR, ADMIN];
+
+let seededChats = 0;
+
+/** The same ids every time, so that a link to a chat survives a reload. */
+const seedChat = (
+  agentId: string,
+  title: string,
+  { minutesAgo }: { minutesAgo: number },
+): MockChat =>
+  new MockChat(agentId, title, {
+    minutesAgo,
+    id: `00000000-0000-4000-8000-${String(++seededChats).padStart(12, '0')}`,
+  });
+
+const DEPLOY_APPROVAL: Pick<ApprovalDto, 'title' | 'description' | 'options'> =
+  {
+    title: 'pnpm --filter @shop/api db:migrate',
+    description:
+      'Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
+    options: [
+      { id: 'reject', kind: ApprovalOptionKind.Reject, name: 'Запретить' },
+      {
+        id: 'always',
+        kind: ApprovalOptionKind.Approve,
+        name: 'Разрешать всегда',
+      },
+      { id: 'once', kind: ApprovalOptionKind.Approve, name: 'Разрешить' },
+    ],
+  };
+
+const EXPORT_QUESTIONS: QuestionDto[] = [
+  {
+    id: 'format',
+    header: 'Формат',
+    text: 'В каком формате выгружать заказы?',
+    options: [
+      { label: 'CSV', description: 'Откроется в Excel и Google Таблицах' },
+      { label: 'JSON', description: 'Удобно забирать другой программой' },
+    ],
+    multiSelect: false,
+    allowsOwnAnswer: true,
+  },
+  {
+    id: 'fields',
+    header: 'Поля',
+    text: 'Что добавить в выгрузку кроме номера и суммы?',
+    options: [
+      { label: 'Состав заказа', description: null },
+      { label: 'Адрес доставки', description: null },
+      { label: 'Историю статусов', description: null },
+    ],
+    multiSelect: true,
+    allowsOwnAnswer: false,
+  },
+  {
+    id: 'notes',
+    header: null,
+    text: 'Есть ли что-то ещё, что мне стоит учесть?',
+    options: [],
+    multiSelect: false,
+    allowsOwnAnswer: true,
+  },
+];
+
+const LONG_REPLY = `Разобрался. Фильтр терялся, потому что страница хранила его в состоянии компонента, а переход на карточку заказа этот компонент размонтирует.
+
+Что я сделал:
+
+1. Перенёс фильтр в адрес: \`/orders?status=paid\`.
+2. Убрал локальное состояние из \`orders-page.tsx\`.
+3. Добавил тест на возврат со страницы заказа.
+
+\`\`\`ts
+const [params, setParams] = useSearchParams();
+const status = params.get('status') ?? 'all';
+\`\`\`
+
+| Проверка | Результат |
+| --- | --- |
+| Типы | без ошибок |
+| Тесты | 48 из 48 |
+
+Теперь ссылкой с фильтром можно ещё и **поделиться**.`;
+
+export const replies: Replies = {
+  toMessage: (text) => [
+    { kind: 'think', ms: 1500 },
+    { kind: 'act', title: 'Читаю src/pages/orders/orders-page.tsx', ms: 1100 },
+    { kind: 'act', title: 'Ищу, где ещё используется фильтр', ms: 900 },
+    {
+      kind: 'say',
+      text: `Понял задачу: «${text.trim().split('\n')[0]?.slice(0, 80)}». Смотрю, что для этого нужно.`,
+    },
+    { kind: 'act', title: 'Запускаю pnpm test', ms: 1800 },
+    { kind: 'say', text: LONG_REPLY },
+  ],
+  toContinue: () => [
+    { kind: 'think', ms: 1200 },
+    { kind: 'say', text: 'Продолжаю с того места, где остановился.' },
+    { kind: 'act', title: 'Запускаю pnpm test', ms: 1800 },
+    { kind: 'say', text: 'Готово: правки на месте, все 48 тестов проходят.' },
+  ],
+  toApproval: (isApproved) =>
+    isApproved
+      ? [
+          { kind: 'act', title: 'Применяю миграцию', ms: 1600 },
+          {
+            kind: 'say',
+            text: 'Миграция применена, колонка `delivered_at` появилась. Данные на месте.',
+          },
+        ]
+      : [
+          { kind: 'think', ms: 900 },
+          {
+            kind: 'say',
+            text: 'Хорошо, базу не трогаю. Миграция лежит в `migrations/0042_delivered_at.sql`, запустите её, когда будет удобно.',
+          },
+        ],
+  toAnswers: (isSkipped) => [
+    { kind: 'think', ms: 1000 },
+    {
+      kind: 'say',
+      text: isSkipped
+        ? 'Тогда решу сам: сделаю CSV с номером, суммой и составом заказа.'
+        : 'Спасибо, этого достаточно. Делаю выгрузку по вашим ответам.',
+    },
+    { kind: 'act', title: 'Пишу src/export/orders-export.ts', ms: 1500 },
+    { kind: 'say', text: 'Выгрузка готова: кнопка появилась над списком.' },
+  ],
+};
+
+const STREAMED_WORK: WorkStep[] = [
+  { kind: 'think', ms: 1500 },
+  { kind: 'act', title: 'Читаю src/pages/orders/orders-page.tsx', ms: 1400 },
+  { kind: 'say', text: [LONG_REPLY, LONG_REPLY].join('\n\n') },
+];
+
+const readChats = (): MockChat[] => {
+  const filters = seedChat(DEVELOPER.id, 'Фильтры в списке заказов', {
+    minutesAgo: 190,
+  });
+  filters.startRun();
+  filters.accountMessage(
+    'Когда возвращаюсь из карточки заказа, фильтр в списке сбрасывается. Почини, пожалуйста.',
+  );
+  filters.agentMessage('Сейчас посмотрю, где он хранится.');
+  filters.action(
+    'Читаю src/pages/orders/orders-page.tsx',
+    ActionStatus.Completed,
+  );
+  filters.action('Ищу useState в src/pages/orders', ActionStatus.Completed);
+  filters.action('Меняю orders-page.tsx', ActionStatus.Completed);
+  filters.action('Запускаю pnpm test', ActionStatus.Failed);
+  filters.action('Запускаю pnpm test', ActionStatus.Completed);
+  filters.agentMessage(LONG_REPLY);
+  filters.setRunStatus(RunStatus.Completed);
+  filters.startRun();
+  filters.accountMessage('Отлично, спасибо!');
+  filters.agentMessage('Пожалуйста. Если заметите что-то ещё, пишите.');
+  filters.setRunStatus(RunStatus.Completed);
+  filters.markRead();
+
+  const payments = seedChat(DEVELOPER.id, 'Обновить библиотеку платежей', {
+    minutesAgo: 45,
+  });
+  payments.startRun();
+  payments.accountMessage('Обнови библиотеку платежей до последней версии.');
+  payments.markRead();
+  payments.agentMessage(
+    'Обновил до 9.2. Поменялось имя одного параметра, я поправил его в трёх местах.',
+  );
+  payments.setRunStatus(RunStatus.Completed);
+
+  const release = seedChat(EDITOR.id, 'Заметки к выпуску 2.4', {
+    minutesAgo: 300,
+  });
+  release.startRun();
+  release.accountMessage('Собери заметки к выпуску 2.4 по истории коммитов.');
+  release.agentMessage(
+    'Готово. Выделил три главных изменения, остальное сложил в короткий список.',
+  );
+  release.setRunStatus(RunStatus.Completed);
+
+  const backups = seedChat(ADMIN.id, 'Резервные копии', {
+    minutesAgo: 3000,
+  });
+  backups.startRun();
+  backups.accountMessage('Проверь, что резервные копии делаются каждый день.');
+  backups.agentMessage('Да, за последние 30 дней пропусков нет.');
+  backups.setRunStatus(RunStatus.Completed);
+  backups.markRead();
+
+  return [filters, payments, release, backups];
+};
+
+const longChat = (): MockChat => {
+  const chat = seedChat(DEVELOPER.id, 'Перевод страниц на новую сетку', {
+    minutesAgo: 1500,
+  });
+  for (let page = 1; page <= 16; page++) {
+    chat.startRun();
+    chat.accountMessage(`Переведи на новую сетку страницу №${page}.`);
+    chat.agentMessage(
+      `Страница №${page} переведена. Отступы совпадают с макетом, на телефоне колонки складываются в одну.`,
+    );
+    chat.setRunStatus(RunStatus.Completed);
+  }
+  chat.markRead();
+  return chat;
+};
+
+const migrationChat = (minutesAgo = 4): MockChat => {
+  const chat = seedChat(DEVELOPER.id, 'Дата доставки в заказах', {
+    minutesAgo,
+  });
+  chat.startRun();
+  chat.accountMessage('Добавь в заказ дату доставки и покажи её в карточке.');
+  chat.agentMessage(
+    'Начну с базы: нужна новая колонка. Потом добавлю дату в карточку.',
+  );
+  chat.action('Читаю src/orders/schema.ts', ActionStatus.Completed);
+  chat.action('Пишу migrations/0042_delivered_at.sql', ActionStatus.Completed);
+  return chat;
+};
+
+/** The first chat is the one the scenario shows. */
+const withChat = (
+  chat: MockChat,
+  rest: Partial<ScenarioData> = {},
+): ScenarioData => ({
+  agents: AGENTS,
+  chats: [chat, ...readChats()],
+  open: { agentId: chat.agentId, chatId: chat.id },
+  ...rest,
+});
+
+const SCENARIOS: Record<Scenario, () => ScenarioData> = {
+  [Scenario.Normal]: () => {
+    const [filters, ...rest] = readChats();
+    return {
+      agents: AGENTS,
+      chats: [filters!, ...rest, longChat()],
+      open: { agentId: DEVELOPER.id, chatId: filters!.id },
+    };
+  },
+  [Scenario.Streaming]: () => {
+    const chat = seedChat(DEVELOPER.id, 'Почему теряется фильтр', {
+      minutesAgo: 1,
+    });
+    chat.startRun();
+    chat.accountMessage('Разберись, почему теряется фильтр, и исправь.');
+    return withChat(chat, {
+      start: (daemon) => daemon.work(chat, STREAMED_WORK),
+    });
+  },
+  [Scenario.Approval]: () => {
+    const chat = migrationChat();
+    chat.approval(DEPLOY_APPROVAL);
+    chat.setRunStatus(RunStatus.Waiting);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.Questions]: () => {
+    const chat = seedChat(DEVELOPER.id, 'Выгрузка заказов', {
+      minutesAgo: 3,
+    });
+    chat.startRun();
+    chat.accountMessage('Сделай выгрузку заказов.');
+    chat.agentMessage('Прежде чем начать, уточню несколько вещей.');
+    chat.questionForm(EXPORT_QUESTIONS);
+    chat.setRunStatus(RunStatus.Waiting);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.Interrupted]: () => {
+    const chat = migrationChat(9);
+    chat.action('Запускаю pnpm test', ActionStatus.Cancelled);
+    chat.agentMessage(
+      'Колонка готова, осталось показать дату в',
+      MessageStatus.Unfinished,
+    );
+    chat.setRunStatus(RunStatus.Interrupted);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.Undelivered]: () => {
+    const chat = migrationChat(12);
+    chat.agentMessage('Колонка готова, приступаю к карточке.');
+    chat.accountMessage(
+      'Дату показывай только у доставленных заказов.',
+      MessageDelivery.Undelivered,
+    );
+    chat.setRunStatus(RunStatus.Cancelled);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.UnknownDelivery]: () => {
+    const chat = migrationChat(12);
+    chat.agentMessage('Колонка готова, приступаю к карточке.');
+    chat.accountMessage(
+      'И удали старую колонку shipped.',
+      MessageDelivery.Unknown,
+    );
+    chat.setRunStatus(RunStatus.Interrupted);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.SessionLost]: () => {
+    const chat = migrationChat(70);
+    chat.agentMessage('Колонка готова, дата видна в карточке.');
+    chat.setRunStatus(RunStatus.Completed);
+    chat.startRun();
+    chat.accountMessage('Теперь покажи её и в общем списке.');
+    chat.sessionLost();
+    chat.agentMessage(
+      'Добавил дату в список. Формат взял такой же, как в карточке.',
+    );
+    chat.setRunStatus(RunStatus.Completed);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.Parallel]: () => {
+    const chat = migrationChat(5);
+    chat.markRead();
+    const other = seedChat(DEVELOPER.id, 'Ускорить сборку', {
+      minutesAgo: 8,
+    });
+    other.startRun();
+    other.accountMessage('Сборка идёт четыре минуты. Ускорь, если получится.');
+    other.action('Замеряю шаги сборки', ActionStatus.Running);
+    return withChat(chat, {
+      chats: [chat, other, ...readChats()],
+      start: (daemon) => {
+        daemon.work(chat, [{ kind: 'think', ms: 20_000 }, ...STREAMED_WORK]);
+        daemon.work(other, [{ kind: 'think', ms: 600_000 }]);
+      },
+    });
+  },
+  [Scenario.Offline]: () => {
+    const chats = readChats();
+    return {
+      agents: AGENTS,
+      chats,
+      open: { agentId: DEVELOPER.id },
+      offlineReason: OfflineReason.NetworkBlocked,
+    };
+  },
+  [Scenario.ConnectionLost]: () => {
+    const chat = migrationChat();
+    return withChat(chat, {
+      offlineReason: OfflineReason.TimedOut,
+      offlineAfterMs: 2500,
+      start: (daemon) =>
+        daemon.work(chat, [{ kind: 'think', ms: 12_000 }, ...STREAMED_WORK]),
+    });
+  },
+  [Scenario.RunFailed]: () => {
+    const chat = migrationChat(6);
+    chat.setRunStatus(
+      RunStatus.Failed,
+      'Claude Code: закончился лимит запросов, он обновится в 18:00.',
+    );
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.SendRejected]: () => {
+    const [filters, ...rest] = readChats();
+    return {
+      agents: AGENTS,
+      chats: [filters!, ...rest],
+      open: { agentId: DEVELOPER.id, chatId: filters!.id },
+      rejectsMessages: true,
+    };
+  },
+  [Scenario.NoChats]: () => ({
+    agents: AGENTS,
+    chats: [],
+    open: { agentId: DEVELOPER.id },
+  }),
+  [Scenario.NoAgents]: () => ({ agents: [], chats: [], open: null }),
+  [Scenario.Loading]: () => ({
+    agents: AGENTS,
+    chats: [],
+    open: null,
+    agentsLoading: 'forever',
+  }),
+  [Scenario.LoadFailed]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: null,
+    agentsLoading: 'fails-once',
+  }),
+};
+
+export const createScenario = (scenario: Scenario): ScenarioData => {
+  seededChats = 0;
+  return SCENARIOS[scenario]();
+};

@@ -8,5 +8,6 @@
 @import './dialogs.css';
 @import './fields.css';
 @import './items.css';
+@import './chat.css';
 
 @source '../';
