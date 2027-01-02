@@ -1,4 +1,5 @@
 export { AdoptSessionUseCase } from './adopt-session.use-case.js';
+export { AuthenticateUseCase } from './authenticate.use-case.js';
 export { CheckSessionUseCase } from './check-session.use-case.js';
 export { ConfirmNewDeviceUseCase } from './confirm-new-device.use-case.js';
 export { DisownNewDeviceUseCase } from './disown-new-device.use-case.js';
@@ -13,4 +14,3 @@ export {
   type SignedIn,
 } from './sign-in.use-case.js';
 export { SignUpUseCase } from './sign-up.use-case.js';
-export { TouchSessionUseCase } from './touch-session.use-case.js';

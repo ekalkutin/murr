@@ -1,11 +1,16 @@
-import type React from 'react';
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 
-import { signInSchema } from '@murr/contracts/server/identity';
+import {
+  IdentityErrorCode,
+  signInSchema,
+} from '@murr/contracts/server/identity';
+import { Notice } from '@murr/ui/components/notice';
 
 import { track } from '../../../shared/analytics';
+import { apiErrorOf } from '../../../shared/api';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { useGetAccountQuery } from '../../../shared/session';
 import { useSignInMutation } from '../api/auth-api';
 
 import { CredentialsForm, type CredentialsFormState } from './credentials-form';
@@ -14,6 +19,9 @@ export const SignInForm: React.FC<CredentialsFormState> = (props) => {
   const started = useRef(false);
   const t = useMessages('signInForm');
   const [signIn] = useSignInMutation();
+  const { error } = useGetAccountQuery();
+  const isSessionEnded =
+    apiErrorOf(error)?.code === IdentityErrorCode.SessionEnded;
 
   useEffect(() => {
     void track('sign_in_form_shown', Routes.SignIn);
@@ -26,18 +34,23 @@ export const SignInForm: React.FC<CredentialsFormState> = (props) => {
   };
 
   return (
-    <CredentialsForm
-      {...props}
-      schema={signInSchema}
-      passwordAutoComplete='current-password'
-      submitLabel={t('submit')}
-      onManualInput={() => void trackStart()}
-      onSubmit={(credentials) => {
-        // An autofilled form may be submitted without typing. Send the start
-        // first so the funnel keeps its order.
-        void trackStart().then(() => track('sign_in_submitted', Routes.SignIn));
-        return signIn(credentials).unwrap();
-      }}
-    />
+    <React.Fragment>
+      {isSessionEnded && <Notice className='mt-6'>{t('sessionEnded')}</Notice>}
+      <CredentialsForm
+        {...props}
+        schema={signInSchema}
+        passwordAutoComplete='current-password'
+        submitLabel={t('submit')}
+        onManualInput={() => void trackStart()}
+        onSubmit={(credentials) => {
+          // An autofilled form may be submitted without typing. Send the start
+          // first so the funnel keeps its order.
+          void trackStart().then(() =>
+            track('sign_in_submitted', Routes.SignIn),
+          );
+          return signIn(credentials).unwrap();
+        }}
+      />
+    </React.Fragment>
   );
 };

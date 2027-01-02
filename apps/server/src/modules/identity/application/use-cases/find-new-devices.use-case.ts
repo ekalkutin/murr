@@ -5,14 +5,13 @@ import type { NewDeviceDto } from '@murr/contracts/server/identity';
 import type { AccountId, SessionId } from '../../../../shared/kernel/index.js';
 import { toNewDeviceDto } from '../mappers/index.js';
 import { SessionRepository } from '../ports/index.js';
-
-import { CheckSessionUseCase } from './check-session.use-case.js';
+import { ActiveSessions } from '../services/index.js';
 
 @Injectable()
 export class FindNewDevicesUseCase {
   constructor(
     private readonly sessions: SessionRepository,
-    private readonly checkSession: CheckSessionUseCase,
+    private readonly activeSessions: ActiveSessions,
   ) {}
 
   /** И тех, что уже вышли: чужой мог успеть и войти, и выйти. */
@@ -20,7 +19,7 @@ export class FindNewDevicesUseCase {
     accountId: AccountId,
     sessionId: SessionId,
   ): Promise<NewDeviceDto[]> {
-    const own = await this.checkSession.execute(accountId, sessionId);
+    const own = await this.activeSessions.get(accountId, sessionId);
     const later = await this.sessions.findLaterThan(
       accountId,
       own.newDevicesSeenAt,

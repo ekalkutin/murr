@@ -7,14 +7,13 @@ import {
 } from '../../../../shared/kernel/index.js';
 import { NewDeviceNotFound } from '../exceptions/index.js';
 import { SessionRepository } from '../ports/index.js';
-
-import { CheckSessionUseCase } from './check-session.use-case.js';
+import { ActiveSessions } from '../services/index.js';
 
 @Injectable()
 export class ConfirmNewDeviceUseCase {
   constructor(
     private readonly sessions: SessionRepository,
-    private readonly checkSession: CheckSessionUseCase,
+    private readonly activeSessions: ActiveSessions,
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -24,7 +23,7 @@ export class ConfirmNewDeviceUseCase {
     sessionId: SessionId,
     newSessionId: SessionId,
   ): Promise<void> {
-    const own = await this.checkSession.execute(accountId, sessionId);
+    const own = await this.activeSessions.get(accountId, sessionId);
     const other = await this.sessions.findById(newSessionId);
     if (!other || !own.shouldAskAbout(other)) throw new NewDeviceNotFound();
 

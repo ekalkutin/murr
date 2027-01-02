@@ -39,6 +39,6 @@ export class SignUpUseCase {
       });
     });
 
-    return { account: toAccountDto(account), session };
+    return { account: toAccountDto(account), sessionId: session.id };
   }
 }

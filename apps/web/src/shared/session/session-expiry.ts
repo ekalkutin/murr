@@ -17,9 +17,11 @@ const sessionExpiry = createListenerMiddleware();
 sessionExpiry.startListening({
   matcher: isRejectedWithValue,
   effect: (action, { dispatch }) => {
-    const isExpired =
-      apiErrorOf(action.payload)?.code === IdentityErrorCode.Unauthenticated;
-    if (!isExpired || getAccount.matchRejected(action)) return;
+    const code = apiErrorOf(action.payload)?.code;
+    const isOver =
+      code === IdentityErrorCode.Unauthenticated ||
+      code === IdentityErrorCode.SessionEnded;
+    if (!isOver || getAccount.matchRejected(action)) return;
 
     void dispatch(
       getAccount.initiate(undefined, { forceRefetch: true, subscribe: false }),

@@ -2,8 +2,12 @@ import { Injectable } from '@nestjs/common';
 
 import type { AccountDto, SignInDto } from '@murr/contracts/server/identity';
 
-import { UnitOfWork, type AccountId } from '../../../../shared/kernel/index.js';
-import type { Account, Session } from '../../domain/entities/index.js';
+import {
+  UnitOfWork,
+  type AccountId,
+  type SessionId,
+} from '../../../../shared/kernel/index.js';
+import type { Account } from '../../domain/entities/index.js';
 import { Email, type ClientName } from '../../domain/value-objects/index.js';
 import { InvalidCredentials } from '../exceptions/index.js';
 import { toAccountDto } from '../mappers/index.js';
@@ -17,7 +21,7 @@ export type SignInClient = Readonly<{
   lastSignIn: Readonly<{ accountId: AccountId; at: Date }> | null;
 }>;
 
-export type SignedIn = Readonly<{ account: AccountDto; session: Session }>;
+export type SignedIn = Readonly<{ account: AccountDto; sessionId: SessionId }>;
 
 @Injectable()
 export class SignInUseCase {
@@ -55,7 +59,7 @@ export class SignInUseCase {
         isNewDevice: !isKnownBrowser,
       }),
     );
-    return { account: toAccountDto(account), session };
+    return { account: toAccountDto(account), sessionId: session.id };
   }
 }
 

@@ -28,13 +28,13 @@ export class SessionGuard implements CanActivate {
 
     const http = context.switchToHttp();
     const request = http.getRequest<AuthenticatedRequest>();
-    const { id, accountId } = await this.browserSession.authenticate(
+    const { accountId, sessionId } = await this.browserSession.authenticate(
       request,
       http.getResponse<Response>(),
     );
 
     request.accountId = accountId;
-    request.sessionId = id;
+    request.sessionId = sessionId;
     return true;
   }
 }

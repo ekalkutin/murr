@@ -14,5 +14,12 @@ export default {
   session: 'Session',
   sessionDescription: 'Sign out of Murr on this device.',
   signOut: 'Sign out',
+  allDevices: 'Sign out on all devices',
+  allDevicesDescription: 'This one too. Agents keep working.',
+  signOutEverywhere: 'Sign out everywhere',
+  signOutEverywhereTitle: 'Sign out on all devices?',
+  signOutEverywhereDescription:
+    'You will have to sign in again everywhere, here too. Anyone who knows the password can sign in again.',
+  cancel: 'Cancel',
   signOutFailed: 'Couldn’t sign out. Please try again.',
 };

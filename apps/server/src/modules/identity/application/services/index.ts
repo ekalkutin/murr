@@ -1,3 +1,4 @@
+export { ActiveSessions } from './active-sessions.js';
 export {
   SessionEndings,
   type SessionEnding,

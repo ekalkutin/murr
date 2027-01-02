@@ -1,4 +1,4 @@
-import type { Locale } from '../../../shared/i18n';
+import type { Locale } from '../i18n';
 
 /** Leaves the date out when the moment is today. */
 export const formatMoment = (value: string, locale: Locale): string => {

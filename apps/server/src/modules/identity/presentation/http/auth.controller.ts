@@ -27,7 +27,7 @@ import {
   CurrentSessionId,
   Public,
 } from '../../../../shared/http/index.js';
-import { SessionId, type AccountId } from '../../../../shared/kernel/index.js';
+import { AccountId, SessionId } from '../../../../shared/kernel/index.js';
 import {
   ConfirmNewDeviceUseCase,
   DisownNewDeviceUseCase,
@@ -67,12 +67,15 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccountDto> {
-    const { account, session } = await this.signUpUseCase.execute(
+    const { account, sessionId } = await this.signUpUseCase.execute(
       dto,
       clientNameOf(request),
     );
     await this.endPrevious(request);
-    await this.browserSession.start(response, session);
+    await this.browserSession.start(response, {
+      accountId: new AccountId(account.id),
+      sessionId,
+    });
 
     return account;
   }
@@ -85,13 +88,16 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccountDto> {
-    const { account, session } = await this.signInUseCase.execute(dto, {
+    const { account, sessionId } = await this.signInUseCase.execute(dto, {
       address: request.ip ?? '',
       name: clientNameOf(request),
       lastSignIn: await this.knownBrowser.read(request),
     });
     await this.endPrevious(request);
-    await this.browserSession.start(response, session);
+    await this.browserSession.start(response, {
+      accountId: new AccountId(account.id),
+      sessionId,
+    });
 
     return account;
   }
@@ -154,19 +160,25 @@ export class AuthController {
     newSessionId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const session = await this.disownNewDeviceUseCase.execute(
+    const freshSessionId = await this.disownNewDeviceUseCase.execute(
       accountId,
       sessionId,
       new SessionId(newSessionId),
     );
-    await this.browserSession.start(response, session);
+    await this.browserSession.start(response, {
+      accountId,
+      sessionId: freshSessionId,
+    });
   }
 
   /** Иначе прежняя cookie этого браузера работала бы до конца срока. */
   private async endPrevious(request: Request): Promise<void> {
     const session = await this.browserSession.find(request);
     if (session)
-      await this.endSessionUseCase.execute(session.accountId, session.id);
+      await this.endSessionUseCase.execute(
+        session.accountId,
+        session.sessionId,
+      );
   }
 }
 

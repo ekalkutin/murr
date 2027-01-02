@@ -1,19 +1,20 @@
 import { Injectable } from '@nestjs/common';
 
 import type { AccountId, SessionId } from '../../../../shared/kernel/index.js';
-import type { Session } from '../../domain/entities/index.js';
 import { NewDeviceNotFound } from '../exceptions/index.js';
 import { AccountRepository, SessionRepository } from '../ports/index.js';
-import { SessionEndings, SessionStarter } from '../services/index.js';
-
-import { CheckSessionUseCase } from './check-session.use-case.js';
+import {
+  ActiveSessions,
+  SessionEndings,
+  SessionStarter,
+} from '../services/index.js';
 
 @Injectable()
 export class DisownNewDeviceUseCase {
   constructor(
     private readonly accounts: AccountRepository,
     private readonly sessions: SessionRepository,
-    private readonly checkSession: CheckSessionUseCase,
+    private readonly activeSessions: ActiveSessions,
     private readonly starter: SessionStarter,
     private readonly endings: SessionEndings,
   ) {}
@@ -26,22 +27,23 @@ export class DisownNewDeviceUseCase {
     accountId: AccountId,
     sessionId: SessionId,
     newSessionId: SessionId,
-  ): Promise<Session> {
+  ): Promise<SessionId> {
     return this.endings.run({ accountId, sessionId: null }, async () => {
       // Пока ждали, этот вход могли закончить с другого устройства.
       await this.sessions.lockByAccount(accountId);
-      const own = await this.checkSession.execute(accountId, sessionId);
+      const own = await this.activeSessions.get(accountId, sessionId);
       const other = await this.sessions.findById(newSessionId);
       if (!other || !own.shouldAskAbout(other)) throw new NewDeviceNotFound();
 
       const now = new Date();
       await this.accounts.endSessionsBefore(accountId, now);
-      return this.starter.start({
+      const started = await this.starter.start({
         accountId,
         client: own.client,
         isNewDevice: false,
         startedAt: now,
       });
+      return started.id;
     });
   }
 }

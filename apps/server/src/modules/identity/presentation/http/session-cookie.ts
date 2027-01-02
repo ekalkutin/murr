@@ -8,7 +8,6 @@ import type { Request, Response } from 'express';
 
 import type { Env } from '../../../../env.js';
 import { AccountId, SessionId } from '../../../../shared/kernel/index.js';
-import type { Session } from '../../domain/entities/index.js';
 
 import { cookieOptions } from './cookie-options.js';
 
@@ -22,13 +21,17 @@ type SessionToken = {
   exp: number;
 };
 
-export type SessionClaims = Readonly<{
+export type SessionRef = Readonly<{
   accountId: AccountId;
   sessionId: SessionId;
-  isStored: boolean;
-  issuedAt: Date;
-  expiresAt: Date;
 }>;
+
+export type SessionClaims = SessionRef &
+  Readonly<{
+    isStored: boolean;
+    issuedAt: Date;
+    expiresAt: Date;
+  }>;
 
 /** Номер входа лежит в JWT внутри cookie, недоступной скриптам. */
 @Injectable()
@@ -38,10 +41,10 @@ export class SessionCookie {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  public async set(response: Response, session: Session): Promise<void> {
+  public async set(response: Response, session: SessionRef): Promise<void> {
     const token = await this.jwt.signAsync({
       sub: session.accountId.value,
-      sid: session.id.value,
+      sid: session.sessionId.value,
     });
     const lifetimeSeconds = this.config.get('JWT_EXPIRES_IN', { infer: true });
 

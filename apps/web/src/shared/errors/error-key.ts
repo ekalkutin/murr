@@ -24,8 +24,11 @@ export type ServerErrorCode =
 
 const keyByCode = {
   [IdentityErrorCode.Unauthenticated]: 'identity.unauthenticated',
+  [IdentityErrorCode.SessionEnded]: 'identity.sessionEnded',
   [IdentityErrorCode.InvalidCredentials]: 'identity.invalidCredentials',
   [IdentityErrorCode.EmailAlreadyTaken]: 'identity.emailAlreadyTaken',
+  [IdentityErrorCode.TooManyAttempts]: 'identity.tooManyAttempts',
+  [IdentityErrorCode.NewDeviceNotFound]: 'identity.newDeviceNotFound',
   [MachinesErrorCode.MachineNotFound]: 'machines.machineNotFound',
   [MachinesErrorCode.MachineOffline]: 'machines.machineOffline',
   [AgentsErrorCode.AgentNotFound]: 'agents.agentNotFound',

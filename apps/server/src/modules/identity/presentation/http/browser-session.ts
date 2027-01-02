@@ -5,14 +5,17 @@ import { UnauthenticatedException } from '../../../../shared/kernel/index.js';
 import { Unauthenticated } from '../../application/exceptions/index.js';
 import {
   AdoptSessionUseCase,
+  AuthenticateUseCase,
   CheckSessionUseCase,
-  TouchSessionUseCase,
 } from '../../application/use-cases/index.js';
-import type { Session } from '../../domain/entities/index.js';
 import { ClientName } from '../../domain/value-objects/index.js';
 
 import { KnownBrowserCookie } from './known-browser-cookie.js';
-import { SessionCookie, type SessionClaims } from './session-cookie.js';
+import {
+  SessionCookie,
+  type SessionClaims,
+  type SessionRef,
+} from './session-cookie.js';
 
 /** Вход того браузера, который прислал запрос. */
 @Injectable()
@@ -22,20 +25,20 @@ export class BrowserSession {
     private readonly knownBrowser: KnownBrowserCookie,
     private readonly checkSession: CheckSessionUseCase,
     private readonly adoptSession: AdoptSessionUseCase,
-    private readonly touchSession: TouchSessionUseCase,
+    private readonly authenticateUseCase: AuthenticateUseCase,
   ) {}
 
-  public async start(response: Response, session: Session): Promise<void> {
+  public async start(response: Response, session: SessionRef): Promise<void> {
     await this.cookie.set(response, session);
     await this.knownBrowser.set(response, session.accountId);
   }
 
-  public async find(request: Request): Promise<Session | null> {
-    const claims = await this.cookie.read(request);
-    if (!claims) return null;
-
+  /** `null`, если вход уже закончился или его не было. */
+  public async find(request: Request): Promise<SessionRef | null> {
     try {
-      return await this.restore(request, claims);
+      const claims = await this.read(request);
+      await this.checkSession.execute(claims.accountId, claims.sessionId);
+      return claims;
     } catch (error) {
       if (error instanceof UnauthenticatedException) return null;
       throw error;
@@ -46,28 +49,29 @@ export class BrowserSession {
   public async authenticate(
     request: Request,
     response: Response,
-  ): Promise<Session> {
+  ): Promise<SessionRef> {
+    const claims = await this.read(request);
+    const extend = !claims.isStored || isInSecondHalf(claims);
+    await this.authenticateUseCase.execute(claims.accountId, claims.sessionId, {
+      extend,
+    });
+    if (extend) await this.start(response, claims);
+    return claims;
+  }
+
+  private async read(request: Request): Promise<SessionClaims> {
     const claims = await this.cookie.read(request);
     if (!claims) throw new Unauthenticated();
 
-    const session = await this.restore(request, claims);
-    const extend = !claims.isStored || isInSecondHalf(claims);
-    await this.touchSession.execute(session, { extend });
-    if (extend) await this.start(response, session);
-    return session;
-  }
-
-  private restore(request: Request, claims: SessionClaims): Promise<Session> {
-    const { accountId, sessionId, isStored, issuedAt, expiresAt } = claims;
-    if (isStored) return this.checkSession.execute(accountId, sessionId);
-
-    return this.adoptSession.execute({
-      id: sessionId,
-      accountId,
-      client: ClientName.fromUserAgent(request.headers['user-agent']),
-      startedAt: issuedAt,
-      expiresAt,
-    });
+    if (!claims.isStored)
+      await this.adoptSession.execute({
+        id: claims.sessionId,
+        accountId: claims.accountId,
+        client: ClientName.fromUserAgent(request.headers['user-agent']),
+        startedAt: claims.issuedAt,
+        expiresAt: claims.expiresAt,
+      });
+    return claims;
   }
 }
 
