@@ -162,6 +162,7 @@ export default {
   machineNotFound: 'It is no longer in your account.',
   machineNotAnswering: 'It may have an old Murr. Run “murr update” there.',
   machineOutdated: 'Run “murr update” there.',
+  reload: 'Reload',
   clientOutdated: 'This page is out of date. Reload it.',
   tooManyLinks: 'Too many connections. Close the tabs you do not need.',
   machineUnable: 'Direct connections fail there. Run “murr update”.',

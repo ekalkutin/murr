@@ -165,6 +165,7 @@ export default {
     'Возможно, на ней старый Murr. Выполните там «murr update».',
   machineOutdated: 'Выполните там «murr update».',
   clientOutdated: 'Страница устарела. Перезагрузите её.',
+  reload: 'Перезагрузить',
   tooManyLinks: 'Слишком много подключений. Закройте лишние вкладки.',
   machineUnable: 'Прямая связь там не работает. Выполните «murr update».',
   chatsUnavailable: 'Чаты на ней не открылись. Перезапустите там Murr.',
