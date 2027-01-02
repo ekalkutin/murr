@@ -114,6 +114,8 @@ export default {
   continue: 'Продолжить',
 
   approvalTitle: 'Агент просит разрешения',
+  approve: 'Разрешить',
+  reject: 'Запретить',
   approvalApproved: 'Разрешено',
   approvalRejected: 'Запрещено',
   approvalExpired: 'Больше не нужно',

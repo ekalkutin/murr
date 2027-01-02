@@ -10,6 +10,7 @@ import {
   ApprovalOptionKind,
   ApprovalStatus,
   type ApprovalDto,
+  type ApprovalOptionDto,
 } from '@murr/contracts/daemon/chats';
 import { Button } from '@murr/ui/primitives/button';
 
@@ -53,6 +54,13 @@ export const ApprovalCard: React.FC<Props> = (props) => {
     ({ kind }) => kind === ApprovalOptionKind.Reject,
   );
 
+  // The runtime names options in English. Only a choice of several needs that.
+  const nameOf = ({ kind, name }: ApprovalOptionDto): string => {
+    if (kind === ApprovalOptionKind.Approve)
+      return approving.length === 1 ? t('approve') : name;
+    return rejecting.length === 1 ? t('reject') : name;
+  };
+
   return (
     <RequestCard icon={ShieldQuestionMarkIcon}>
       <h3 className='text-sm/5 font-semibold'>{t('approvalTitle')}</h3>
@@ -65,7 +73,8 @@ export const ApprovalCard: React.FC<Props> = (props) => {
         </p>
       )}
       <div className='mt-3 flex flex-wrap justify-end gap-1.5'>
-        {[...rejecting, ...approving].map(({ id, name }) => {
+        {[...rejecting, ...approving].map((option) => {
+          const { id } = option;
           const isMain = id === approving.at(-1)?.id;
 
           return (
@@ -76,7 +85,7 @@ export const ApprovalCard: React.FC<Props> = (props) => {
               disabled={isDisabled}
               onClick={() => onAnswer(id)}
             >
-              {name}
+              {nameOf(option)}
             </Button>
           );
         })}

@@ -85,5 +85,6 @@ export const parallelChats = (
   chatId: string | null,
 ): ChatDto[] =>
   chatsOfAgent(state, agentId).filter(
-    ({ id, latestRun }) => id !== chatId && isActive(latestRun),
+    ({ id, latestRun }) =>
+      id !== chatId && latestRun.status === RunStatus.Running,
   );

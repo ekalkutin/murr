@@ -113,6 +113,8 @@ export default {
   continue: 'Continue',
 
   approvalTitle: 'The agent asks for permission',
+  approve: 'Allow',
+  reject: 'Deny',
   approvalApproved: 'Allowed',
   approvalRejected: 'Denied',
   approvalExpired: 'No longer needed',
