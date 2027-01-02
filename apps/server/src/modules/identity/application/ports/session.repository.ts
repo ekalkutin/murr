@@ -3,7 +3,10 @@ import type { Session } from '../../domain/entities/index.js';
 
 /** Меняет по одному полю: продление не должно вернуть законченный вход. */
 export abstract class SessionRepository {
-  /** До конца транзакции закончить все входы аккаунта может только она. */
+  /**
+   * До конца транзакции только она может закончить все входы аккаунта или начать
+   * новый. Время начала и конца берите уже после этого.
+   */
   public abstract lockByAccount(accountId: AccountId): Promise<void>;
   /** Если такой вход уже есть, он остаётся прежним. */
   public abstract add(session: Session): Promise<void>;
@@ -13,7 +16,7 @@ export abstract class SessionRepository {
   public abstract confirmNewDevices(id: SessionId, until: Date): Promise<void>;
   public abstract findById(id: SessionId): Promise<Session | null>;
   /** Сначала ранние. */
-  public abstract findLaterThan(
+  public abstract findSince(
     accountId: AccountId,
     time: Date,
   ): Promise<Session[]>;

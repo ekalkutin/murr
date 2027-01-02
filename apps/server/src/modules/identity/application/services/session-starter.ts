@@ -11,7 +11,7 @@ type Props = Readonly<{
   accountId: AccountId;
   client: ClientName;
   isNewDevice: boolean;
-  startedAt?: Date;
+  newDevicesSeenAt?: Date;
 }>;
 
 @Injectable()
@@ -22,7 +22,7 @@ export class SessionStarter {
   ) {}
 
   public async start(props: Props): Promise<Session> {
-    const { startedAt = new Date() } = props;
+    const startedAt = new Date();
     const session = Session.start({
       ...props,
       startedAt,

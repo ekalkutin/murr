@@ -14,6 +14,8 @@ import {
 import { LinksApi } from '@murr/contracts/server/links';
 
 import { createApp } from '../../../../../test/create-app.js';
+import { AccountId, UnitOfWork } from '../../../../shared/kernel/index.js';
+import { SessionRepository } from '../../application/ports/index.js';
 
 const password = 'correct horse';
 const chromeOnWindows =
@@ -244,7 +246,6 @@ it('tells earlier devices about a new one, by its browser and system', async () 
       signedInAt: expect.any(String),
     },
   ]);
-  expect(await phone.newDevices()).toEqual([]);
 });
 
 it('still tells about a device that has already signed out', async () => {
@@ -279,7 +280,7 @@ it('goes on asking other devices after one has confirmed', async () => {
   await second.signIn();
   const phone = new Browser(safariOnIphone);
   await phone.signIn();
-  const [device] = await second.newDevices();
+  const device = (await second.newDevices()).at(-1);
 
   await second.answer(IdentityApi.ConfirmNewDevice, device!.sessionId);
 
@@ -289,7 +290,7 @@ it('goes on asking other devices after one has confirmed', async () => {
   ).toContain(device!.sessionId);
 });
 
-it('disowns a device: everyone is out, the one who asked is in again', async () => {
+it('disowns a device: everyone is out, the one who asked as well', async () => {
   const owner = new Browser();
   const other = new Browser();
   const stranger = new Browser(safariOnIphone);
@@ -305,10 +306,11 @@ it('disowns a device: everyone is out, the one who asked is in again', async () 
   );
 
   expect(response.status).toBe(204);
-  expect(await owner.me()).toBe(200);
-  expect(await owner.newDevices()).toEqual([]);
+  expect(await owner.me()).toBe(IdentityErrorCode.Unauthenticated);
   for (const browser of [other, stranger, stolen])
     expect(await browser.me()).toBe(IdentityErrorCode.SessionEnded);
+  await owner.signIn();
+  expect(await owner.newDevices()).toEqual([]);
 });
 
 it('asks again if the disowned device comes back with the password', async () => {
@@ -318,31 +320,180 @@ it('asks again if the disowned device comes back with the password', async () =>
   await stranger.signIn();
   const [device] = await owner.newDevices();
   await owner.answer(IdentityApi.DisownNewDevice, device!.sessionId);
+  await owner.signIn();
 
   await stranger.signIn();
 
   expect(await owner.newDevices()).toHaveLength(1);
 });
 
-it('does not let a newcomer disown those who came earlier', async () => {
+const idsOf = async (browser: Browser): Promise<string[]> =>
+  (await browser.newDevices()).map(({ sessionId }) => sessionId);
+
+/** Отвечает «Это я» на все вопросы. */
+const confirmAll = async (browser: Browser): Promise<void> => {
+  for (const sessionId of await idsOf(browser))
+    await browser.answer(IdentityApi.ConfirmNewDevice, sessionId);
+};
+
+it('tells at sign-in who came while the owner was out', async () => {
   const owner = new Browser();
-  const first = new Browser();
+  await owner.signUp();
+  await owner.request('POST', IdentityApi.SignOut);
+  await new Browser(safariOnIphone).signIn();
+
+  await owner.signIn();
+
+  expect(await owner.newDevices()).toMatchObject([{ system: 'iPhone' }]);
+});
+
+it('tells at sign-in who came right after signing out everywhere', async () => {
+  const owner = new Browser();
+  await owner.signUp();
+  await owner.request('POST', IdentityApi.SignOutEverywhere);
+  await new Browser(safariOnIphone).signIn();
+
+  await owner.signIn();
+
+  expect(await owner.newDevices()).toMatchObject([{ system: 'iPhone' }]);
+});
+
+it('tells about a device that has signed in twice while the owner was out', async () => {
+  const owner = new Browser();
   const stranger = new Browser(safariOnIphone);
   await owner.signUp();
-  await first.signIn();
+  await owner.request('POST', IdentityApi.SignOut);
   await stranger.signIn();
-  const [earlier, own] = await owner.newDevices();
+  await stranger.request('POST', IdentityApi.SignOut);
+  await stranger.signIn();
 
-  for (const device of [earlier, own]) {
-    const response = await stranger.answer(
-      IdentityApi.DisownNewDevice,
-      device!.sessionId,
-    );
-    expect(response.status).toBe(404);
+  await owner.signIn();
+
+  expect(await owner.newDevices()).toHaveLength(1);
+});
+
+it('tells about a device that was out when the owner came and then returned', async () => {
+  const owner = new Browser();
+  const stranger = new Browser(safariOnIphone);
+  await owner.signUp();
+  await owner.request('POST', IdentityApi.SignOut);
+  await stranger.signIn();
+  await stranger.request('POST', IdentityApi.SignOut);
+  await owner.signIn();
+  expect(await owner.newDevices()).toEqual([]);
+
+  await stranger.signIn();
+
+  expect(await owner.newDevices()).toHaveLength(1);
+});
+
+it('goes on telling about a device that signs out after the owner has come', async () => {
+  const owner = new Browser();
+  const stranger = new Browser(safariOnIphone);
+  await owner.signUp();
+  await owner.request('POST', IdentityApi.SignOut);
+  await stranger.signIn();
+  await owner.signIn();
+
+  await stranger.request('POST', IdentityApi.SignOut);
+
+  expect(await owner.newDevices()).toHaveLength(1);
+});
+
+it('tells the owner even if the strangers have confirmed each other', async () => {
+  const owner = new Browser();
+  const strangers = [new Browser(safariOnIphone), new Browser(safariOnIphone)];
+  await owner.signUp();
+  await owner.request('POST', IdentityApi.SignOut);
+  for (const stranger of strangers) await stranger.signIn();
+  for (const stranger of strangers) await confirmAll(stranger);
+
+  await owner.signIn();
+
+  expect(await owner.newDevices()).toHaveLength(2);
+});
+
+it('does not ask at sign-in about what this browser has confirmed', async () => {
+  const owner = new Browser();
+  await owner.signUp();
+  await new Browser(safariOnIphone).signIn();
+  await confirmAll(owner);
+
+  await owner.request('POST', IdentityApi.SignOut);
+  await owner.signIn();
+  expect(await owner.newDevices()).toEqual([]);
+
+  await owner.signIn();
+  expect(await owner.newDevices()).toEqual([]);
+});
+
+it('asks a new device about those who are still signed in', async () => {
+  const gone = new Browser();
+  const desktop = new Browser();
+  const phone = new Browser(safariOnIphone);
+  await gone.signUp();
+  await desktop.signIn();
+  await gone.request('POST', IdentityApi.SignOut);
+
+  await phone.signIn();
+
+  expect(await phone.newDevices()).toMatchObject([{ system: 'Windows' }]);
+});
+
+const race = async (run: () => Promise<void>, times = 40): Promise<void> => {
+  for (let count = 0; count < times; count++) {
+    email = `${randomUUID()}@murr.run`;
+    await run();
   }
+};
 
-  expect(await owner.me()).toBe(200);
-  expect(await first.me()).toBe(200);
+it('lets nobody stay when two devices end all sessions at once', async () => {
+  let left = 0;
+
+  await race(async () => {
+    const owner = new Browser();
+    const stranger = new Browser();
+    await stranger.signUp();
+    await owner.signIn();
+    const [device] = await stranger.newDevices();
+
+    await Promise.all([
+      owner.request('POST', IdentityApi.SignOutEverywhere),
+      stranger.answer(IdentityApi.DisownNewDevice, device!.sessionId),
+    ]);
+
+    for (const browser of [owner, stranger])
+      if ((await browser.me()) === 200) left++;
+  });
+
+  expect(left).toBe(0);
+});
+
+it('makes sign-ins and endings of all sessions wait for each other', async () => {
+  const owner = new Browser();
+  const other = new Browser();
+  const account = (await (await owner.signUp()).json()) as AccountDto;
+  await other.signIn();
+  const [device] = await owner.newDevices();
+  const finished: string[] = [];
+  const pending: Promise<unknown>[] = [];
+  const follow = (name: string, response: Promise<unknown>) =>
+    pending.push(response.then(() => finished.push(name)));
+
+  await app.get(UnitOfWork).run(async () => {
+    await app.get(SessionRepository).lockByAccount(new AccountId(account.id));
+    follow('sign-in', new Browser().signIn());
+    follow(
+      'disown',
+      owner.answer(IdentityApi.DisownNewDevice, device!.sessionId),
+    );
+    follow('everywhere', other.request('POST', IdentityApi.SignOutEverywhere));
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(finished).toEqual([]);
+  });
+
+  await Promise.all(pending);
+  expect(finished).toHaveLength(3);
 });
 
 const guess = (browser: Browser, times: number) =>
