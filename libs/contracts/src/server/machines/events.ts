@@ -32,6 +32,8 @@ export const machineAgentsSchema = z.object({
    * may have moved to another machine.
    */
   deletedAgentIds: z.array(z.uuid()),
+  /** Whose machine it is. */
+  accountId: z.uuid(),
   /**
    * Folders added to any agent of the account, also to deleted ones and to those
    * on other machines. The machine never deletes them together with an agent.

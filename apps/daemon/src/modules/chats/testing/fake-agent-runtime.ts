@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 
 import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
+import { RuntimeKind } from '@murr/contracts/server/machines';
 
 import {
   AgentRuntime,
@@ -15,6 +16,8 @@ export class FakeAgentSession extends AgentSession {
   public readonly answers: [approvalId: string, optionId: string][] = [];
   /** Сообщения, ответы на одобрения и вопросы в том порядке, в каком пришли. */
   public readonly received: unknown[] = [];
+  public runtimeKind: RuntimeKind = RuntimeKind.Codex;
+  public isFree = true;
   public isOutdated = false;
   public isStopped = false;
   public isClosed = false;

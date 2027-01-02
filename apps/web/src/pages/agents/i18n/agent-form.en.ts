@@ -31,6 +31,10 @@ export default {
   runtime: 'Runtime',
   chooseRuntime: 'Choose',
   offline: '{{name}} · offline',
+  claudePermissions:
+    'What you allowed Claude Code on this machine is allowed to the agent too: it won’t ask about that.',
+  codexPermissions:
+    'What you allowed Codex on this machine is allowed to the agent too. It can read any file without asking.',
   runtimeOutdated: 'Outdated',
   runtimeSignedOut: 'Signed out',
   runtimeFailed: 'Couldn’t check',

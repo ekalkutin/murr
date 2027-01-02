@@ -21,6 +21,16 @@ export class MachineRepositoryImpl extends MachineRepository {
     super();
   }
 
+  public override async lockById(id: MachineId): Promise<void> {
+    const { writer } = this.database;
+    await writer.execute(
+      writer.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`machine:${id.value}`}, 0))`
+        .affectedCount()
+        .build(),
+    );
+  }
+
   public override async save(machine: Machine): Promise<void> {
     const { id, ownerId, name, publicKey } = machine;
     const values = {

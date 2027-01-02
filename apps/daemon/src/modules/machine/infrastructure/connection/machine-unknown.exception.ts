@@ -7,7 +7,7 @@ import { ConnectionLost } from './connection-lost.exception.js';
 export class MachineUnknown extends ConnectionLost {
   constructor() {
     super(
-      'The server does not know this machine, so nothing is deleted here. If its database was restored from a backup, the machine may be missing there',
+      'The server does not know this machine, so nothing is deleted here. If its database was restored from a backup, run "murr pair <code>" with a new code to bring the machine back',
     );
   }
 }

@@ -6,6 +6,7 @@ import type {
   QuestionAnswerDto,
   QuestionDto,
 } from '@murr/contracts/daemon/chats';
+import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import type { RunResult } from '../../domain/chat-rules.js';
 
@@ -72,6 +73,9 @@ export abstract class AgentSession {
    * сообщение продолжит её по `id`. Если runtime упал, завершается ошибкой.
    */
   public abstract readonly events: Observable<AgentEvent>;
+  public abstract readonly runtimeKind: RuntimeKind;
+  /** Агент ничего не делает, и в фоне от него ничего не осталось. */
+  public abstract readonly isFree: boolean;
   /**
    * Агент свободен, а его настройки с тех пор изменились. Закройте сессию и
    * продолжите её по `id`, чтобы он их получил.

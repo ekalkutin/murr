@@ -197,6 +197,51 @@ it('tells whether any agent works', async () => {
   expect(states).toEqual([false, true, false, true, false]);
 });
 
+it('tells a run from waiting for the user and work in the background', async () => {
+  let isRunning = false;
+  sessions.isRunning.subscribe((value) => (isRunning = value));
+  const opening = openSession();
+  expect(isRunning).toBe(true);
+  const session = await opening;
+  expect(isRunning).toBe(true);
+  vi.advanceTimersByTime(10 * SECOND_MS);
+  expect(isRunning).toBe(false);
+
+  const sending = session.send('hi');
+  expect(isRunning).toBe(true);
+  await sending;
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next({ type: RuntimeSessionEventType.RunWaiting });
+  expect(isRunning).toBe(false);
+  runtimeEvents.next({ type: RuntimeSessionEventType.RunResumed });
+  expect(isRunning).toBe(true);
+
+  runtimeEvents.next(backgroundWork('server'));
+  runtimeEvents.next(runFinished);
+  expect(isRunning).toBe(false);
+  expect(locks.workers).toBe(1);
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.error(new Error('crashed'));
+  expect(isRunning).toBe(false);
+});
+
+it('starts no work while paused, but lets the current one end', async () => {
+  const session = await openSession();
+  runtimeEvents.next(runStarted);
+  sessions.pause(true);
+
+  expect(locks.workers).toBe(1);
+  expect(sessions.canWork(kind)).toBe(false);
+  await expect(openSession()).rejects.toThrow(RuntimeUpdatingException);
+  runtimeEvents.next(runFinished);
+  await expect(session.send('hi')).rejects.toThrow(RuntimeUpdatingException);
+
+  sessions.pause(false);
+  expect(sessions.canWork(kind)).toBe(true);
+  await session.send('hi');
+});
+
 it('keeps working until a slow answer starts the run about the background', async () => {
   await openIdleSession();
   runtimeEvents.next(backgroundWork('tests'));

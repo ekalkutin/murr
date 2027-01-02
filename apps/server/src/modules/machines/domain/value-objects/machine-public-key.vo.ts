@@ -1,6 +1,9 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 
-import { machineAuthenticationText } from '@murr/contracts/server/machines';
+import {
+  machineAuthenticationText,
+  machineRestorationText,
+} from '@murr/contracts/server/machines';
 
 import { MachineKeyInvalid } from '../exceptions/index.js';
 
@@ -35,6 +38,18 @@ export class MachinePublicKey {
   ): boolean {
     return this.verify(
       machineAuthenticationText(machineId.value, nonce),
+      signature,
+    );
+  }
+
+  /** То же для запроса вернуть машину, которую сервер забыл. */
+  public hasAskedToRestore(
+    machineId: MachineId,
+    code: string,
+    signature: string,
+  ): boolean {
+    return this.verify(
+      machineRestorationText(machineId.value, code),
       signature,
     );
   }

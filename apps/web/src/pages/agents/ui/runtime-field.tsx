@@ -3,11 +3,12 @@ import { Link } from 'react-router';
 
 import {
   MachineStatus,
+  RuntimeKind,
   RuntimeStatus,
   type MachineDto,
 } from '@murr/contracts/server/machines';
 import { Button } from '@murr/ui/primitives/button';
-import { Field, FieldError } from '@murr/ui/primitives/field';
+import { Field, FieldDescription, FieldError } from '@murr/ui/primitives/field';
 import {
   Select,
   SelectContent,
@@ -33,6 +34,13 @@ type Props = {
 };
 
 const ERROR_ID = 'agent-runtime-error';
+const PERMISSIONS_ID = 'agent-runtime-permissions';
+
+/** The settings of each CLI are its own, and Murr does not override them. */
+const PERMISSIONS = {
+  [RuntimeKind.ClaudeCode]: 'claudePermissions',
+  [RuntimeKind.Codex]: 'codexPermissions',
+} as const satisfies Record<RuntimeKind, string>;
 
 const PROBLEMS = {
   [RuntimeStatus.Outdated]: 'runtimeOutdated',
@@ -76,7 +84,7 @@ export const RuntimeField: React.FC<Props> = (props) => {
           ref={ref}
           aria-label={t('runtime')}
           aria-invalid={!!error}
-          aria-describedby={error && ERROR_ID}
+          aria-describedby={error ? ERROR_ID : selected && PERMISSIONS_ID}
           className='murr-field w-full gap-2 data-[size=default]:h-11'
         >
           <span className='text-[13px] text-description'>{t('runtime')}</span>
@@ -122,6 +130,11 @@ export const RuntimeField: React.FC<Props> = (props) => {
         </SelectContent>
       </Select>
       {error && <FieldError id={ERROR_ID}>{errorText(error)}</FieldError>}
+      {selected && (
+        <FieldDescription id={PERMISSIONS_ID}>
+          {t(PERMISSIONS[selected.runtime.kind])}
+        </FieldDescription>
+      )}
     </Field>
   );
 };

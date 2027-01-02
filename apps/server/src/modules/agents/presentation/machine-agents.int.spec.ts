@@ -152,6 +152,7 @@ it('tells a machine about its agents when it connects and when they change', asy
       ],
       deletedAgentIds: [],
       projectFolders: [],
+      accountId: ownerId,
     }),
   );
 

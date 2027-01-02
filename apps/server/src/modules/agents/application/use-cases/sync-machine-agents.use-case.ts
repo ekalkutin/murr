@@ -80,6 +80,7 @@ export class SyncMachineAgentsUseCase {
           },
         ];
       }),
+      accountId: machine.ownerId.value,
       deletedAgentIds: deletions.map(({ agentId }) => agentId.value),
       projectFolders: [...new Set(folders)],
     };

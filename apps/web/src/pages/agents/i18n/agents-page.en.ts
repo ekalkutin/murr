@@ -11,6 +11,6 @@ export default {
   delete: 'Delete',
   deleteTitle: 'Delete “{{name}}”?',
   deleteDescription:
-    'The agent, its instructions and its avatar will be gone for good.',
+    'All its chats and its own folder with every file in it will be gone for good. Project folders you added will stay.',
   cancel: 'Cancel',
 };

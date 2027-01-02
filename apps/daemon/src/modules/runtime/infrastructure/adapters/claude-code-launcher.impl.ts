@@ -17,6 +17,9 @@ const SCHEDULING_TOOLS = [
   'CronCreate',
   'CronDelete',
   'CronList',
+  'RemoteTrigger',
+  'Skill(loop)',
+  'Skill(schedule)',
 ];
 
 @Injectable()
@@ -36,9 +39,11 @@ export class ClaudeCodeLauncher extends AcpLauncher {
       },
     },
   };
-  /** Иначе правила проекта из дополнительной папки Claude не прочитал бы. */
   protected override readonly environment = {
+    // Иначе правила проекта из дополнительной папки Claude не прочитал бы.
     CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1',
+    // Запрет инструментов не убирает саму команду `/loop`.
+    CLAUDE_CODE_DISABLE_CRON: '1',
   };
 
   constructor(executables: Executables, adapters: AdapterStore) {

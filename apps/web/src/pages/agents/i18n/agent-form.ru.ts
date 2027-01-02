@@ -33,6 +33,10 @@ export default {
   runtime: 'Runtime',
   chooseRuntime: 'Выберите',
   offline: '{{name}} · не в сети',
+  claudePermissions:
+    'Что вы разрешили Claude Code на этой машине, разрешено и агенту: об этом он не спросит.',
+  codexPermissions:
+    'Что вы разрешили Codex на этой машине, разрешено и агенту. Читать он может любые файлы, не спрашивая.',
   runtimeOutdated: 'Устарел',
   runtimeSignedOut: 'Нет входа',
   runtimeFailed: 'Не удалось проверить',

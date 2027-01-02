@@ -8,14 +8,18 @@ import {
   map,
   Subject,
   takeUntil,
+  type Observable,
 } from 'rxjs';
 
-import type { MachineAgentsDto } from '@murr/contracts/server/machines';
+import {
+  MachineUpdateStatus,
+  type MachineAgentsDto,
+} from '@murr/contracts/server/machines';
 
 import { KnownAgents } from '../../../agents/index.js';
 import { Chats, LocalClients } from '../../../chats/index.js';
 import {
-  OpenRuntimeSessionUseCase,
+  RuntimeSessions,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,
 } from '../../../runtime/index.js';
@@ -43,7 +47,7 @@ export class KeepMachineOnlineUseCase {
     private readonly updates: KeepMurrUpdatedUseCase,
     private readonly watchRuntimes: WatchRuntimesUseCase,
     private readonly updateRuntime: UpdateRuntimeUseCase,
-    private readonly openRuntimeSession: OpenRuntimeSessionUseCase,
+    private readonly runtimeSessions: RuntimeSessions,
     private readonly agents: KnownAgents,
     private readonly chats: Chats,
     private readonly localClients: LocalClients,
@@ -54,11 +58,18 @@ export class KeepMachineOnlineUseCase {
     if (!machine) throw new MachineNotPaired();
 
     await this.lock.acquire();
-    const isBusy = combineLatest([
-      this.updateRuntime.isUpdating,
-      this.openRuntimeSession.isWorking,
-    ]).pipe(map((reasons) => reasons.includes(true)));
-    const background = this.updates.start(isBusy);
+    const { isUpdating } = this.updateRuntime;
+    const { isRunning, isWorking } = this.runtimeSessions;
+    const background = this.updates.start({
+      isBusy: anyOf(isUpdating, isWorking),
+      isRunning: anyOf(isUpdating, isRunning),
+    });
+    // Иначе перезапуск оборвал бы работу, начатую после этого.
+    background.add(
+      this.updates.status.subscribe((status) =>
+        this.runtimeSessions.pause(status === MachineUpdateStatus.Updating),
+      ),
+    );
     background.add(this.watchRuntimes.start());
     try {
       await this.localClients.start();
@@ -123,11 +134,15 @@ export class KeepMachineOnlineUseCase {
       }
   }
 
-  private syncAgents({
-    agents,
-    deletedAgentIds,
-    projectFolders,
-  }: MachineAgentsDto): void {
+  private syncAgents(
+    machine: Machine,
+    { accountId, agents, deletedAgentIds, projectFolders }: MachineAgentsDto,
+  ): void {
+    this.pairingStore
+      .rememberAccount(machine, accountId)
+      .catch((error: unknown) =>
+        this.logger.warn(`Could not save the account: ${error}`),
+      );
     this.agents.replace(agents, projectFolders);
     for (const id of deletedAgentIds)
       void this.chats.deleteAgent(id).then((isDeleted) => {
@@ -143,7 +158,7 @@ export class KeepMachineOnlineUseCase {
       .connect(machine, {
         updateStatus: this.updates.status,
         runtimes: this.watchRuntimes.runtimes,
-        onAgents: (agents) => this.syncAgents(agents),
+        onAgents: (agents) => this.syncAgents(machine, agents),
         deletedAgents: this.deletedAgents,
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
@@ -153,3 +168,6 @@ export class KeepMachineOnlineUseCase {
     await lastValueFrom(connection, { defaultValue: undefined });
   }
 }
+
+const anyOf = (...reasons: Observable<boolean>[]): Observable<boolean> =>
+  combineLatest(reasons).pipe(map((values) => values.includes(true)));

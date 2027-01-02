@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
 import {
+  MachineNotForgotten,
+  MachineNotRestored,
   PairingCodeInvalid,
   PairingUnconfirmed,
 } from '../../application/exceptions/index.js';
@@ -62,3 +64,30 @@ it('does not ask again about a wrong code', async () => {
   await expect(pair()).rejects.toThrow(PairingCodeInvalid);
   expect(answer).toHaveBeenCalledOnce();
 });
+
+it.each([
+  [404, 'NOT_FOUND', MachineNotForgotten],
+  [409, MachinesErrorCode.MachineAlreadyPaired, MachineNotForgotten],
+  [409, MachinesErrorCode.MachineOfAnotherAccount, MachineNotRestored],
+  [409, MachinesErrorCode.MachineNotRestorable, MachineNotRestored],
+  [404, MachinesErrorCode.PairingCodeInvalid, PairingCodeInvalid],
+])(
+  'explains the answer %i %s to a restoration',
+  async (status, code, error) => {
+    answer.mockImplementation((_, response) => {
+      response.writeHead(status).end(JSON.stringify({ code }));
+    });
+    const { port } = server.address() as AddressInfo;
+
+    await expect(
+      new PairingApiImpl().restore(`http://127.0.0.1:${port}`, {
+        code: 'ABCD-2345',
+        name: 'home-pc',
+        publicKey: 'a2V5',
+        machineId,
+        accountId: null,
+        signature: 'a2V5',
+      }),
+    ).rejects.toThrow(error);
+  },
+);

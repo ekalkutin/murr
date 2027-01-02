@@ -53,6 +53,16 @@ export class Machine extends Aggregate<MachineId> {
     );
   }
 
+  /** Машина, которую сервер забыл, с её прежними номером и ключом. */
+  public static restore(
+    id: MachineId,
+    ownerId: AccountId,
+    name: string,
+    publicKey: MachinePublicKey,
+  ): Machine {
+    return new Machine(id, ownerId, name, publicKey, null, null, null);
+  }
+
   public static reconstitute(props: ReconstituteProps): Machine {
     return new Machine(
       new MachineId(props.id),

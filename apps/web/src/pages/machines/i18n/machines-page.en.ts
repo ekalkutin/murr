@@ -42,5 +42,5 @@ export default {
   unpair: 'Unpair',
   unpairTitle: 'Unpair “{{name}}”?',
   unpairDescription:
-    'Its agents will stay but won’t be able to work. To bring the machine back, you will need a new code.',
+    'All chats on this machine will be gone for good. Its agents and their folders will stay, but the agents won’t be able to work. To bring the machine back, you will need a new code, and it won’t restore the chats.',
 };

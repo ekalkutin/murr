@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Observable } from 'rxjs';
 
 import {
   RuntimeStatus,
@@ -26,11 +25,6 @@ export class OpenRuntimeSessionUseCase {
     private readonly launchers: RuntimeLauncher[],
     private readonly sessions: RuntimeSessions,
   ) {}
-
-  /** Работает ли сейчас хоть один агент. */
-  public get isWorking(): Observable<boolean> {
-    return this.sessions.isWorking;
-  }
 
   public async execute(
     kind: RuntimeKind,

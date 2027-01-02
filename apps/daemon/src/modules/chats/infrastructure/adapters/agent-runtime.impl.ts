@@ -52,6 +52,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
 
     return new AgentSessionImpl(session, {
       introduction: describeFolders(folder, available, missing),
+      runtimeKind: agent.runtimeKind,
       permissionMode: agent.permissionMode,
       permissionModes: this.agents.permissionModeOf(agentId),
       hasNewSettings: () => {
