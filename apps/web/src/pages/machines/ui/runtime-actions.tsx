@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 
 import {
   RuntimeUpdateStatus,
@@ -9,6 +9,7 @@ import { ItemActions } from '@murr/ui/primitives/item';
 
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { createClickGuard } from '../lib/click-guard';
 import { runtimeState } from '../lib/runtime-state';
 
 import { CommandPopover } from './command-popover';
@@ -26,7 +27,14 @@ export const RuntimeActions: React.FC<Props> = (props) => {
   const { update, signInCommand } = runtimeState(runtime);
   const isWaiting = runtime.updateStatus === RuntimeUpdateStatus.Waiting;
   const canUpdate = update && !isWaiting;
+  const [guard] = React.useState(createClickGuard);
   const t = useMessages('machinesPage');
+
+  // "Update" appears right under the pointer that has clicked "Cancel".
+  React.useLayoutEffect(
+    () => (isWaiting ? guard.hold : undefined),
+    [guard, isWaiting],
+  );
 
   if (!signInCommand && !canUpdate && !isWaiting) return null;
 
@@ -65,7 +73,9 @@ export const RuntimeActions: React.FC<Props> = (props) => {
           variant='secondary'
           size='sm'
           aria-label={`${t(update.label)}: ${name}`}
-          onClick={onUpdate}
+          onClick={() => {
+            if (guard.accepts()) onUpdate();
+          }}
         >
           {t(update.label)}
         </Button>

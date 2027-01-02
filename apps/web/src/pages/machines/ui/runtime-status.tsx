@@ -17,10 +17,11 @@ type Props = {
   runtime: RuntimeDto;
   isUpdating: boolean;
   hasFailed: boolean;
+  hasCancelFailed: boolean;
 };
 
 export const RuntimeStatus: React.FC<Props> = (props) => {
-  const { runtime, isUpdating, hasFailed } = props;
+  const { runtime, isUpdating, hasFailed, hasCancelFailed } = props;
   const { availableVersion, updateStatus } = runtime;
   const { text, needsAttention, update } = runtimeState(runtime);
   const t = useMessages('machinesPage');
@@ -37,6 +38,13 @@ export const RuntimeStatus: React.FC<Props> = (props) => {
           className='mt-0.75 size-3.5 shrink-0'
         />
         {t(update?.progress ?? 'updating')}
+      </span>
+    );
+
+  if (updateStatus === RuntimeUpdateStatus.Waiting && hasCancelFailed)
+    return (
+      <span role='alert' className='text-[13px] leading-5 text-destructive'>
+        {t('cancelUpdateFailed')}
       </span>
     );
 

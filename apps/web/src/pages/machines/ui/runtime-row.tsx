@@ -32,7 +32,7 @@ export const RuntimeRow: React.FC<Props> = (props) => {
   const { runtime, isKnown } = props;
   const { id, kind, version, updateStatus } = runtime;
   const [updateRuntime, { isError, isLoading }] = useUpdateRuntimeMutation();
-  const [cancelUpdate, { isLoading: isCancelling }] =
+  const [cancelUpdate, { isError: hasCancelFailed, isLoading: isCancelling }] =
     useCancelRuntimeUpdateMutation();
   const isUpdating = isLoading || updateStatus === RuntimeUpdateStatus.Updating;
   const hasFailed = isError || updateStatus === RuntimeUpdateStatus.Failed;
@@ -64,6 +64,7 @@ export const RuntimeRow: React.FC<Props> = (props) => {
               runtime={runtime}
               isUpdating={isUpdating}
               hasFailed={hasFailed}
+              hasCancelFailed={hasCancelFailed}
             />
           )}
         </ItemContent>

@@ -37,6 +37,7 @@ export default {
   installFailed: 'Не удалось установить',
   update: 'Обновить',
   cancelUpdate: 'Отменить',
+  cancelUpdateFailed: 'Не удалось отменить обновление',
   updateWaiting: 'Ждёт агента',
   updateWaitingDetails: 'Обновится само, когда агент закончит работу',
   updateAvailable: 'Доступна {{version}}',
