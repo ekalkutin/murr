@@ -9,7 +9,7 @@ import { formatShortTime } from '../lib/format-time';
 import { agentMood } from '../model/agent-mood';
 import { chatPreview } from '../model/chat-preview';
 import { agentMark, ChatMark, isUnread } from '../model/chat-status';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
+import type { ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import { useLatestItems } from '../model/use-latest-items';
 
@@ -30,11 +30,11 @@ export const AgentRow: React.FC<Props> = (props) => {
   const t = useMessages('chats');
   const { locale } = useLanguage();
   const main = chats.find(({ id }) => id === mainChatId);
-  const mark = agentMark(chats);
+  const mark = agentMark(state, chats);
   const unreadCount = chats.filter(isUnread).length;
   const isUnreadElsewhere =
     mark === ChatMark.Unread && !(main && isUnread(main));
-  const isOffline = state.connection.status === ConnectionStatus.Offline;
+  const { isConnectionLost } = state;
   const preview = useMemo(
     () => chatPreview(state, mainChatId),
     [state, mainChatId],
@@ -53,7 +53,9 @@ export const AgentRow: React.FC<Props> = (props) => {
       onClick={onOpen}
       className={`flex h-15.5 w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : 'hover:bg-control'}`}
     >
-      <span className={`relative shrink-0 ${isOffline ? 'opacity-50' : ''}`}>
+      <span
+        className={`relative shrink-0 ${isConnectionLost ? 'opacity-50' : ''}`}
+      >
         <AgentAvatar
           avatar={agent.avatar}
           mood={agentMood(state, chats)}
@@ -73,6 +75,9 @@ export const AgentRow: React.FC<Props> = (props) => {
         <span className='flex items-baseline gap-2'>
           <span className='min-w-0 flex-1 truncate text-[15px]/5 font-medium'>
             {agent.name}
+            {isConnectionLost && (
+              <span className='sr-only'>, {t('agentOffline')}</span>
+            )}
           </span>
           {main && (
             <span className='shrink-0 text-[13px] text-muted-foreground'>

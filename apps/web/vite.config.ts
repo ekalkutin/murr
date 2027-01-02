@@ -25,5 +25,6 @@ export default defineConfig({
       targets: [{ src: icons, dest: '.', rename: { stripBase: true } }],
     }),
   ],
-  build: { outDir: 'build' },
+  // Licenses of the packages in the build require their text to come with it.
+  build: { outDir: 'build', license: { fileName: 'licenses.md' } },
 });

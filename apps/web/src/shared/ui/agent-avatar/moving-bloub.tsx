@@ -10,6 +10,7 @@ type Props = {
   color: string;
   face: AvatarFace;
   isMoving: boolean;
+  fps: number;
   followsPointer: boolean;
   className: string;
 };
@@ -25,7 +26,8 @@ const holdState = (state: StateId): Block[] => [{ state, duration: Infinity }];
  * and the eyes are open, and goes on from there.
  */
 export const MovingBloub: React.FC<Props> = (props) => {
-  const { shape, color, face, isMoving, followsPointer, className } = props;
+  const { shape, color, face, isMoving, className } = props;
+  const { fps, followsPointer } = props;
   const { state, expression } = face;
   const rootRef = useRef<HTMLSpanElement>(null);
   const [frozenAt, setFrozenAt] = useState<number | undefined>(0);
@@ -75,6 +77,7 @@ export const MovingBloub: React.FC<Props> = (props) => {
         playing
         onElapsedChange={onFrame}
         frozenAt={frozenAt}
+        fps={fps}
         follow={followsPointer && isMoving}
         className={className}
       />

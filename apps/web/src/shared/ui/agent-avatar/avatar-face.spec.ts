@@ -5,6 +5,7 @@ import { WindowActivity } from '../../lib';
 
 import {
   avatarFace,
+  avatarFps,
   AvatarMood,
   AvatarMotion,
   isAvatarMoving,
@@ -14,6 +15,7 @@ import {
 
 describe('avatarFace', () => {
   const calm = {
+    motion: AvatarMotion.Lively,
     mood: AvatarMood.Idle,
     resting: 'fier',
     workingExpression: null,
@@ -38,6 +40,12 @@ describe('avatarFace', () => {
     expect(
       avatarFace({ ...calm, hoverFace, mood: AvatarMood.Failed }).expression,
     ).toBe('triste');
+  });
+
+  it('keeps the face that the owner is choosing under the pointer', () => {
+    const motion = AvatarMotion.Always;
+    expect(avatarFace({ ...calm, hoverFace, motion }).expression).toBe('fier');
+    expect(avatarFace({ ...calm, hoverFace, motion }).state).toBe('idle');
   });
 
   it('goes through faces only while the agent works', () => {
@@ -83,13 +91,16 @@ describe('isAvatarMoving', () => {
     }
   });
 
-  it('stops out of sight', () => {
+  it('stops out of sight, even under the pointer', () => {
     for (const unseen of [
       { isOnScreen: false },
       { activity: WindowActivity.Resting },
     ]) {
-      expect(isAvatarMoving({ ...working, ...unseen })).toBe(false);
-      expect(isAvatarMoving({ ...always, ...unseen })).toBe(false);
+      for (const isHovered of [false, true])
+        for (const avatar of [working, idle, always])
+          expect(isAvatarMoving({ ...avatar, ...unseen, isHovered })).toBe(
+            false,
+          );
     }
   });
 
@@ -104,4 +115,15 @@ describe('isAvatarMoving', () => {
     const motion = AvatarMotion.Still;
     expect(isAvatarMoving({ ...working, motion, isHovered: true })).toBe(false);
   });
+});
+
+it('draws fewer frames only of agents that work on their own', () => {
+  const working = {
+    motion: AvatarMotion.Lively,
+    mood: AvatarMood.Working,
+    isHovered: false,
+  } as const;
+  expect(avatarFps(working)).toBe(30);
+  expect(avatarFps({ ...working, isHovered: true })).toBe(60);
+  expect(avatarFps({ ...working, motion: AvatarMotion.Always })).toBe(60);
 });

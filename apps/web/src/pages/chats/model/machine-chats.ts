@@ -22,6 +22,8 @@ export type Request = {
 
 export type MachineChats = {
   connection: Connection;
+  /** From a loss of the connection until the next one, retries included. */
+  isConnectionLost: boolean;
   /** The daemon speaks another version of the protocol. */
   isUnsupported: boolean;
   /** `false` until the first snapshot. */
@@ -48,6 +50,7 @@ export type MachineChatsAction =
 
 export const initialMachineChats: MachineChats = {
   connection: { status: ConnectionStatus.Connecting },
+  isConnectionLost: false,
   isUnsupported: false,
   isLoaded: false,
   chats: {},
@@ -191,13 +194,26 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
   }
 };
 
+const isLost = (before: MachineChats, { status }: Connection): boolean => {
+  if (status !== ConnectionStatus.Connecting)
+    return status === ConnectionStatus.Offline;
+  return (
+    before.isConnectionLost ||
+    before.connection.status === ConnectionStatus.Online
+  );
+};
+
 export const machineChatsReducer = (
   state: MachineChats,
   action: MachineChatsAction,
 ): MachineChats => {
   switch (action.type) {
     case 'connection-changed':
-      return { ...state, connection: action.connection };
+      return {
+        ...state,
+        connection: action.connection,
+        isConnectionLost: isLost(state, action.connection),
+      };
     case 'event-received':
       return receive(state, action.event);
     case 'command-sent': {

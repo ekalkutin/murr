@@ -70,6 +70,7 @@ export default {
   unsupportedText:
     'The program on “{{machine}}” speaks another version of the protocol. Run “murr update” there.',
 
+  agentOffline: 'no connection',
   markNeedsAnswer: 'Waits for your answer',
   markBroken: 'Stopped halfway',
   markWorking: 'Working',

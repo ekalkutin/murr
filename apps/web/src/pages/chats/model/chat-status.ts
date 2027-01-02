@@ -7,11 +7,14 @@ import {
 import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 
-/** What a list shows about a chat, the most urgent first. */
+/**
+ * What a list shows about a chat, the most urgent first. Work in one chat hides
+ * an old failure in another until it is over.
+ */
 export const ChatMark = {
   NeedsAnswer: 'needs-answer',
-  Broken: 'broken',
   Working: 'working',
+  Broken: 'broken',
   Unread: 'unread',
 } as const;
 export type ChatMark = (typeof ChatMark)[keyof typeof ChatMark];
@@ -35,10 +38,22 @@ export const chatMark = (chat: ChatDto): ChatMark | null => {
   return isUnread(chat) ? ChatMark.Unread : null;
 };
 
-export const agentMark = (chats: ChatDto[]): ChatMark | null => {
-  const marks = new Set(chats.map(chatMark));
-  return URGENCY.find((mark) => marks.has(mark)) ?? null;
-};
+const mostUrgent = (marks: (ChatMark | null)[]): ChatMark | null =>
+  URGENCY.find((mark) => marks.includes(mark)) ?? null;
+
+export const chatsMark = (chats: ChatDto[]): ChatMark | null =>
+  mostUrgent(chats.map(chatMark));
+
+/** Nobody knows whether an agent works while its machine is out of reach. */
+export const agentMark = (
+  { isConnectionLost }: MachineChats,
+  chats: ChatDto[],
+): ChatMark | null =>
+  mostUrgent(
+    chats
+      .map(chatMark)
+      .filter((mark) => !isConnectionLost || mark !== ChatMark.Working),
+  );
 
 export const chatsOfAgent = (
   { chats }: MachineChats,

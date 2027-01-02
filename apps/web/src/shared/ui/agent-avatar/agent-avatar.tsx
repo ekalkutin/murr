@@ -24,6 +24,7 @@ import {
 
 import {
   avatarFace,
+  avatarFps,
   AvatarMood,
   AvatarMotion,
   isAvatarMoving,
@@ -81,6 +82,7 @@ const StillAvatar: React.FC<Props> = (props) => {
           shape={avatar.shape}
           color={avatar.color}
           face={avatarFace({
+            motion: AvatarMotion.Still,
             mood,
             resting: avatar.expression,
             workingExpression: null,
@@ -164,6 +166,7 @@ const LiveDrawing: React.FC<DrawingProps> = (props) => {
       shape={shape}
       color={color}
       face={avatarFace({
+        motion,
         mood,
         resting,
         workingExpression: changesFaces ? workingExpression : null,
@@ -176,6 +179,7 @@ const LiveDrawing: React.FC<DrawingProps> = (props) => {
         isOnScreen,
         isHovered,
       })}
+      fps={avatarFps({ motion, mood, isHovered })}
       followsPointer={followsPointer}
       className={DRAWING}
     />

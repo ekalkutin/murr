@@ -5,20 +5,11 @@ import { RunStatus, type ChatDto } from '@murr/contracts/daemon/chats';
 import { AvatarMood } from '../../../shared/ui';
 
 import { agentMood } from './agent-mood';
-import { ConnectionStatus, OfflineReason } from './chats-source';
+import { agentMark, ChatMark } from './chat-status';
 import { initialMachineChats } from './machine-chats';
 
-const online = {
-  ...initialMachineChats,
-  connection: { status: ConnectionStatus.Online },
-};
-const offline = {
-  ...initialMachineChats,
-  connection: {
-    status: ConnectionStatus.Offline,
-    reason: OfflineReason.TimedOut,
-  },
-};
+const online = initialMachineChats;
+const lost = { ...initialMachineChats, isConnectionLost: true };
 
 const chat = (status: RunStatus, changes: Partial<ChatDto> = {}) =>
   ({
@@ -50,10 +41,19 @@ it.each([
 
 it('shows the most urgent of several chats', () => {
   expect(agentMood(online, [unread, running])).toBe(AvatarMood.Working);
-  expect(agentMood(online, [running, failed])).toBe(AvatarMood.Failed);
   expect(agentMood(online, [failed, asking])).toBe(AvatarMood.Waiting);
 });
 
-it('sleeps without a connection, whatever the chats say', () => {
-  expect(agentMood(offline, [running, asking])).toBe(AvatarMood.Asleep);
+it('shows a failure again after the work in another chat', () => {
+  expect(agentMood(online, [failed, running])).toBe(AvatarMood.Working);
+  expect(agentMark(online, [failed, running])).toBe(ChatMark.Working);
+  expect(agentMood(online, [failed, unread])).toBe(AvatarMood.Failed);
+  expect(agentMark(online, [failed, unread])).toBe(ChatMark.Broken);
+});
+
+it('sleeps without a connection and does not claim to work', () => {
+  expect(agentMood(lost, [running, asking])).toBe(AvatarMood.Asleep);
+  expect(agentMark(lost, [running])).toBeNull();
+  expect(agentMark(lost, [running, unread])).toBe(ChatMark.Unread);
+  expect(agentMark(lost, [running, asking])).toBe(ChatMark.NeedsAnswer);
 });

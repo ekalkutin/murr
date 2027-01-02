@@ -15,7 +15,7 @@ import {
 import { Routes } from '../../../shared/config';
 import { useLanguage, useMessages } from '../../../shared/i18n';
 import { formatShortTime } from '../lib/format-time';
-import { agentMark, chatMark, isUnread } from '../model/chat-status';
+import { chatMark, chatsMark, isUnread } from '../model/chat-status';
 
 import { MarkBadge } from './mark-badge';
 
@@ -36,7 +36,7 @@ export const ChatMenu: React.FC<Props> = (props) => {
   const t = useMessages('chats');
   const { locale } = useLanguage();
   const hidden = chats.filter(({ id }) => !shownIds.includes(id));
-  const hiddenMark = agentMark(hidden);
+  const hiddenMark = chatsMark(hidden);
 
   return (
     <DropdownMenu>

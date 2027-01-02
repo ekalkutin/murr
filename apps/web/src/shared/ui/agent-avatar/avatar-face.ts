@@ -66,6 +66,7 @@ export const nextWorkingExpression = (
   randomItem(EXPRESSIONS.filter(({ id }) => id !== previous)).id;
 
 type FaceInput = {
+  motion: AvatarMotion;
   mood: AvatarMood;
   /** The one the owner of the agent has chosen. */
   resting: string;
@@ -73,10 +74,14 @@ type FaceInput = {
   hoverFace: AvatarFace | null;
 };
 
-/** The pointer changes the face only of an agent that has nothing to tell. */
+/**
+ * The pointer changes the face only of an agent that has nothing to tell. One
+ * that always moves shows the face the owner is choosing.
+ */
 export const avatarFace = (input: FaceInput): AvatarFace => {
-  const { mood, resting, workingExpression, hoverFace } = input;
-  if (mood === AvatarMood.Idle && hoverFace) return hoverFace;
+  const { motion, mood, resting, workingExpression, hoverFace } = input;
+  if (motion === AvatarMotion.Lively && mood === AvatarMood.Idle && hoverFace)
+    return hoverFace;
   const expression =
     (mood === AvatarMood.Working ? workingExpression : null) ??
     MOOD_EXPRESSIONS[mood] ??
@@ -96,10 +101,25 @@ type MotionInput = {
 export const isAvatarMoving = (input: MotionInput): boolean => {
   const { motion, mood, activity, isOnScreen, isHovered } = input;
   if (motion === AvatarMotion.Still) return false;
-  if (isHovered) return true;
   if (!isOnScreen || activity === WindowActivity.Resting) return false;
   return (
+    isHovered ||
     mood === AvatarMood.Working ||
     (motion === AvatarMotion.Always && activity === WindowActivity.Focused)
   );
+};
+
+const SMOOTH_FPS = 60;
+/** Many agents can work at once, and every frame takes the processor. */
+const BACKGROUND_FPS = 30;
+
+export const avatarFps = (
+  input: Pick<MotionInput, 'motion' | 'mood' | 'isHovered'>,
+): number => {
+  const { motion, mood, isHovered } = input;
+  return motion === AvatarMotion.Lively &&
+    mood === AvatarMood.Working &&
+    !isHovered
+    ? BACKGROUND_FPS
+    : SMOOTH_FPS;
 };
