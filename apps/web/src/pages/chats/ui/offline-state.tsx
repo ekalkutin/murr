@@ -2,12 +2,10 @@ import { UnplugIcon } from 'lucide-react';
 import React from 'react';
 
 import type { LinkFailure } from '@murr/link/client';
-import { Button } from '@murr/ui/primitives/button';
-
-import { useMessages } from '../../../shared/i18n';
 
 import { useLinkFailureText } from './link-failure-text';
 import { NoPathHelp } from './no-path-help';
+import { RetryButton } from './retry-button';
 import { ScreenState } from './screen-state';
 
 type Props = {
@@ -18,7 +16,6 @@ type Props = {
 
 export const OfflineState: React.FC<Props> = (props) => {
   const { machineName, failure, onRetry } = props;
-  const t = useMessages('chats');
   const { title, text } = useLinkFailureText(failure, machineName);
 
   return (
@@ -27,7 +24,7 @@ export const OfflineState: React.FC<Props> = (props) => {
       title={title}
       action={
         <React.Fragment>
-          <Button onClick={onRetry}>{t('retry')}</Button>
+          <RetryButton failure={failure} onRetry={onRetry} />
           <NoPathHelp failure={failure} />
         </React.Fragment>
       }

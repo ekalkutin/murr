@@ -2,12 +2,10 @@ import { UnplugIcon } from 'lucide-react';
 import type React from 'react';
 
 import type { LinkFailure } from '@murr/link/client';
-import { Button } from '@murr/ui/primitives/button';
-
-import { useMessages } from '../../../shared/i18n';
 
 import { useLinkFailureText } from './link-failure-text';
 import { NoPathHelp } from './no-path-help';
+import { RetryButton } from './retry-button';
 
 type Props = {
   machineName: string;
@@ -18,7 +16,6 @@ type Props = {
 /** Says why the list lacks the chats of a machine. */
 export const OfflineRow: React.FC<Props> = (props) => {
   const { machineName, failure, onRetry } = props;
-  const t = useMessages('chats');
   const { title, text } = useLinkFailureText(failure, machineName);
 
   return (
@@ -30,9 +27,12 @@ export const OfflineRow: React.FC<Props> = (props) => {
           {text} <NoPathHelp failure={failure} />
         </span>
       </p>
-      <Button variant='ghost' size='sm' onClick={onRetry}>
-        {t('retry')}
-      </Button>
+      <RetryButton
+        variant='ghost'
+        size='sm'
+        failure={failure}
+        onRetry={onRetry}
+      />
     </div>
   );
 };
