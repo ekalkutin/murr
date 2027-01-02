@@ -1,8 +1,17 @@
 import { Logger } from '@nestjs/common';
-import { BehaviorSubject, NEVER, Subject, throwError } from 'rxjs';
+import {
+  BehaviorSubject,
+  firstValueFrom,
+  NEVER,
+  Subject,
+  throwError,
+} from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { KnownAgents } from '../../../agents/index.js';
+import type { Chats, LocalClients } from '../../../chats/index.js';
 import type {
+  OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,
 } from '../../../runtime/index.js';
@@ -56,9 +65,21 @@ const watchRuntimes = {
   start: vi.fn<WatchRuntimesUseCase['start']>(),
 };
 const updateRuntime = {
-  isUpdating: NEVER,
   execute: vi.fn<UpdateRuntimeUseCase['execute']>(),
   stop: vi.fn<UpdateRuntimeUseCase['stop']>(),
+};
+const isWorking = new BehaviorSubject(false);
+const isUpdating = new BehaviorSubject(false);
+const agents = new KnownAgents();
+const chats = {
+  open: vi.fn<Chats['open']>(),
+  close: vi.fn<Chats['close']>(),
+  deleteAgent: vi.fn<Chats['deleteAgent']>(),
+  deleteAll: vi.fn<Chats['deleteAll']>(),
+};
+const localClients = {
+  start: vi.fn<LocalClients['start']>(),
+  stop: vi.fn<LocalClients['stop']>(),
 };
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
@@ -66,7 +87,11 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   server,
   updates as unknown as KeepMurrUpdatedUseCase,
   watchRuntimes as unknown as WatchRuntimesUseCase,
-  updateRuntime as unknown as UpdateRuntimeUseCase,
+  { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
+  { isWorking } as unknown as OpenRuntimeSessionUseCase,
+  agents,
+  chats as unknown as Chats,
+  localClients as unknown as LocalClients,
 );
 
 const start = () => {
@@ -104,6 +129,73 @@ it('forgets the pairing once the server drops it', async () => {
   await start().finished;
 
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
+  expect(chats.deleteAll).toHaveBeenCalledBefore(pairingStore.delete);
+});
+
+it('keeps the key of an unpaired machine until its chats are deleted', async () => {
+  chats.deleteAll.mockRejectedValue(new Error('busy'));
+  server.connect.mockReturnValue(throwError(() => new MachineUnpaired()));
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(chats.deleteAll).toHaveBeenCalled());
+  stop.abort();
+  await finished;
+
+  expect(pairingStore.delete).not.toHaveBeenCalled();
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('confirms a deleted agent only when nothing is left of it', async () => {
+  const [gone, stuck] = [crypto.randomUUID(), crypto.randomUUID()];
+  chats.deleteAgent.mockImplementation(async (id) => id === gone);
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+  const { deletedAgents, onAgents } = server.connect.mock.lastCall![1];
+  const confirmed: string[] = [];
+  deletedAgents.subscribe((id) => confirmed.push(id));
+
+  onAgents({ agents: [], deletedAgentIds: [stuck, gone] });
+  await vi.waitFor(() => expect(confirmed).toEqual([gone]));
+
+  stop.abort();
+  await finished;
+});
+
+it('updates Murr only while neither agents nor runtimes are busy', async () => {
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(updates.start).toHaveBeenCalled());
+  const isBusy = updates.start.mock.lastCall![0];
+
+  expect(await firstValueFrom(isBusy)).toBe(false);
+  isWorking.next(true);
+  expect(await firstValueFrom(isBusy)).toBe(true);
+  isWorking.next(false);
+  isUpdating.next(true);
+  expect(await firstValueFrom(isBusy)).toBe(true);
+  isUpdating.next(false);
+
+  stop.abort();
+  await finished;
+});
+
+it('closes the chats before another daemon may open them', async () => {
+  const closed = Promise.withResolvers<void>();
+  chats.close.mockReturnValue(closed.promise);
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() =>
+    expect(chats.open).toHaveBeenCalledWith(machine.id, lock),
+  );
+
+  stop.abort();
+  await vi.waitFor(() => expect(chats.close).toHaveBeenCalledOnce());
+  expect(lock.release).not.toHaveBeenCalled();
+
+  closed.resolve();
+  await finished;
+  expect(lock.release).toHaveBeenCalledOnce();
 });
 
 it('switches to the machine that replaced the unpaired one', async () => {

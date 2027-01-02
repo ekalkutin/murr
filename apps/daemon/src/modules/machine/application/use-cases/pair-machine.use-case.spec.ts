@@ -1,14 +1,17 @@
 import { Logger } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type { ChatStorage } from '../../../chats/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
+  DaemonAlreadyRunning,
   MachineAlreadyPaired,
   PairingFailed,
   PairingUnreadable,
 } from '../exceptions/index.js';
 import type {
+  DaemonLock,
   PairingApi,
   PairingStore,
   ServerConnection,
@@ -34,7 +37,22 @@ const server = {
   connect: vi.fn<ServerConnection['connect']>(),
   unpair: vi.fn<ServerConnection['unpair']>(),
 };
-const pairMachine = new PairMachineUseCase(pairingStore, pairingApi, server);
+const lock = {
+  isAcquired: true,
+  acquire: vi.fn<DaemonLock['acquire']>(),
+  release: vi.fn<DaemonLock['release']>(),
+};
+const chats = {
+  open: vi.fn<ChatStorage['open']>(),
+  delete: vi.fn<ChatStorage['delete']>(),
+};
+const pairMachine = new PairMachineUseCase(
+  pairingStore,
+  pairingApi,
+  server,
+  lock,
+  chats,
+);
 
 const pair = (replace: boolean) =>
   pairMachine.execute({
@@ -67,6 +85,43 @@ it('unpairs the replaced machine once the new one is saved', async () => {
 
   expect(server.unpair).toHaveBeenCalledExactlyOnceWith(previous);
   expect(pairingStore.save).toHaveBeenCalledBefore(server.unpair);
+});
+
+it('deletes the chats of the replaced machine under the lock', async () => {
+  await pair(true);
+
+  expect(chats.delete).toHaveBeenCalledExactlyOnceWith(lock);
+  expect(pairingStore.save).toHaveBeenCalledBefore(chats.delete);
+  expect(lock.acquire).toHaveBeenCalledBefore(chats.delete);
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('leaves the chats to a daemon that is running', async () => {
+  lock.acquire.mockRejectedValue(new DaemonAlreadyRunning());
+
+  await pair(true);
+
+  expect(chats.delete).not.toHaveBeenCalled();
+  expect(lock.release).not.toHaveBeenCalled();
+});
+
+it('pairs even if the old chats cannot be deleted now', async () => {
+  chats.delete.mockImplementation(() => {
+    throw new Error('busy');
+  });
+
+  await pair(true);
+
+  expectSaved();
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('keeps the chats when nothing was replaced', async () => {
+  pairingStore.load.mockResolvedValue(null);
+
+  await pair(false);
+
+  expect(chats.delete).not.toHaveBeenCalled();
 });
 
 it('does not unpair the previous machine when pairing fails', async () => {

@@ -9,9 +9,13 @@ export class ChatsDatabaseTooNew extends DaemonException {
 }
 
 export class ChatsOfAnotherMachine extends DaemonException {
-  constructor(path: string) {
+  constructor(
+    path: string,
+    /** Чьи это чаты. */
+    public readonly machineId: string,
+  ) {
     super(
-      `The chats in ${path} belong to another machine or an earlier pairing. Murr neither shows nor deletes them. Move the file and ${path}-wal to another folder to start with no chats.`,
+      `The chats in ${path} belong to another machine or an earlier pairing.`,
     );
   }
 }

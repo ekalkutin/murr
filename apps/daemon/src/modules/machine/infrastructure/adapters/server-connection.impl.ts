@@ -24,7 +24,6 @@ import {
   ServerEvent,
   type MachineUpdateStatus,
   type ReportedRuntimeDto,
-  type RuntimeKind,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
@@ -55,6 +54,8 @@ export class ServerConnectionImpl extends ServerConnection {
     {
       updateStatus,
       runtimes,
+      onAgents,
+      deletedAgents,
       onUpdateRuntime,
       onUnsupportedProtocol,
     }: ConnectOptions,
@@ -71,7 +72,8 @@ export class ServerConnectionImpl extends ServerConnection {
           this.sendPings(socket),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
-          this.receiveRuntimeUpdates(socket, onUpdateRuntime),
+          this.confirmDeletions(socket, deletedAgents),
+          this.receiveCommands(socket, { onAgents, onUpdateRuntime }),
         ),
       );
     }).pipe(
@@ -154,10 +156,9 @@ export class ServerConnectionImpl extends ServerConnection {
         return EMPTY;
       case ServerEvent.Authenticated:
         return onAuthenticated(socket);
-      // Команды слушает receiveRuntimeUpdates().
-      case ServerEvent.UpdateRuntime:
-      // Агентов daemon пока не запускает.
+      // Их слушает receiveCommands().
       case ServerEvent.Agents:
+      case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
         return EMPTY;
     }
@@ -187,12 +188,31 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
-  private receiveRuntimeUpdates(
+  private confirmDeletions(
     socket: ServerSocket,
-    onUpdateRuntime: (kind: RuntimeKind) => void,
+    deletedAgents: Observable<string>,
+  ): Observable<never> {
+    return deletedAgents.pipe(
+      tap((agentId) =>
+        socket.send({
+          event: DaemonEvent.ConfirmAgentDeleted,
+          data: { agentId },
+        }),
+      ),
+      ignoreElements(),
+    );
+  }
+
+  private receiveCommands(
+    socket: ServerSocket,
+    {
+      onAgents,
+      onUpdateRuntime,
+    }: Pick<ConnectOptions, 'onAgents' | 'onUpdateRuntime'>,
   ): Observable<never> {
     return socket.events.pipe(
       tap((event) => {
+        if (event.event === ServerEvent.Agents) onAgents(event.data);
         if (event.event === ServerEvent.UpdateRuntime)
           onUpdateRuntime(event.data.kind);
       }),

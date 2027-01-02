@@ -133,17 +133,13 @@ export abstract class ChatStore {
   public abstract saveAnswer(commandId: string, answer: CommandAnswer): void;
 
   public abstract listAgentChatIds(agentId: string): string[];
-  /** После `deleteAll()` удалёнными считаются все агенты. */
   public abstract isAgentDeleted(agentId: string): boolean;
   /** Запоминает удаление: запоздалая команда не вернёт чат агента. */
   public abstract deleteAgent(agentId: string): void;
-  /** Забывает и машину: новые чаты появятся только после `setMachine()`. */
-  public abstract deleteAll(): void;
-  /** Чьи это чаты. Бросает ошибку, пока не удалены чаты прежней машины. */
-  public abstract setMachine(machineId: string): void;
   /**
    * Удалённых чатов для всех остальных методов уже нет. Этот стирает небольшую
-   * часть и возвращает, есть ли что стирать ещё. Вызывайте вне `write()`.
+   * часть и возвращает, есть ли что стирать ещё. Вызывайте вне `write()`. Если
+   * остались только повреждённые, бросает ошибку.
    */
   public abstract eraseDeleted(): boolean;
   /**
@@ -153,4 +149,5 @@ export abstract class ChatStore {
   public abstract truncateLog(): boolean;
   /** Копию, которую сделали перед миграцией. */
   public abstract deleteBackup(): void;
+  public abstract close(): void;
 }

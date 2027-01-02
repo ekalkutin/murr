@@ -22,6 +22,8 @@ import {
   ChatItemKind,
   CHATS_PROTOCOL_VERSION,
   ChatsErrorCode,
+  mainChatIdOf,
+  MessageAuthor,
   MessageDelivery,
   MessageStatus,
   QuestionFormStatus,
@@ -1529,21 +1531,45 @@ it('keeps all chats when the deleted agent is unknown', async () => {
   expect(runOf(chatId).status).toBe(RunStatus.Running);
 });
 
-it('deletes all chats and tells every client', async () => {
-  await createChat('Secret plan');
-  await createChat('Secret plan', crypto.randomUUID());
-  const { cursor } = client;
+it('starts the main chat once, even from two devices', async () => {
+  const chatId = mainChatIdOf(agentId);
+  const start = (text: string) =>
+    client.send({
+      command: ChatCommand.CreateChat,
+      data: { chatId, agentId, message: { id: crypto.randomUUID(), text } },
+    });
 
-  await daemon.deleteAllChats.execute();
+  expect(start('From the phone')).toBeNull();
+  expect(start('From the laptop')).toBeNull();
+  await settle();
 
-  expect(daemon.runtime.sessions.every(({ isClosed }) => isClosed)).toBe(true);
-  expect(storedBytes()).not.toContain('Secret plan');
-  expect(client.events.at(-1)).toMatchObject({
-    event: ChatEvent.Snapshot,
-    data: { chats: [] },
+  expect(daemon.runtime.session.sent).toEqual([
+    'From the phone',
+    'From the laptop',
+  ]);
+  expect(chatNow(chatId).title).toBe('From the phone');
+});
+
+it('shows the latest finished message in the list of chats', async () => {
+  const chatId = await createChat('x'.repeat(300));
+  expect(chatNow(chatId).latestMessage).toMatchObject({
+    author: MessageAuthor.Account,
+    text: 'x'.repeat(200),
   });
-  expect(client.cursor.storeId).not.toBe(cursor.storeId);
-  expect(daemon.openClient(cursor).events[0]?.event).toBe(ChatEvent.Snapshot);
+
+  write('Look');
+  expect(chatNow(chatId).latestMessage?.author).toBe(MessageAuthor.Account);
+  emit({
+    type: AgentEventType.Message,
+    messageId: 'answer',
+    text: 'Looking',
+  });
+
+  const latest = client.of(ChatEvent.ChatChanged).at(-1)?.data.chat;
+  expect(latest?.latestMessage).toMatchObject({
+    author: MessageAuthor.Agent,
+    text: 'Looking',
+  });
 });
 
 it('keeps nothing of a command that was saved only in part', async () => {

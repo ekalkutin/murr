@@ -32,15 +32,8 @@ import {
   RuntimeSessionNotFound,
   type AgentEvent,
 } from './application/ports/index.js';
-import {
-  ChatsOfAnotherMachine,
-  ChatStoreImpl,
-} from './infrastructure/index.js';
-import {
-  MACHINE_ID,
-  TestDaemon,
-  type TestClient,
-} from './testing/chats-harness.js';
+import { ChatStoreImpl } from './infrastructure/persistence/chat-store.impl.js';
+import { TestDaemon, type TestClient } from './testing/chats-harness.js';
 import type { FakeAgentSession } from './testing/fake-agent-runtime.js';
 
 const agentId = crypto.randomUUID();
@@ -272,7 +265,7 @@ it('tries again when only some of the work could be interrupted', async () => {
     .spyOn(ChatStoreImpl.prototype, 'write')
     .mockImplementation(function (this: ChatStoreImpl, work) {
       writes += 1;
-      if (writes > 2) throw new ChatsNotSaved(true, new Error('locked'));
+      if (writes > 1) throw new ChatsNotSaved(true, new Error('locked'));
       return save.call(this, work) as never;
     });
   daemon = new TestDaemon(path);
@@ -329,65 +322,46 @@ it('keeps the agent working while another program holds the database', async () 
   expect(daemon.runtime.session.isClosed).toBe(false);
 });
 
-it('does not show chats to another machine and lets a new one in after unpairing', async () => {
+it('leaves the chats working when deleting them fails', async () => {
+  const remove = () => daemon.deleteAgentChats.execute(agentId);
   const chatId = await createChat();
-  const other = crypto.randomUUID();
-  daemon.crash();
-  expect(() => new TestDaemon(path, other)).toThrow(ChatsOfAnotherMachine);
+  write('Hello');
+  const { session } = daemon.runtime;
+  const disk = breakDisk();
+  await expect(remove()).rejects.toThrow('full');
+  disk.mockRestore();
 
-  daemon = new TestDaemon(path);
-  client = daemon.openClient();
-  expect(daemon.store.findChat(chatId)).not.toBeNull();
-  await daemon.deleteAllChats.execute();
-  expect(
-    client.send({
-      command: ChatCommand.CreateChat,
-      data: {
-        chatId: crypto.randomUUID(),
-        agentId,
-        message: { id: crypto.randomUUID(), text: 'Late' },
-      },
-    }),
-  ).toBe(ChatsErrorCode.AgentNotFound);
+  expect(session.isClosed).toBe(false);
+  reply('Hello world', 'answer');
+  expect(textsOf(chatId).at(-1)).toEqual([
+    'Hello world',
+    MessageStatus.Completed,
+  ]);
 
-  await daemon.startChats.execute(other);
-  const ownChatId = await createChat();
-  await daemon.startChats.execute(other);
-  await expect(daemon.startChats.execute(MACHINE_ID)).rejects.toThrow(
-    'previous machine',
-  );
-
-  daemon.crash();
-  daemon = new TestDaemon(path, other);
-  client = daemon.openClient();
-  expect(daemon.store.findChat(ownChatId)).not.toBeNull();
+  await remove();
+  expect(session.isClosed).toBe(true);
+  expect(daemon.store.findChat(chatId)).toBeNull();
 });
 
-it.each([
-  ['one agent', () => daemon.deleteAgentChats.execute(agentId)],
-  ['all agents', () => daemon.deleteAllChats.execute()],
-])(
-  'leaves the chats working when deleting those of %s fails',
-  async (_, remove) => {
-    const chatId = await createChat();
-    write('Hello');
-    const { session } = daemon.runtime;
-    const disk = breakDisk();
-    await expect(remove()).rejects.toThrow('full');
-    disk.mockRestore();
+it('erases other chats when one of the deleted is damaged', async () => {
+  const damaged = await createChat('Damaged');
+  await createChat('Secret plan');
+  const database = new DatabaseSync(path);
+  database.exec(`CREATE TRIGGER broken BEFORE DELETE ON item
+    WHEN old.chat_id = '${damaged}'
+    BEGIN SELECT RAISE(ABORT, 'malformed'); END`);
 
-    expect(session.isClosed).toBe(false);
-    reply('Hello world', 'answer');
-    expect(textsOf(chatId).at(-1)).toEqual([
-      'Hello world',
-      MessageStatus.Completed,
-    ]);
+  await expect(daemon.deleteAgentChats.execute(agentId)).rejects.toThrow(
+    damaged,
+  );
+  const left = () => database.prepare('SELECT id FROM chat').all();
+  expect(left()).toEqual([{ id: damaged }]);
 
-    await remove();
-    expect(session.isClosed).toBe(true);
-    expect(daemon.store.findChat(chatId)).toBeNull();
-  },
-);
+  database.exec('DROP TRIGGER broken');
+  await daemon.deleteAgentChats.execute(agentId);
+  expect(left()).toEqual([]);
+  database.close();
+});
 
 it('finishes deleting only after every process of the chat is gone', async () => {
   const chatId = await createChat();
@@ -976,9 +950,5 @@ it('deletes the backup together with the chats in it', async () => {
   await daemon.deleteAgentChats.execute(crypto.randomUUID());
   expect(existsSync(backup)).toBe(true);
   await daemon.deleteAgentChats.execute(agentId);
-  expect(existsSync(backup)).toBe(false);
-
-  writeFileSync(backup, 'chats');
-  await daemon.deleteAllChats.execute();
   expect(existsSync(backup)).toBe(false);
 });

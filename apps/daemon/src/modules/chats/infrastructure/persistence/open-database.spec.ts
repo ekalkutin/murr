@@ -24,11 +24,7 @@ import {
   ChatsOfAnotherMachine,
 } from './chats-database.exceptions.js';
 import { MIGRATIONS } from './migrations.js';
-import {
-  deleteDatabase,
-  openDatabase,
-  tryOpenDatabase,
-} from './open-database.js';
+import { deleteDatabase, openDatabase } from './open-database.js';
 
 const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
@@ -286,7 +282,6 @@ it('opens and deletes nothing without the lock', () => {
   const options = { path, machineId, lock: free };
 
   expect(() => openDatabase(options)).toThrow('DaemonLock');
-  expect(() => tryOpenDatabase(options)).toThrow('DaemonLock');
   expect(() => deleteDatabase(path, free)).toThrow('DaemonLock');
   expect(existsSync(path)).toBe(true);
 });
@@ -304,36 +299,6 @@ it('tries again when another process holds the database', () => {
   });
 
   open(migrations).close();
-});
-
-const breakings: [string, () => void][] = [
-  ['newer', () => open(migrated).close()],
-  ['damaged', () => writeFileSync(path, 'damaged '.repeat(1000))],
-  ['missing', () => rmSync(path)],
-  ['without a folder', () => rmSync(dirname(path), { recursive: true })],
-];
-
-it.each(breakings)(
-  'returns the problem instead of throwing when the database is %s',
-  (name, damage) => {
-    createStore();
-    writeFileSync(`${path}.backup`, 'chats');
-    damage();
-    // На месте папки файл: создать базу негде.
-    if (name === 'without a folder') writeFileSync(dirname(path), '');
-
-    const { database, problem } = tryOpenDatabase({ path, machineId, lock });
-
-    expect(database).toBeNull();
-    expect(problem).toBeInstanceOf(Error);
-  },
-);
-
-it('opens the database when nothing is wrong', () => {
-  const { database, problem } = tryOpenDatabase({ path, machineId, lock });
-
-  expect(problem).toBeNull();
-  database?.close();
 });
 
 it.each(['missing', 'empty'])(

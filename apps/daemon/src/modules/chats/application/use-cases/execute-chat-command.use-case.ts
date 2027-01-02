@@ -8,6 +8,7 @@ import {
   ChatCommand,
   ChatItemKind,
   ChatsErrorCode,
+  mainChatIdOf,
   MessageAuthor,
   MessageDelivery,
   QuestionFormStatus,
@@ -118,6 +119,10 @@ export class ExecuteChatCommandUseCase {
 
   private createChat({ chatId, agentId, message }: CreateChatDto): Outcome {
     if (this.store.isAgentDeleted(agentId)) return ChatsErrorCode.AgentNotFound;
+    // Главный чат один, а начать его могли сразу с двух устройств.
+    const isMainStarted =
+      chatId === mainChatIdOf(agentId) && this.store.hasChat(chatId);
+    if (isMainStarted) return this.sendMessage({ chatId, message });
     if (this.store.isChatIdUsed(chatId) || this.store.findItem(message.id))
       return ChatsErrorCode.IdTaken;
 

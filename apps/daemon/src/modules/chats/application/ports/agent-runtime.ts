@@ -66,10 +66,21 @@ export type AgentEvent = Readonly<
 export abstract class AgentSession {
   /** По нему сессию продолжают, даже после перезапуска daemon. */
   public abstract readonly id: string;
-  /** Завершается после `close()`, а если runtime упал — ошибкой. */
+  /**
+   * Завершается, когда сессию закрыли, чтобы обновить runtime: следующее
+   * сообщение продолжит её по `id`. Если runtime упал, завершается ошибкой.
+   */
   public abstract readonly events: Observable<AgentEvent>;
+  /**
+   * Агент свободен, а его настройки с тех пор изменились. Закройте сессию и
+   * продолжите её по `id`, чтобы он их получил.
+   */
+  public abstract readonly isOutdated: boolean;
 
-  /** Во время работы агента сообщение дополняет текущий run. */
+  /**
+   * Во время работы агента сообщение дополняет текущий run. Бросает
+   * `RuntimeUpdating`, если runtime уже обновляется: агент его не получил.
+   */
   public abstract send(text: string): Promise<void>;
   public abstract stop(): Promise<void>;
   public abstract answerApproval(approvalId: string, optionId: string): void;
@@ -89,6 +100,9 @@ export abstract class AgentSession {
 /** Runtime ответил, что такой сессии у него нет. Другие сбои сюда не относятся. */
 export class RuntimeSessionNotFound extends Error {}
 
+/** Runtime обновляется. Дождитесь `whenUpdated()` и повторите. */
+export class RuntimeUpdating extends Error {}
+
 export type OpenSessionOptions = Readonly<{
   agentId: string;
   /** `null` начинает новую сессию. */
@@ -102,6 +116,14 @@ export type OpenSessionOptions = Readonly<{
 
 /** Открывает сессию агента в его папке и с его инструкциями. */
 export abstract class AgentRuntime {
-  /** Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет. */
+  /**
+   * Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет, и
+   * `RuntimeUpdating`, если runtime обновляется.
+   */
   public abstract open(options: OpenSessionOptions): Promise<AgentSession>;
+  /** Ждёт конца обновления, а после отмены завершается ошибкой. */
+  public abstract whenUpdated(
+    agentId: string,
+    signal: AbortSignal,
+  ): Promise<void>;
 }

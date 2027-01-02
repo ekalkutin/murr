@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { DaemonLock } from '../../../machine/index.js';
-
 import { createBackup } from './backup.js';
 import {
   ChatsDatabaseMissing,
@@ -16,7 +14,7 @@ import {
   restrictAccess,
   walPath,
 } from './database-files.js';
-import { eraseDeleted } from './erase-deleted.js';
+import { DeletedChatsEraser } from './erase-deleted.js';
 import { inTransaction } from './in-transaction.js';
 import { MIGRATIONS } from './migrations.js';
 import { isBusy } from './sqlite-errors.js';
@@ -27,7 +25,7 @@ const OPENING_RETRY_MS = 20;
 const WRITING_TIMEOUT_MS = 50;
 
 /** Второй daemon прервал бы работу первого, поэтому без неё базу не открыть. */
-type AcquiredLock = Pick<DaemonLock, 'isAcquired'>;
+type AcquiredLock = Readonly<{ isAcquired: boolean }>;
 
 type OpenDatabaseOptions = Readonly<{
   path: string;
@@ -38,8 +36,7 @@ type OpenDatabaseOptions = Readonly<{
 }>;
 
 /**
- * Повреждённую, пропавшую базу и чужие чаты не заменяет, а бросает ошибку. В
- * daemon нужен `tryOpenDatabase()`: из-за чатов он останавливаться не должен.
+ * Повреждённую, пропавшую базу и чужие чаты не заменяет, а бросает ошибку.
  *
  * Копировать базу можно только вместе с файлом `-wal`: в нём последние изменения.
  */
@@ -57,24 +54,9 @@ export const openDatabase = (options: OpenDatabaseOptions): DatabaseSync => {
     }
 };
 
-/** Если чаты открыть нельзя, daemon работает без них и показывает `problem`. */
-export const tryOpenDatabase = (
-  options: OpenDatabaseOptions,
-): Readonly<
-  | { database: DatabaseSync; problem: null }
-  | { database: null; problem: unknown }
-> => {
-  requireLock(options.lock);
-  try {
-    return { database: openDatabase(options), problem: null };
-  } catch (problem) {
-    return { database: null, problem };
-  }
-};
-
 /**
  * Удаляет чаты вместе с копией, не открывая базу: она может быть чужой или
- * повреждённой. Только по прямой просьбе пользователя.
+ * повреждённой.
  */
 export const deleteDatabase = (path: string, lock: AcquiredLock): void => {
   requireLock(lock);
@@ -120,8 +102,10 @@ const open = ({
       PRAGMA secure_delete = ON;
     `);
     // Иначе удалённые чаты попали бы в копию.
-    if (version > 0 && version < migrations.length)
-      while (eraseDeleted(database, Infinity));
+    if (version > 0 && version < migrations.length) {
+      const eraser = new DeletedChatsEraser(database);
+      while (eraser.erase(Infinity));
+    }
 
     migrate(database, file, migrations);
     claim(database, file, machineId);
@@ -167,7 +151,7 @@ const checkMachine = (
 ): boolean => {
   const machine = database.prepare('SELECT id FROM machine').get();
   if (machine && machine.id !== machineId)
-    throw new ChatsOfAnotherMachine(file);
+    throw new ChatsOfAnotherMachine(file, String(machine.id));
   return !!machine;
 };
 

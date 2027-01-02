@@ -77,6 +77,13 @@ export class AgentSessions {
     );
   }
 
+  /** Чатов больше нет: закрывает все сессии и ничего не записывает. */
+  public async discardAll(): Promise<void> {
+    const sessions = this.all();
+    for (const session of sessions) session.discard();
+    await Promise.all(sessions.map(({ closed }) => closed));
+  }
+
   /** Записывает всё, что успели агенты, прерывает их run и закрывает сессии. */
   public async shutDown(): Promise<void> {
     for (const session of this.sessions.values()) session.interrupt();
