@@ -183,6 +183,7 @@ export class ExecuteChatCommandUseCase {
     const chat = this.store.findChat(chatId);
     if (chat?.latestRun.id !== runId || !isContinuable(run))
       return ChatsErrorCode.RunNotContinuable;
+    if (chat.unknownMessageId) return ChatsErrorCode.RunNeedsResend;
 
     const undelivered = this.store.listUndeliveredMessages(runId);
     const continuesWork =

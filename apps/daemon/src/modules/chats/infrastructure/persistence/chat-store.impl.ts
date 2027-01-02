@@ -79,10 +79,9 @@ const toStoreError = (error: unknown): unknown => {
 const affectsChat = (item: NewChatItem | ChatItemDto): boolean => {
   switch (item.kind) {
     case ChatItemKind.Message:
-      return (
-        item.author === MessageAuthor.Agent &&
-        item.status !== MessageStatus.Streaming
-      );
+      return item.author === MessageAuthor.Agent
+        ? item.status !== MessageStatus.Streaming
+        : item.delivery === MessageDelivery.Unknown;
     case ChatItemKind.Approval:
     case ChatItemKind.QuestionForm:
       return true;
@@ -172,6 +171,7 @@ export class ChatStoreImpl extends ChatStore {
     const needsAnswerPosition = this.needsAnswerPosition(id);
     return toChat(row, {
       latestRun,
+      unknownMessageId: this.unknownMessageId(latestRun.id),
       latestAgentMessagePosition: this.latestAgentMessagePosition(id),
       needsAnswer: needsAnswerPosition !== null,
       needsAnswerPosition,
@@ -542,7 +542,18 @@ export class ChatStoreImpl extends ChatStore {
     return (row?.position ?? null) as number | null;
   }
 
-  /** От законченных сообщений агента, одобрений и вопросов зависят отметки чата. */
+  private unknownMessageId(runId: string): string | null {
+    const row = this.get(
+      "SELECT id FROM item WHERE run_id = ? AND status = 'unknown'",
+      runId,
+    );
+    return (row?.id ?? null) as string | null;
+  }
+
+  /**
+   * От законченных сообщений агента, одобрений, вопросов и неизвестной доставки
+   * зависят отметки чата.
+   */
   private touchItem(item: NewChatItem | ChatItemDto): void {
     const { id, chatId } = item;
     if (affectsChat(item)) this.touch(Entity.Chat, chatId, chatId);

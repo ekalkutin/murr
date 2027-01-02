@@ -63,6 +63,7 @@ export const toRun = (row: Row): RunDto => {
 type ChatState = Pick<
   ChatDto,
   | 'latestRun'
+  | 'unknownMessageId'
   | 'latestAgentMessagePosition'
   | 'needsAnswer'
   | 'needsAnswerPosition'

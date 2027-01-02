@@ -24,6 +24,7 @@ const chat = {
   agentId: id,
   title: 'Fix the build',
   latestRun: run,
+  unknownMessageId: null,
   readPosition: 0,
   latestAgentMessagePosition: 2,
   needsAnswer: false,

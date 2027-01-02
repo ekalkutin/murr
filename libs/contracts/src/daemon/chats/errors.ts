@@ -15,6 +15,8 @@ export const ChatsErrorCode = {
   RunNotFound: 'RUN_NOT_FOUND',
   /** Only the latest run of a chat can be continued, if it failed or was interrupted. */
   RunNotContinuable: 'RUN_NOT_CONTINUABLE',
+  /** The agent may not know the task: `unknownMessageId` has to be sent again. */
+  RunNeedsResend: 'RUN_NEEDS_RESEND',
   /** Also for an option the approval does not have. */
   ApprovalNotFound: 'APPROVAL_NOT_FOUND',
   /** Another client has answered it, or its run is over. */

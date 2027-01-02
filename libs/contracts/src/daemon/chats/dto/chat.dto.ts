@@ -8,6 +8,12 @@ export const chatSchema = z.object({
   title: z.string(),
   latestRun: runSchema,
   /**
+   * The message of `latestRun` with `MessageDelivery.Unknown`, otherwise `null`.
+   * While there is one, offer `resend-message` instead of `continue-run` and warn
+   * that the agent may already have the message.
+   */
+  unknownMessageId: z.uuid().nullable(),
+  /**
    * The chat is unread while `latestAgentMessagePosition` is greater than
    * `readPosition`. All devices share the mark. Both are 0 until there is
    * something to read: position 0 always belongs to the first run.

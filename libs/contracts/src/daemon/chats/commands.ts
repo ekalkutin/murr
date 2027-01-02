@@ -28,6 +28,7 @@ export const ChatCommand = {
   /**
    * Starts a new run that picks up the work of a failed or interrupted one. It
    * passes the undelivered messages of that run to the agent, not of earlier ones.
+   * Rejected while `unknownMessageId` of the chat is set.
    */
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',

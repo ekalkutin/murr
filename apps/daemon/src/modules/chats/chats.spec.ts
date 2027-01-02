@@ -393,11 +393,16 @@ it('does not know whether a message arrived when passing it failed', async () =>
     ['And the tests', MessageDelivery.Unknown],
   ]);
 
-  continueRun(chatId);
+  const message = itemsOf(chatId).at(-1)!;
+  expect(chatNow(chatId).unknownMessageId).toBe(message.id);
+  expect(continueRun(chatId)).toBe(ChatsErrorCode.RunNeedsResend);
   await settle();
-  expect(daemon.runtime.session.sent).toEqual([
-    expect.stringContaining('interrupted'),
-  ]);
+  expect(daemon.runtime.sessions).toHaveLength(1);
+
+  expect(resend(message.id, MessageDelivery.Unknown)).toBeNull();
+  await settle();
+  expect(chatNow(chatId).unknownMessageId).toBeNull();
+  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
 });
 
 it('does not know whether a message arrived when the daemon stopped meanwhile', async () => {
