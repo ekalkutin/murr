@@ -61,21 +61,22 @@ export class AdapterStore {
       const temporaryFolder = await mkdtemp(
         join(versionsFolder, TEMPORARY_PREFIX),
       );
+      const downloads = [adapter.package, ...adapter.dependencies].map((item) =>
+        downloadPackage(
+          item,
+          this.registryUrl,
+          join(temporaryFolder, 'node_modules', item.name),
+        ),
+      );
       try {
-        await Promise.all(
-          [adapter.package, ...adapter.dependencies].map((item) =>
-            downloadPackage(
-              item,
-              this.registryUrl,
-              join(temporaryFolder, 'node_modules', item.name),
-            ),
-          ),
-        );
+        await Promise.all(downloads);
         // Папка с номером версии появляется, только когда всё скачано и
         // лежит на диске: дальше её содержимое не проверяем.
         await flushToDisk(temporaryFolder);
         await rename(temporaryFolder, adapterFolder);
       } finally {
+        // Иначе остальные пакеты снова создали бы удалённую папку.
+        await Promise.allSettled(downloads);
         await rm(temporaryFolder, { recursive: true, force: true });
       }
       await this.removeUnusedVersions(versionsFolder);

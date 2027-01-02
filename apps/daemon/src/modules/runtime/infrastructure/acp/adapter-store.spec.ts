@@ -15,6 +15,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -28,15 +29,15 @@ let root: string;
 let server: Server;
 let store: AdapterStore;
 const files = new Map<string, Buffer>();
-const onRequest = vi.fn<(url?: string) => void>();
+const onRequest = vi.fn<(url?: string) => void | Promise<void>>();
 
 beforeEach(async () => {
   onRequest.mockReset();
   files.clear();
   Logger.overrideLogger(false);
   root = await mkdtemp(join(tmpdir(), 'murr-adapters-'));
-  server = createServer((request, response) => {
-    onRequest(request.url);
+  server = createServer(async (request, response) => {
+    await onRequest(request.url);
     const file = files.get(request.url ?? '');
     response.writeHead(file ? 200 : 404).end(file);
   });
@@ -138,6 +139,19 @@ it('refuses a changed package and can try again', async () => {
   expect(await readdir(join(root, 'store', ADAPTER))).toEqual([]);
 
   expect(await store.provide(adapter)).toContain('1.0.0');
+});
+
+it('leaves nothing when one package fails before the others', async () => {
+  const adapter = await publishAdapter();
+  files.delete('/helper/-/helper-1.0.0.tgz');
+  onRequest.mockImplementation(async (url) => {
+    if (url?.includes(ADAPTER)) await wait(100);
+  });
+
+  await expect(store.provide(adapter)).rejects.toThrow('HTTP 404 for helper');
+  await wait(300);
+
+  expect(await readdir(join(root, 'store', ADAPTER))).toEqual([]);
 });
 
 it('tells that the registry does not answer as expected', async () => {
