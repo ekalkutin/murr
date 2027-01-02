@@ -14,7 +14,7 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** Says who took the thread that was just started. */
+/** Says who took the chat that was just started. */
 export const StartedChat: React.FC<Props> = (props) => {
   const { chat, onDismiss } = props;
   const { id, agent, title } = chat;

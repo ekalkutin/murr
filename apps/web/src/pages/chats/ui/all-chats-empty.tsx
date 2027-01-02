@@ -54,7 +54,7 @@ const STEP_MS = 2400;
 const SECTION_HEIGHT_REM = 5;
 const TITLE_HEIGHT_REM = 1.875;
 
-/** Shows how threads move through the list while there are none. */
+/** Shows how chats move through the list while there are none. */
 export const AllChatsSampleBoard: React.FC<{ agents: ChatAgent[] }> = (
   props,
 ) => {
