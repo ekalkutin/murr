@@ -24,6 +24,11 @@ export const ChatCommand = {
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',
   AnswerQuestions: 'answer-questions',
+  /**
+   * Never moves the mark back, and never beyond `latestAgentMessagePosition`, so
+   * later messages stay unread.
+   */
+  MarkRead: 'mark-read',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -97,6 +102,13 @@ export const answerQuestionsSchema = z.object({
 });
 export type AnswerQuestionsDto = z.infer<typeof answerQuestionsSchema>;
 
+export const markReadSchema = z.object({
+  chatId: z.uuid(),
+  /** Of the last item the user has seen. */
+  position: z.int().nonnegative(),
+});
+export type MarkReadDto = z.infer<typeof markReadSchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The daemon rejects an invalid command by its `id`, and without an `id` it
@@ -145,6 +157,10 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.AnswerQuestions),
     data: answerQuestionsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.MarkRead),
+    data: markReadSchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

@@ -17,6 +17,9 @@ const chat = {
   agentId: id,
   title: 'Fix the build',
   latestRun: run,
+  readPosition: 0,
+  latestAgentMessagePosition: 2,
+  needsAnswer: false,
   createdAt: date,
   updatedAt: date,
 };
@@ -88,6 +91,7 @@ describe('commands', () => {
     ['answer-approval', { approvalId: id, optionId: 'yes' }],
     ['answer-questions', { formId: id, answers }],
     ['answer-questions', { formId: id, answers: null }],
+    ['mark-read', { chatId: id, position: 2 }],
   ])('accepts %s', (command, data) => {
     expect(chatCommandSchema.parse({ id, command, data })).toEqual({
       id,

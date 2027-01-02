@@ -7,6 +7,19 @@ export const chatSchema = z.object({
   agentId: z.uuid(),
   title: z.string(),
   latestRun: runSchema,
+  /**
+   * The chat is unread while `latestAgentMessagePosition` is greater than
+   * `readPosition`. All devices share the mark. Both are 0 until there is
+   * something to read: position 0 always belongs to the first run.
+   */
+  readPosition: z.int().nonnegative(),
+  /**
+   * The latest message of the agent that has no streaming ones up to it. So a
+   * message becomes unread when it ends, not while it is being written.
+   */
+  latestAgentMessagePosition: z.int().nonnegative(),
+  /** An approval or questions are pending. Reading the chat does not change it. */
+  needsAnswer: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
