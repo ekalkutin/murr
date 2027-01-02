@@ -272,6 +272,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: 2.16.1
         version: 2.16.1(@modelcontextprotocol/server@2.6.0)(zod@4.6.7)
+      '@modelcontextprotocol/server':
+        specifier: ^2.6.0
+        version: 2.6.0
       '@murr/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts

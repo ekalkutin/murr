@@ -1,9 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import {
+  BehaviorSubject,
+  distinctUntilChanged,
+  map,
+  type Observable,
+} from 'rxjs';
 
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import { RuntimeUpdatingException } from '../exceptions/index.js';
-import { RuntimeLocks, type RuntimeSession } from '../ports/index.js';
+import {
+  RuntimeLocks,
+  type RuntimeLock,
+  type RuntimeSession,
+} from '../ports/index.js';
 
 import { GuardedSession } from './guarded-session.js';
 
@@ -11,22 +21,31 @@ import { GuardedSession } from './guarded-session.js';
 @Injectable()
 export class RuntimeSessions {
   private readonly sessions = new Set<GuardedSession>();
+  private readonly workCount = new BehaviorSubject(0);
 
   constructor(private readonly locks: RuntimeLocks) {}
+
+  /** Открывается ли сейчас сессия и работает ли хоть один агент. */
+  public get isWorking(): Observable<boolean> {
+    return this.workCount.pipe(
+      map((count) => count > 0),
+      distinctUntilChanged(),
+    );
+  }
 
   /** Не открывает, пока runtime обновляется, и не даёт обновлять его самому. */
   public async open(
     kind: RuntimeKind,
     openSession: () => Promise<RuntimeSession>,
   ): Promise<RuntimeSession> {
-    const lock = this.locks.lockForWork(kind);
+    const lock = this.lockForWork(kind);
     if (!lock) throw new RuntimeUpdatingException(kind);
 
     try {
       const session = new GuardedSession(
         kind,
         await openSession(),
-        this.locks,
+        () => this.lockForWork(kind),
         lock,
         (ended) => this.sessions.delete(ended),
       );
@@ -45,5 +64,18 @@ export class RuntimeSessions {
   public async closeIdle(kind: RuntimeKind): Promise<void> {
     const idle = [...this.sessions].filter((session) => session.kind === kind);
     await Promise.allSettled(idle.map((session) => session.closeForUpdate()));
+  }
+
+  private lockForWork(kind: RuntimeKind): RuntimeLock | null {
+    const lock = this.locks.lockForWork(kind);
+    if (!lock) return null;
+
+    this.workCount.next(this.workCount.value + 1);
+    return {
+      release: () => {
+        lock.release();
+        this.workCount.next(this.workCount.value - 1);
+      },
+    };
   }
 }
