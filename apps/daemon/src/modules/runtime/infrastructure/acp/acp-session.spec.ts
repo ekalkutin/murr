@@ -510,6 +510,13 @@ it('passes the answer to an approval and offers only what is about this request'
   });
 });
 
+const requestPermission = (request: object) =>
+  runtime.request(methods.client.session.requestPermission, {
+    sessionId: SESSION_ID,
+    options: OPTIONS,
+    ...request,
+  } as never);
+
 it.each([
   ['a command', { type: 'command', command: 'rm -rf build', cwd: FOLDER }],
   [
@@ -519,28 +526,71 @@ it.each([
       toolCall: { toolCallId: 'call', rawInput: { command: 'rm -rf build' } },
     },
   ],
+])(
+  'puts the command itself in the title, taken from %s',
+  async (_, subject) => {
+    await open();
+    void requestPermission({
+      title: 'Run command?',
+      description: 'Shows the files: ls\n\nls -la',
+      subject,
+    });
+
+    expect(await requestedApproval()).toMatchObject({
+      title: 'rm -rf build',
+      description: 'Reason: Shows the files: ls\nls -la',
+    });
+  },
+);
+
+it.each([
   [
-    'the title of an action',
-    { type: 'tool_call', toolCall: { toolCallId: 'call' } },
+    'network access',
+    'Allow network access?',
+    {
+      title: 'https network access to example.com',
+      rawInput: { command: 'curl x\nrm y', url: 'https://example.com' },
+    },
+    'https network access to example.com\n\ncurl x\nrm y\n\nhttps://example.com',
   ],
-])('shows what is approved, taken from %s', async (_, subject) => {
+  [
+    'a tool named as a command',
+    'Use tool?',
+    { title: 'Use tool?', rawInput: { command: 'rm -rf build' } },
+    'rm -rf build',
+  ],
+  [
+    'a link of an MCP server',
+    'Open MCP server URL?',
+    {
+      title: 'MCP server requests to open a URL',
+      rawInput: { serverName: 'shop', url: 'https://example.com/pay' },
+    },
+    'MCP server requests to open a URL\n\nshop\n\nhttps://example.com/pay',
+  ],
+  [
+    'a plan',
+    'Ready to code?',
+    { title: 'Plan', rawInput: { plan: '1. Delete all' } },
+    'Plan\n\n1. Delete all',
+  ],
+  [
+    'wider permissions',
+    'Grant permissions?',
+    { title: 'Permissions', rawInput: { permissions: { network: true } } },
+    'Permissions\n\n{\n  "network": true\n}',
+  ],
+])('shows all of %s', async (_, title, toolCall, description) => {
   await open();
-  await update({
-    sessionUpdate: 'tool_call_update',
-    toolCallId: 'call',
-    title: 'rm -rf build',
-  });
-  void runtime.request(methods.client.session.requestPermission, {
-    sessionId: SESSION_ID,
-    title: 'Run command?',
-    description: 'Cleans the folder',
-    options: OPTIONS,
-    subject: subject as never,
+  void requestPermission({
+    title,
+    subject: {
+      type: 'tool_call',
+      toolCall: { toolCallId: 'call', ...toolCall },
+    },
   });
 
-  expect((await requestedApproval()).description).toBe(
-    'Cleans the folder\n\nrm -rf build',
-  );
+  expect(await requestedApproval()).toMatchObject({ title, description });
 });
 
 it.each(['request', 'action'])(

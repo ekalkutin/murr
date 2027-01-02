@@ -3,8 +3,7 @@ import { useEffect } from 'react';
 import { ChatCommand, type ChatDto } from '@murr/contracts/daemon/chats';
 
 import { isRequested, rejectedActions } from './chat-requests';
-import { ConnectionStatus } from './chats-source';
-import type { MachineChats } from './machine-chats';
+import { isOnline, type MachineChats } from './machine-chats';
 import { useChats } from './use-chats';
 
 /** Loads the last page of a chat once. */
@@ -17,7 +16,7 @@ export const useLatestItems = (
   const chatId = chat?.id;
   const isNeeded =
     !!chatId &&
-    state.connection.status === ConnectionStatus.Online &&
+    isOnline(state) &&
     !state.histories[chatId] &&
     !isRequested(state, chatId, ChatCommand.LoadItems) &&
     !rejectedActions(state, chatId).some(

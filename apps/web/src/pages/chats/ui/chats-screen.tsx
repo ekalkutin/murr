@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { generatePath, Link, Navigate } from 'react-router';
 
+import { LinkStatus } from '@murr/link/client';
 import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
@@ -8,14 +9,17 @@ import { useMessages } from '../../../shared/i18n';
 import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
-import { chatOfAgent } from '../model/chat-status';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
+import { AgentSection } from '../model/agent-section';
+import { chatOfAgent, isArchived } from '../model/chat-status';
+import type { ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
 import type { ChatSelection } from '../model/use-selection';
 
 import { AgentList } from './agent-list';
+import { AgentMemory } from './agent-memory';
+import { AgentSkills } from './agent-skills';
 import { Chat } from './chat';
 import { ChatsHeader } from './chats-header';
 import { ScreenState } from './screen-state';
@@ -29,13 +33,33 @@ type Props = {
 
 export const ChatsScreen: React.FC<Props> = (props) => {
   const { selection, openChats, onCloseChat, headerActions } = props;
-  const { agentId, chatId } = selection;
+  const { agentId, chatId, section } = selection;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
   const isWide = useMediaQuery(WIDE_SCREEN);
   const agent = agents.find(({ id }) => id === agentId);
   const state =
     (agent?.machine && machines[agent.machine.id]) ?? initialMachineChats;
+
+  const chat = agent && chatId ? chatOfAgent(state, agent, chatId) : undefined;
+  const isInArchive = !!chat && isArchived(chat);
+  const [lastOpenId, setLastOpenId] = useState<string | null>(null);
+
+  if (chat && !isInArchive && lastOpenId !== chat.id) setLastOpenId(chat.id);
+  // Once left, it may be archived and opened from the archive later.
+  else if (lastOpenId && lastOpenId !== chatId) setLastOpenId(null);
+  // Archived while on screen, here or on another device. One that was opened
+  // from the archive stays.
+  if (agent && isInArchive && lastOpenId === chat.id)
+    return (
+      <Navigate
+        replace
+        to={generatePath(Routes.Chat, {
+          agentId: agent.id,
+          chatId: openChats.byAgent[agent.id]?.shownId ?? agent.mainChatId,
+        })}
+      />
+    );
 
   // A phone has the list here instead.
   if (isWide && !agentId) {
@@ -46,8 +70,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
     // Only the machine knows whether the last chat is still there.
     const isKnown =
       !lastChatId || lastChatId === shown.mainChatId || shownState?.isLoaded;
-    const isOffline =
-      shownState?.connection.status === ConnectionStatus.Offline;
+    const isOffline = shownState?.link.status === LinkStatus.Offline;
     if (shown && (isKnown || isOffline || !shown.machine))
       return (
         <Navigate
@@ -60,11 +83,14 @@ export const ChatsScreen: React.FC<Props> = (props) => {
       );
   }
 
-  const chatTitle =
-    (agent && chatId && chatOfAgent(state, agent, chatId)?.title) ||
-    t('newChat');
+  const chatTitle = chat?.title || t('newChat');
   const isMain = !!agent && chatId === agent.mainChatId;
-  const title = isMain ? agent.name : agent ? chatTitle : t('title');
+  const titleOf = (): string => {
+    if (!agent) return t('title');
+    if (section) return t(section);
+    return isMain ? agent.name : chatTitle;
+  };
+  const title = titleOf();
 
   const renderMain = () => {
     if (!agent)
@@ -90,8 +116,26 @@ export const ChatsScreen: React.FC<Props> = (props) => {
             </Button>
           }
         >
-          {t('noMachineText')}
+          {t(section ? 'noMachineForSection' : 'noMachineText')}
         </ScreenState>
+      );
+    if (section === AgentSection.Skills)
+      return (
+        <AgentSkills
+          key={agent.id}
+          agent={agent}
+          machine={agent.machine}
+          state={state}
+        />
+      );
+    if (section === AgentSection.Memory)
+      return (
+        <AgentMemory
+          key={agent.id}
+          agent={agent}
+          machine={agent.machine}
+          state={state}
+        />
       );
     return (
       <Chat

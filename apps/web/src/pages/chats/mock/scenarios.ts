@@ -1,6 +1,7 @@
 import {
   ActionStatus,
   ApprovalOptionKind,
+  MAIN_MEMORY_FILE,
   MessageDelivery,
   MessageStatus,
   RunFailureCode,
@@ -9,11 +10,14 @@ import {
   type QuestionDto,
 } from '@murr/contracts/daemon/chats';
 import { AvatarKind } from '@murr/contracts/server/agents';
+import { LinkProblem, NoPathReason, type LinkFailure } from '@murr/link/client';
 
-import { OfflineReason, type ChatAgent } from '../model/chats-source';
+import type { ChatAgent } from '../model/chats-source';
 
 import { MockChat } from './mock-chat';
 import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
+import { MockMemory } from './mock-memory';
+import { MockSkills } from './mock-skills';
 
 export const Scenario = {
   Normal: 'normal',
@@ -27,10 +31,14 @@ export const Scenario = {
   PermissionsTightened: 'permissions-tightened',
   FolderTaken: 'folder-taken',
   Parallel: 'parallel',
-  Offline: 'offline',
+  MachineOffline: 'machine-offline',
+  NoDirectPath: 'no-direct-path',
+  MachineOutdated: 'machine-outdated',
   ConnectionLost: 'connection-lost',
   RunFailed: 'run-failed',
   SendRejected: 'send-rejected',
+  MemoryChanged: 'memory-changed',
+  MemoryOutdated: 'memory-outdated',
   NoChats: 'no-chats',
   NoAgents: 'no-agents',
   Loading: 'loading',
@@ -44,20 +52,24 @@ export type ScenarioData = {
   /** What the scenario shows first. */
   open: { agentId: string; chatId: string } | null;
   start?: (daemon: MockDaemon) => void;
-  offlineReason?: OfflineReason;
-  /** The connection is there at first and breaks after this time. */
+  failure?: LinkFailure;
+  /** The link is there at first and breaks after this time. */
   offlineAfterMs?: number;
   rejectsMessages?: boolean;
+  memory?: MockMemory;
+  skills?: MockSkills;
   agentsLoading?: 'forever' | 'fails-once';
 };
 
 const MAIN_MACHINE = {
   id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a01',
   name: 'Рабочий ноутбук',
+  publicKey: '',
 };
 const SERVER_MACHINE = {
   id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a02',
   name: 'Домашний сервер',
+  publicKey: '',
 };
 
 const DEVELOPER: ChatAgent = {
@@ -128,7 +140,7 @@ const DEPLOY_APPROVAL: Pick<ApprovalDto, 'title' | 'description' | 'options'> =
   {
     title: 'pnpm --filter @shop/api db:migrate',
     description:
-      'Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
+      'Reason: Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
     options: [
       { id: 'reject', kind: ApprovalOptionKind.Reject, name: 'Запретить' },
       { id: 'once', kind: ApprovalOptionKind.Approve, name: 'Разрешить' },
@@ -317,7 +329,17 @@ const readChats = (): MockChat[] => {
   backups.setRunStatus(RunStatus.Completed);
   backups.markRead();
 
-  return [developer, editor, filters, payments, release, backups];
+  const icons = seedChat(DEVELOPER.id, 'Иконки для мобильной версии', {
+    minutesAgo: 4000,
+  });
+  icons.startRun();
+  icons.accountMessage('Собери иконки для мобильной версии.');
+  icons.agentMessage('Готово, все размеры лежат в public/icons.');
+  icons.setRunStatus(RunStatus.Completed);
+  icons.markRead();
+  icons.archive();
+
+  return [developer, editor, filters, payments, release, backups, icons];
 };
 
 const longChat = (): MockChat => {
@@ -350,6 +372,39 @@ const migrationChat = (minutesAgo = 4): MockChat => {
   return chat;
 };
 
+const MAIN_NOTES = `# Кратко
+
+- Отвечать по-русски и коротко, сначала вывод.
+- Перед коммитом запускать тесты и проверку типов.
+- Сборку смотреть в CI, локально она идёт 12 минут.
+
+# Темы
+
+- \`release-notes.md\` — как оформляем список изменений.
+- \`shop-database.md\` — миграции и копии базы магазина.
+`;
+
+const createMemory = (noteBeforeSave?: string): MockMemory => {
+  const agentId = DEVELOPER.id;
+  const main = { agentId, file: MAIN_MEMORY_FILE };
+  return new MockMemory(
+    [
+      { ...main, text: MAIN_NOTES },
+      {
+        agentId,
+        file: 'release-notes.md',
+        text: '- Сначала то, что заметит пользователь.\n- Номер задачи в скобках в конце строки.\n',
+      },
+      {
+        agentId,
+        file: 'shop-database.md',
+        text: '- Перед миграцией делаем копию.\n- Таблицу заказов меняем ночью.\n',
+      },
+    ],
+    noteBeforeSave ? { ...main, text: noteBeforeSave } : undefined,
+  );
+};
+
 /** The first chat is the one the scenario shows. */
 const withChat = (
   chat: MockChat,
@@ -359,6 +414,13 @@ const withChat = (
   chats: [chat, ...readChats()],
   open: { agentId: chat.agentId, chatId: chat.id },
   ...rest,
+});
+
+const unreachable = (failure: LinkFailure): ScenarioData => ({
+  agents: AGENTS,
+  chats: readChats(),
+  open: openMainChat(DEVELOPER),
+  failure,
 });
 
 const SCENARIOS: Record<Scenario, () => ScenarioData> = {
@@ -491,19 +553,21 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       },
     });
   },
-  [Scenario.Offline]: () => {
-    const chats = readChats();
-    return {
-      agents: AGENTS,
-      chats,
-      open: openMainChat(DEVELOPER),
-      offlineReason: OfflineReason.NetworkBlocked,
-    };
-  },
+  [Scenario.MachineOffline]: () =>
+    unreachable({ problem: LinkProblem.MachineOffline }),
+  [Scenario.NoDirectPath]: () =>
+    unreachable({
+      problem: LinkProblem.NoDirectPath,
+      reason: NoPathReason.DeviceNatStrict,
+      machineUdpPort: null,
+      isLocalNetworkDenied: false,
+    }),
+  [Scenario.MachineOutdated]: () =>
+    unreachable({ problem: LinkProblem.MachineOutdated }),
   [Scenario.ConnectionLost]: () => {
     const chat = migrationChat();
     return withChat(chat, {
-      offlineReason: OfflineReason.TimedOut,
+      failure: { problem: LinkProblem.ChannelLost },
       offlineAfterMs: 2500,
       start: (daemon) =>
         daemon.work(chat, [{ kind: 'think', ms: 12_000 }, ...STREAMED_WORK]),
@@ -527,6 +591,21 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       rejectsMessages: true,
     };
   },
+  [Scenario.MemoryChanged]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: openMainChat(DEVELOPER),
+    memory: createMemory(
+      `${MAIN_NOTES}- \`deploy.md\` — выкладка по вторникам и четвергам.\n`,
+    ),
+  }),
+  [Scenario.MemoryOutdated]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: openMainChat(DEVELOPER),
+    memory: undefined,
+    skills: undefined,
+  }),
   [Scenario.NoChats]: () => ({
     agents: AGENTS,
     chats: [],
@@ -549,5 +628,9 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
 
 export const createScenario = (scenario: Scenario): ScenarioData => {
   seededChats = 0;
-  return SCENARIOS[scenario]();
+  return {
+    memory: createMemory(),
+    skills: new MockSkills(DEVELOPER.id),
+    ...SCENARIOS[scenario](),
+  };
 };

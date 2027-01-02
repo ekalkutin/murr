@@ -1,9 +1,9 @@
 import React from 'react';
-import { Navigate, type RouteObject } from 'react-router';
+import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AgentsPage, EditAgentPage, NewAgentPage } from '../../pages/agents';
 import { AuthMode, AuthPage } from '../../pages/auth';
-import { ChatsPage } from '../../pages/chats';
+import { ChatsPage, ChatsProvider } from '../../pages/chats';
 import { ErrorPage } from '../../pages/error';
 import { MachinesPage } from '../../pages/machines';
 import {
@@ -12,28 +12,11 @@ import {
   SettingsPage,
 } from '../../pages/settings';
 import { Routes } from '../../shared/config';
-import { HAS_CHATS } from '../chats-availability';
 import { AppShell } from '../shell';
 
 import { AccountLayout } from './account-layout';
 import { GuestLayout } from './guest-layout';
 import { PageLoader } from './page-loader';
-
-const chatsRoutes: RouteObject[] = HAS_CHATS
-  ? [
-      {
-        // One page, so that open tabs and the connection survive a move.
-        Component: ChatsPage,
-        children: [
-          { path: Routes.Chats, element: null },
-          { path: Routes.AllChats, element: null },
-          { path: Routes.ChatInAllChats, element: null },
-          { path: Routes.NewChat, element: null },
-          { path: Routes.Chat, element: null },
-        ],
-      },
-    ]
-  : [];
 
 export const routes: RouteObject[] = [
   {
@@ -61,21 +44,51 @@ export const routes: RouteObject[] = [
           {
             Component: AppShell,
             children: [
-              ...chatsRoutes,
-              { path: Routes.Agents, Component: AgentsPage },
-              { path: Routes.NewAgent, Component: NewAgentPage },
-              { path: Routes.EditAgent, Component: EditAgentPage },
-              { path: Routes.Machines, Component: MachinesPage },
               {
-                path: Routes.Settings,
-                Component: SettingsPage,
+                // Links to machines outlast a move between pages.
+                element: (
+                  <ChatsProvider>
+                    <Outlet />
+                  </ChatsProvider>
+                ),
                 children: [
                   {
-                    index: true,
-                    element: <Navigate to={Routes.GeneralSettings} replace />,
+                    // One page, so that open tabs survive a move.
+                    Component: ChatsPage,
+                    children: [
+                      { path: Routes.Chats, element: null },
+                      { path: Routes.AllChats, element: null },
+                      { path: Routes.ChatInAllChats, element: null },
+                      { path: Routes.NewChat, element: null },
+                      { path: Routes.AgentMemory, element: null },
+                      { path: Routes.AgentSkills, element: null },
+                      { path: Routes.Chat, element: null },
+                    ],
                   },
-                  { path: Routes.GeneralSettings, Component: GeneralSettings },
-                  { path: Routes.AccountSettings, Component: AccountSettings },
+                  { path: Routes.Agents, Component: AgentsPage },
+                  { path: Routes.NewAgent, Component: NewAgentPage },
+                  { path: Routes.EditAgent, Component: EditAgentPage },
+                  { path: Routes.Machines, Component: MachinesPage },
+                  {
+                    path: Routes.Settings,
+                    Component: SettingsPage,
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <Navigate to={Routes.GeneralSettings} replace />
+                        ),
+                      },
+                      {
+                        path: Routes.GeneralSettings,
+                        Component: GeneralSettings,
+                      },
+                      {
+                        path: Routes.AccountSettings,
+                        Component: AccountSettings,
+                      },
+                    ],
+                  },
                 ],
               },
             ],

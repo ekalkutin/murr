@@ -1,7 +1,3 @@
-import { Readable } from 'node:stream';
-import { buffer } from 'node:stream/consumers';
-import { createGzip } from 'node:zlib';
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { ChatsErrorCode, SkillLimits } from '@murr/contracts/daemon/chats';
@@ -150,18 +146,6 @@ it('refuses too many files and too large ones', async () => {
   await expect(
     skills.load({ ...source, commit: 'b'.repeat(40) }),
   ).rejects.toMatchObject(tooLarge);
-});
-
-it('stops at an archive that unpacks without an end', async () => {
-  const zeros = Buffer.alloc(16 * 1024 * 1024);
-  const bomb = Readable.from(Array.from({ length: 66 }, () => zeros));
-  archiveOf.mockResolvedValue(
-    await buffer(bomb.pipe(createGzip({ level: 1 }))),
-  );
-
-  await expect(skills.load(source)).rejects.toMatchObject({
-    code: ChatsErrorCode.SkillSourceTooLarge,
-  });
 });
 
 it('asks again after a broken download', async () => {

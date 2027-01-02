@@ -19,12 +19,12 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { buildFeed } from '../model/chat-feed';
+import type { NewCommand } from '../model/connected-machines';
 import {
   initialMachineChats,
   machineChatsReducer,
   type MachineChats,
 } from '../model/machine-chats';
-import type { NewCommand } from '../model/use-chats';
 
 import { MockChat } from './mock-chat';
 import { MockDaemon, type Replies } from './mock-daemon';
@@ -263,6 +263,37 @@ describe('MockDaemon', () => {
       'going on',
       'reply to maybe',
     ]);
+  });
+
+  it('archives a chat without work and restores it with a message', async () => {
+    const chat = startedChat();
+    const client = connect([chat]);
+    const archive = async () => {
+      client.send({
+        command: ChatCommand.ArchiveChat,
+        data: { chatId: chat.id },
+      });
+      await vi.advanceTimersByTimeAsync(LONG_ENOUGH_MS);
+      return client.state.chats[chat.id]?.archivedAt;
+    };
+
+    expect(await archive()).toBeUndefined();
+    expect(rejection(client.events)).toEqual([
+      ChatsErrorCode.ChatNotArchivable,
+    ]);
+
+    chat.setRunStatus(RunStatus.Completed);
+    expect(await archive()).toBeDefined();
+
+    client.send({
+      command: ChatCommand.SendMessage,
+      data: {
+        chatId: chat.id,
+        message: { id: crypto.randomUUID(), text: 'again' },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(LONG_ENOUGH_MS);
+    expect(client.state.chats[chat.id]?.archivedAt).toBeUndefined();
   });
 
   it('continues an interrupted run with its undelivered messages', async () => {

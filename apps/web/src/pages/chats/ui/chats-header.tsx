@@ -9,15 +9,22 @@ import { useMessages } from '../../../shared/i18n';
 import { useMediaQuery } from '../../../shared/lib';
 import { AgentAvatar, AvatarMotion, PageHeader } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
-import { chatMark, chatOfAgent, sideChatsOfAgent } from '../model/chat-status';
+import {
+  archivedChatsOfAgent,
+  chatMark,
+  chatOfAgent,
+  sideChatsOfAgent,
+} from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import type { ChatSelection } from '../model/use-selection';
 
+import { AgentMenu } from './agent-menu';
 import { ChatMenu } from './chat-menu';
 import { ChatTabs } from './chat-tabs';
 import { MarkBadge } from './mark-badge';
+import { SECTION_ICONS } from './section-icons';
 import { TabShape } from './tab-shape';
 
 type Props = {
@@ -33,18 +40,23 @@ type Props = {
 export const ChatsHeader: React.FC<Props> = (props) => {
   const { agent, state, selection, title, actions } = props;
   const { openChats, onCloseChat } = props;
-  const { chatId } = selection;
+  const { chatId, section } = selection;
   const t = useMessages('chats');
   const navigate = useNavigate();
   const isWide = useMediaQuery(WIDE_SCREEN);
+  const SectionIcon = section && SECTION_ICONS[section];
   const isMain = chatId === agent.mainChatId;
   const main = chatOfAgent(state, agent, agent.mainChatId);
   const mainMark = main && !isMain ? chatMark(main) : null;
   const sideChats = sideChatsOfAgent(state, agent);
-  const openSideChats = (openChats.byAgent[agent.id]?.chatIds ?? []).flatMap(
+  const archived = archivedChatsOfAgent(state, agent);
+  const openIds = new Set(openChats.byAgent[agent.id]?.chatIds);
+  // Another window may have closed the tab of the chat that is open here.
+  if (chatId && !isMain) openIds.add(chatId);
+  const openSideChats = [...openIds].flatMap(
     (id) => chatOfAgent(state, agent, id) ?? [],
   );
-  const tabs = chatId ? openSideChats : [...openSideChats, null];
+  const tabs = chatId || section ? openSideChats : [...openSideChats, null];
   const shownIds = isWide
     ? openSideChats.map(({ id }) => id)
     : chatId
@@ -99,24 +111,35 @@ export const ChatsHeader: React.FC<Props> = (props) => {
             {mainMark && <MarkBadge mark={mainMark} />}
           </NavLink>
         </div>
-        {isWide && tabs.length > 0 && (
+        {isWide && (tabs.length > 0 || section) && (
           <ChatTabs
-            agentId={agent.id}
+            agent={agent}
+            state={state}
             tabs={tabs}
             openChatId={chatId}
+            openSection={section}
             onClose={closeTab}
           />
         )}
         {!isWide && !isMain && (
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
-            <ChatMenu
-              agentId={agent.id}
-              chats={sideChats}
-              shownIds={shownIds}
-              openChatId={chatId}
-              openTitle={title}
-            />
+            {SectionIcon ? (
+              <span className='flex items-center gap-1.5 px-2 text-sm'>
+                <SectionIcon aria-hidden className='size-3.5' />
+                {title}
+              </span>
+            ) : (
+              <ChatMenu
+                agent={agent}
+                state={state}
+                chats={sideChats}
+                archived={archived}
+                shownIds={shownIds}
+                openChatId={chatId}
+                openTitle={title}
+              />
+            )}
           </div>
         )}
         <Button
@@ -132,16 +155,21 @@ export const ChatsHeader: React.FC<Props> = (props) => {
         >
           <PlusIcon />
         </Button>
-        {(isWide || isMain) && sideChats.length > 0 && (
+        {(isWide || isMain) && sideChats.length + archived.length > 0 && (
           <ChatMenu
-            agentId={agent.id}
+            agent={agent}
+            state={state}
             chats={sideChats}
+            archived={archived}
             shownIds={shownIds}
             openChatId={chatId}
           />
         )}
       </div>
-      <div className='flex items-center'>{actions}</div>
+      <div className='flex items-center gap-1'>
+        {actions}
+        <AgentMenu agent={agent} />
+      </div>
     </PageHeader>
   );
 };

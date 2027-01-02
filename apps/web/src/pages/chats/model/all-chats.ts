@@ -4,7 +4,12 @@ import {
   type ChatDto,
 } from '@murr/contracts/daemon/chats';
 
-import { isActive, isUnread, sideChatsOfAgent } from './chat-status';
+import {
+  archivedChatsOfAgent,
+  isActive,
+  isUnread,
+  sideChatsOfAgent,
+} from './chat-status';
 import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 
@@ -13,6 +18,7 @@ export const ChatSection = {
   Working: 'working',
   Waiting: 'waiting',
   Rest: 'rest',
+  Archived: 'archived',
 } as const;
 export type ChatSection = (typeof ChatSection)[keyof typeof ChatSection];
 
@@ -33,8 +39,10 @@ export type ListedChat = {
   id: string;
   agent: ChatAgent;
   title: string;
+  /** For an archived chat, when it was archived. */
   updatedAt: string;
   status: ListedStatus;
+  isArchived: boolean;
 };
 
 const SECTION_OF: Record<ListedStatus, ChatSection> = {
@@ -67,7 +75,7 @@ const requestedChats = (
   { requests, chats }: MachineChats,
   agent: ChatAgent,
 ): ListedChat[] =>
-  Object.values(requests).flatMap(({ command, sentAt, rejection }) => {
+  Object.values(requests).flatMap(({ command, sentAt, rejection, isHeld }) => {
     if (command.command !== ChatCommand.CreateChat) return [];
     const { chatId, agentId, message } = command.data;
     if (agentId !== agent.id || chatId === agent.mainChatId || chats[chatId])
@@ -77,9 +85,18 @@ const requestedChats = (
       agent,
       title: message.text.trim(),
       updatedAt: sentAt,
-      status: rejection ? ListedStatus.NotSent : ListedStatus.NotStarted,
+      status:
+        rejection || isHeld ? ListedStatus.NotSent : ListedStatus.NotStarted,
+      isArchived: false,
     };
   });
+
+const listed = (chat: ChatDto, agent: ChatAgent) => ({
+  id: chat.id,
+  agent,
+  title: chat.title,
+  status: statusOf(chat),
+});
 
 /** Without main chats: the list of agents already shows them. Newest first. */
 export const allChats = (
@@ -93,15 +110,21 @@ export const allChats = (
       return [
         ...requestedChats(state, agent),
         ...sideChatsOfAgent(state, agent).map((chat) => ({
-          id: chat.id,
-          agent,
-          title: chat.title,
+          ...listed(chat, agent),
           updatedAt: chat.updatedAt,
-          status: statusOf(chat),
+          isArchived: false,
+        })),
+        ...archivedChatsOfAgent(state, agent).map((chat) => ({
+          ...listed(chat, agent),
+          updatedAt: chat.archivedAt!,
+          isArchived: true,
         })),
       ];
     })
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+const sectionOf = ({ status, isArchived }: ListedChat): ChatSection =>
+  isArchived ? ChatSection.Archived : SECTION_OF[status];
 
 export const chatSections = (
   chats: ListedChat[],
@@ -109,6 +132,6 @@ export const chatSections = (
   Object.values(ChatSection)
     .map((section) => ({
       section,
-      chats: chats.filter(({ status }) => SECTION_OF[status] === section),
+      chats: chats.filter((chat) => sectionOf(chat) === section),
     }))
     .filter((section) => section.chats.length > 0);

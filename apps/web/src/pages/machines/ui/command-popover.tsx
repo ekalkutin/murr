@@ -8,8 +8,7 @@ import {
 } from '@murr/ui/primitives/popover';
 
 import { useMessages } from '../../../shared/i18n';
-
-import { CommandBlock } from './command-block';
+import { CommandBlock } from '../../../shared/ui';
 
 type Props = {
   command: string;
@@ -27,7 +26,7 @@ export const CommandPopover: React.FC<Props> = (props) => {
       <PopoverTrigger render={trigger} />
       <PopoverContent align={align} className='w-80 max-w-[calc(100vw-2rem)]'>
         <PopoverTitle>{t('runOnMachine')}</PopoverTitle>
-        <CommandBlock command={command} />
+        <CommandBlock command={command} copyLabel={t('copy')} />
       </PopoverContent>
     </Popover>
   );

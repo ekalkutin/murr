@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link, useMatch } from 'react-router';
 
 import { NightScene } from '@murr/ui/brand';
@@ -9,57 +9,31 @@ import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
-import type { ChatAgent, ChatsSource } from '../model/chats-source';
+import { useChatsState } from '../model/use-chats';
 
 import { AllChatsHeader } from './all-chats-header';
 import { AllChatsSkeleton } from './all-chats-skeleton';
 import { ChatSkeleton } from './chat-skeleton';
-import { ChatsProvider } from './chats-provider';
 import { ChatsView } from './chats-view';
 import { ScreenState } from './screen-state';
 
 type Props = {
-  source: ChatsSource;
   headerActions?: React.ReactNode;
 };
 
 const SKELETON_ROWS = [1, 2, 3];
 
 export const ChatsLoader: React.FC<Props> = (props) => {
-  const { source, headerActions } = props;
+  const { headerActions } = props;
   const t = useMessages('chats');
   const isAllChats = useMatch(`${Routes.AllChats}/*`) !== null;
   const title = isAllChats ? t('allChats') : t('title');
-  const [agents, setAgents] = useState<ChatAgent[]>();
-  const [hasFailed, setHasFailed] = useState(false);
+  const { agents, hasFailed, retry } = useChatsState();
 
-  const [attempt, setAttempt] = useState(1);
-
-  useEffect(() => {
-    let isCurrent = true;
-    source.loadAgents().then(
-      (loaded) => isCurrent && setAgents(loaded),
-      () => isCurrent && setHasFailed(true),
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [source, attempt]);
-
-  const retry = () => {
-    setHasFailed(false);
-    setAttempt(attempt + 1);
-  };
-
-  if (agents?.length)
-    return (
-      <ChatsProvider source={source} agents={agents}>
-        <ChatsView headerActions={headerActions} />
-      </ChatsProvider>
-    );
+  if (agents?.length) return <ChatsView headerActions={headerActions} />;
 
   const renderState = () => {
-    if (hasFailed)
+    if (!agents && hasFailed)
       return (
         <ScreenState
           title={t('loadFailedTitle')}

@@ -28,6 +28,17 @@ export const isActive = ({ status }: RunDto): boolean =>
 export const isBroken = ({ status }: RunDto): boolean =>
   status === RunStatus.Failed || status === RunStatus.Interrupted;
 
+/** Lists and marks leave such a chat out, but it can still be opened. */
+export const isArchived = (chat: ChatDto): boolean =>
+  chat.archivedAt !== undefined;
+
+/** The daemon refuses to archive others, so that no work goes out of sight. */
+export const isArchivable = (
+  chat: ChatDto,
+  { mainChatId }: Pick<ChatAgent, 'mainChatId'>,
+): boolean =>
+  chat.id !== mainChatId && !isActive(chat.latestRun) && !chat.needsAnswer;
+
 export const isUnread = (chat: ChatDto): boolean =>
   chat.latestAgentMessagePosition > chat.readPosition;
 
@@ -46,21 +57,22 @@ export const chatsMark = (chats: ChatDto[]): ChatMark | null =>
 
 /** Nobody knows whether an agent works while its machine is out of reach. */
 export const agentMark = (
-  { isConnectionLost }: MachineChats,
+  { isLinkLost }: MachineChats,
   chats: ChatDto[],
 ): ChatMark | null =>
   mostUrgent(
     chats
       .map(chatMark)
-      .filter((mark) => !isConnectionLost || mark !== ChatMark.Working),
+      .filter((mark) => !isLinkLost || mark !== ChatMark.Working),
   );
 
+/** Without archived ones, the latest first. */
 export const chatsOfAgent = (
   { chats }: MachineChats,
   agentId: string,
 ): ChatDto[] =>
   Object.values(chats)
-    .filter((chat) => chat.agentId === agentId)
+    .filter((chat) => chat.agentId === agentId && !isArchived(chat))
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
 /** `undefined` also for a chat of another agent. */
@@ -71,7 +83,16 @@ export const chatOfAgent = (
 ): ChatDto | undefined =>
   chats[chatId]?.agentId === id ? chats[chatId] : undefined;
 
-/** All chats of the agent but the main one, the latest first. */
+/** The one archived last comes first. */
+export const archivedChatsOfAgent = (
+  { chats }: MachineChats,
+  { id }: ChatAgent,
+): ChatDto[] =>
+  Object.values(chats)
+    .filter((chat) => chat.agentId === id && isArchived(chat))
+    .toSorted((a, b) => b.archivedAt!.localeCompare(a.archivedAt!));
+
+/** All chats of the agent but the main one and archived ones, the latest first. */
 export const sideChatsOfAgent = (
   state: MachineChats,
   { id, mainChatId }: ChatAgent,
@@ -79,9 +100,12 @@ export const sideChatsOfAgent = (
   chatsOfAgent(state, id).filter((chat) => chat.id !== mainChatId);
 
 /** Other chats where the agent changes the same folder right now. */
-export const parallelChats = (state: MachineChats, chat: ChatDto): ChatDto[] =>
-  isActive(chat.latestRun)
-    ? chatsOfAgent(state, chat.agentId).filter(
-        ({ id, latestRun }) => id !== chat.id && isActive(latestRun),
-      )
-    : [];
+export const parallelChats = (
+  state: MachineChats,
+  agentId: string,
+  chatId: string | null,
+): ChatDto[] =>
+  chatsOfAgent(state, agentId).filter(
+    ({ id, latestRun }) =>
+      id !== chatId && latestRun.status === RunStatus.Running,
+  );

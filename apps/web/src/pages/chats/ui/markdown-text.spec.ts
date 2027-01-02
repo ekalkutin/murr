@@ -1,11 +1,12 @@
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { MarkdownText } from './markdown-text';
+import { parseMarkdown } from '../lib/parse-markdown';
+
+import { renderMarkdown } from './markdown-text';
 
 const render = (markdown: string) =>
-  renderToStaticMarkup(createElement(MarkdownText, null, markdown));
+  renderToStaticMarkup(renderMarkdown(parseMarkdown(markdown)));
 
 describe('MarkdownText', () => {
   it('links only to web pages and mail', () => {
@@ -34,7 +35,7 @@ describe('MarkdownText', () => {
   });
 });
 
-/** In the page `RenderBoundary` catches the error and shows plain text. */
+/** The page shows such a text as it is. */
 const isRefused = (markdown: string) => {
   try {
     render(markdown);

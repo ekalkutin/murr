@@ -9,6 +9,8 @@ export const ChatsErrorCode = {
   IdTaken: 'ID_TAKEN',
   AgentNotFound: 'AGENT_NOT_FOUND',
   ChatNotFound: 'CHAT_NOT_FOUND',
+  /** It is the main chat, or the agent works in it or waits for an answer. */
+  ChatNotArchivable: 'CHAT_NOT_ARCHIVABLE',
   MessageNotFound: 'MESSAGE_NOT_FOUND',
   /** Its run or delivery is not what the user saw: another client may have sent it again. */
   MessageDeliveryChanged: 'MESSAGE_DELIVERY_CHANGED',

@@ -16,12 +16,12 @@ import {
 import { Button } from '@murr/ui/primitives/button';
 
 import { useMessages } from '../../../shared/i18n';
-import { useSignOutEverywhereMutation } from '../../../shared/session';
+import { useSignOut } from '../../../shared/session';
 
 import { SettingRow } from './setting-row';
 
 export const SignOutEverywhere: React.FC = () => {
-  const [signOut, { isError, isLoading }] = useSignOutEverywhereMutation();
+  const { signOutEverywhere, hasFailedEverywhere, isLoading } = useSignOut();
   const t = useMessages('settingsPage');
 
   return (
@@ -43,7 +43,7 @@ export const SignOutEverywhere: React.FC = () => {
               {t('signOutEverywhereDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {isError && (
+          {hasFailedEverywhere && (
             <Notice variant='destructive'>{t('signOutFailed')}</Notice>
           )}
           <AlertDialogFooter>
@@ -54,7 +54,7 @@ export const SignOutEverywhere: React.FC = () => {
               size='lg'
               variant='destructive'
               disabled={isLoading}
-              onClick={() => void signOut()}
+              onClick={signOutEverywhere}
             >
               {t('signOutEverywhere')}
             </Button>

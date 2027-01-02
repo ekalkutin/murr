@@ -49,6 +49,7 @@ const LASTING: ReadonlySet<LinkProblem> = new Set([
   LinkProblem.MachineNotVerified,
   LinkProblem.DeviceRefused,
   LinkProblem.BrowserUnsupported,
+  LinkProblem.BrowserOutdated,
 ]);
 
 export const retryDelayMs = (

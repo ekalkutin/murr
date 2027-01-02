@@ -96,6 +96,9 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE chat ADD COLUMN instructions_hash TEXT;
   `,
   `
+  ALTER TABLE chat ADD COLUMN archived_at TEXT;
+  `,
+  `
   -- Какую память агента сессия уже получила. Сам текст в базу не попадает.
   ALTER TABLE chat ADD COLUMN memory_hash TEXT;
   `,

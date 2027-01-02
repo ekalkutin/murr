@@ -59,6 +59,18 @@ export const ChatCommand = {
    */
   MarkRead: 'mark-read',
   /**
+   * Takes a chat out of the way, nothing is deleted. Rejected for the main chat
+   * and while the agent works in the chat or waits for an answer. Accepted for an
+   * archived chat too.
+   */
+  ArchiveChat: 'archive-chat',
+  /**
+   * Accepted for a chat that is not archived too. Anything new in an archived chat
+   * restores it without this command: a message, a continued run, late work of the
+   * agent.
+   */
+  RestoreChat: 'restore-chat',
+  /**
    * The memory of an agent is files on its machine. These commands work also
    * before the first chat with the agent, and what they carry is not saved with
    * the chats. `list-memory` is answered with `memory-listed`.
@@ -225,6 +237,12 @@ export const markReadSchema = z.object({
 });
 export type MarkReadDto = z.infer<typeof markReadSchema>;
 
+export const archiveChatSchema = z.object({ chatId: z.uuid() });
+export type ArchiveChatDto = z.infer<typeof archiveChatSchema>;
+
+export const restoreChatSchema = z.object({ chatId: z.uuid() });
+export type RestoreChatDto = z.infer<typeof restoreChatSchema>;
+
 export const listMemorySchema = z.object({ agentId: z.uuid() });
 export type ListMemoryDto = z.infer<typeof listMemorySchema>;
 
@@ -357,6 +375,14 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.MarkRead),
     data: markReadSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ArchiveChat),
+    data: archiveChatSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RestoreChat),
+    data: restoreChatSchema,
   }),
   commandIdSchema.extend({
     command: z.literal(ChatCommand.ListMemory),

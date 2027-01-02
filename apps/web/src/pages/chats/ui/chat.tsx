@@ -7,17 +7,19 @@ import {
   ChatItemKind,
   QuestionFormStatus,
 } from '@murr/contracts/daemon/chats';
+import { LinkStatus } from '@murr/link/client';
 import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { AgentAvatar, AvatarMotion } from '../../../shared/ui';
 import { agentColorStyle } from '../lib/agent-color';
+import { DraftKind, draftName } from '../model/chat-drafts';
 import { buildFeed } from '../model/chat-feed';
 import { isRequested } from '../model/chat-requests';
-import { chatOfAgent, isActive } from '../model/chat-status';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
-import type { MachineChats } from '../model/machine-chats';
+import { chatOfAgent, isActive, isArchived } from '../model/chat-status';
+import type { ChatAgent } from '../model/chats-source';
+import { isOnline, type MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
 import { useLatestItems } from '../model/use-latest-items';
 
@@ -41,30 +43,23 @@ export const Chat: React.FC<Props> = (props) => {
   const t = useMessages('chats');
   const navigate = useNavigate();
   const { send, reconnect } = useChats();
-  const { connection } = state;
+  const { link } = state;
   const chat = chatId ? chatOfAgent(state, agent, chatId) : undefined;
   const feed = useMemo(
     () => (chatId ? buildFeed(state, agent.id, chatId) : []),
     [state, agent.id, chatId],
   );
-  const isOnline = connection.status === ConnectionStatus.Online;
   // The main chat is always there, even before its first message.
   const isNew =
     !chatId || (chatId === agent.mainChatId && !chat && !feed.length);
 
   useLatestItems(state, machine.id, chat);
 
-  if (state.isUnsupported)
-    return (
-      <ScreenState title={t('unsupportedTitle')}>
-        {t('unsupportedText', { machine: machine.name })}
-      </ScreenState>
-    );
   if (!state.isLoaded)
-    return connection.status === ConnectionStatus.Offline ? (
+    return link.status === LinkStatus.Offline ? (
       <OfflineState
         machineName={machine.name}
-        reason={connection.reason}
+        failure={link.failure}
         onRetry={() => reconnect(machine.id)}
       />
     ) : (
@@ -162,18 +157,19 @@ export const Chat: React.FC<Props> = (props) => {
           machine={machine}
           state={state}
           chatId={chatId}
-          chat={chat}
         />
         <div className='relative'>
           <Composer
-            draftKey={chatId ?? agent.id}
+            draftName={draftName(DraftKind.Message, agent.id, chatId)}
             placeholder={
-              asksQuestions
-                ? t('messageInstead')
-                : t('messageTo', { name: agent.name })
+              chat && isArchived(chat)
+                ? t('messageRestores')
+                : asksQuestions
+                  ? t('messageInstead')
+                  : t('messageTo', { name: agent.name })
             }
             // Until the daemon has the chat, a second message has nowhere to go.
-            isOnline={isOnline && (isNew || !!chat)}
+            isOnline={isOnline(state) && (isNew || !!chat)}
             onSend={sendMessage}
             isStopping={
               !!chatId && isRequested(state, chatId, ChatCommand.StopRun)

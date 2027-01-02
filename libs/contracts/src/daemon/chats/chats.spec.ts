@@ -173,6 +173,12 @@ describe('commands', () => {
     expect(chatCommandSchema.safeParse(command).success).toBe(false);
   });
 
+  it.each(['archive-chat', 'restore-chat'])('accepts %s', (command) => {
+    const archive = { id, command, data: { chatId: id } };
+
+    expect(chatCommandSchema.parse(archive)).toEqual(archive);
+  });
+
   it.each([
     'memory.md',
     'Notes.md',
@@ -226,6 +232,7 @@ describe('events', () => {
       },
     ],
     ['chat-changed', { seq: 1, chat }],
+    ['chat-changed', { seq: 1, chat: { ...chat, archivedAt: date } }],
     ['chat-deleted', { seq: 1, chatId: id }],
     ['run-changed', { seq: 1, run }],
     ['item-changed', { seq: 1, item: action }],

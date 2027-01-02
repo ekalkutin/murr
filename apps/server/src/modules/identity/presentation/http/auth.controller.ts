@@ -92,8 +92,8 @@ export class AuthController {
       address: request.ip ?? '',
       name: clientNameOf(request),
       lastSignIn: await this.knownBrowser.read(request),
+      current: await this.browserSession.find(request),
     });
-    await this.endPrevious(request);
     await this.browserSession.start(response, {
       accountId: new AccountId(account.id),
       sessionId,
@@ -160,15 +160,12 @@ export class AuthController {
     newSessionId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const freshSessionId = await this.disownNewDeviceUseCase.execute(
+    await this.disownNewDeviceUseCase.execute(
       accountId,
       sessionId,
       new SessionId(newSessionId),
     );
-    await this.browserSession.start(response, {
-      accountId,
-      sessionId: freshSessionId,
-    });
+    this.sessionCookie.clear(response);
   }
 
   /** Иначе прежняя cookie этого браузера работала бы до конца срока. */

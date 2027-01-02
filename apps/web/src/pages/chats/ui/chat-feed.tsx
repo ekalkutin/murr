@@ -1,6 +1,6 @@
 import { ArrowDownIcon } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import {
   ActionStatus,
@@ -21,13 +21,14 @@ import {
 
 import { useMessages } from '../../../shared/i18n';
 import { isWriting, type FeedEntry } from '../model/chat-feed';
-import { isRequested } from '../model/chat-requests';
+import { isRequested, rejectedActions } from '../model/chat-requests';
 import { isActive, isUnread } from '../model/chat-status';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
-import type { MachineChats } from '../model/machine-chats';
+import type { ChatAgent } from '../model/chats-source';
+import { isOnline, type MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
 
 import { ActivityRow } from './activity-row';
+import { AnswerJump } from './answer-jump';
 import { ChatEntry } from './chat-entry';
 
 type Props = {
@@ -61,12 +62,12 @@ const Feed: React.FC<Props> = (props) => {
   const { send } = useChats();
   const { end: hasMoreBelow } = useMessageScrollerScrollable();
   const isVisible = useIsPageVisible();
-  const isOnline = state.connection.status === ConnectionStatus.Online;
+  const isLinked = isOnline(state);
   const history = state.histories[chatId];
   const latestPosition = chat?.latestAgentMessagePosition ?? 0;
   const isSeen =
     isVisible &&
-    isOnline &&
+    isLinked &&
     !!history &&
     !hasMoreBelow &&
     !!chat &&
@@ -80,15 +81,35 @@ const Feed: React.FC<Props> = (props) => {
       });
   }, [isSeen, latestPosition, chatId, machineId, send]);
 
-  const loadEarlier = () =>
-    send(machineId, {
-      command: ChatCommand.LoadItems,
-      data: { chatId, beforePosition: history?.firstPosition ?? null },
-    });
+  const firstPosition = history?.firstPosition ?? null;
+  const loadEarlier = useCallback(
+    () =>
+      send(machineId, {
+        command: ChatCommand.LoadItems,
+        data: { chatId, beforePosition: firstPosition },
+      }),
+    [send, machineId, chatId, firstPosition],
+  );
+
+  // What waits for the user may be far above, before many background steps.
+  const answerPosition = chat?.needsAnswerPosition ?? null;
+  const isAnswerAbove =
+    !!history?.hasMore &&
+    answerPosition !== null &&
+    firstPosition !== null &&
+    answerPosition < firstPosition;
+  const loadsToAnswer =
+    isLinked &&
+    isAnswerAbove &&
+    !isRequested(state, chatId, ChatCommand.LoadItems) &&
+    !rejectedActions(state, chatId).length;
+  useEffect(() => {
+    if (loadsToAnswer) loadEarlier();
+  }, [loadsToAnswer, loadEarlier]);
 
   const run = chat?.latestRun;
   const isWaiting = run?.status === RunStatus.Waiting;
-  const isBusy = isOnline && !!run && isActive(run) && !isWriting(feed);
+  const isBusy = isLinked && !!run && isActive(run) && !isWriting(feed);
 
   return (
     <MessageScroller>
@@ -100,7 +121,7 @@ const Feed: React.FC<Props> = (props) => {
               size='sm'
               className='mx-auto mb-2 rounded-full text-muted-foreground'
               disabled={
-                !isOnline || isRequested(state, chatId, ChatCommand.LoadItems)
+                !isLinked || isRequested(state, chatId, ChatCommand.LoadItems)
               }
               onClick={loadEarlier}
             >
@@ -115,6 +136,7 @@ const Feed: React.FC<Props> = (props) => {
             >
               <ChatEntry
                 entry={entry}
+                agentId={agent.id}
                 machineId={machineId}
                 state={state}
                 chatId={chatId}
@@ -139,6 +161,9 @@ const Feed: React.FC<Props> = (props) => {
           )}
         </MessageScrollerContent>
       </MessageScrollerViewport>
+      {answerPosition !== null && (
+        <AnswerJump feed={feed} position={answerPosition} />
+      )}
       <MessageScrollerButton
         className='rounded-full'
         aria-label={t('toLatest')}

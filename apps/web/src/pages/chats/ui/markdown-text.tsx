@@ -1,17 +1,14 @@
+import type { Root } from 'hast';
+import { toJsxRuntime, type Components } from 'hast-util-to-jsx-runtime';
 import React, { createContext, useContext } from 'react';
-import Markdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 
 import { CodeBlock, CodeBlockContent } from '@murr/ui/primitives/code-block';
 
-import {
-  limitContainerDepth,
-  limitTableCells,
-  limitTreeDepth,
-} from '../lib/markdown-limits';
 import { isSafeUrl } from '../lib/safe-url';
 
 import { RenderBoundary } from './render-boundary';
+import { useMarkdown } from './use-markdown';
 
 type Props = {
   children: string;
@@ -21,9 +18,6 @@ type LinkProps = {
   href?: string;
   children?: React.ReactNode;
 };
-
-const REMARK_PLUGINS = [remarkGfm, limitContainerDepth, limitTableCells];
-const REHYPE_PLUGINS = [limitTreeDepth];
 
 const InsideLink = createContext(false);
 
@@ -57,30 +51,24 @@ const COMPONENTS: Components = {
   ),
 };
 
-/** `SafeLink` checks addresses and still needs the original for its text. */
-const keepUrl = (url: string): string => url;
+export const renderMarkdown = (tree: Root): React.ReactNode =>
+  toJsxRuntime(tree, {
+    Fragment,
+    jsx,
+    jsxs,
+    components: COMPONENTS,
+    ignoreInvalidStyle: true,
+  });
 
-/**
- * The only place that knows how Markdown is parsed.
- * The limits throw, and then the message is shown as plain text.
- */
 export const MarkdownText: React.FC<Props> = React.memo((props) => {
   const { children } = props;
+  const tree = useMarkdown(children);
+  const plain = <p className='whitespace-pre-wrap'>{children}</p>;
 
+  if (!tree) return plain;
   return (
-    <RenderBoundary
-      fallback={<p className='whitespace-pre-wrap'>{children}</p>}
-    >
-      <div className='chat-markdown'>
-        <Markdown
-          remarkPlugins={REMARK_PLUGINS}
-          rehypePlugins={REHYPE_PLUGINS}
-          components={COMPONENTS}
-          urlTransform={keepUrl}
-        >
-          {children}
-        </Markdown>
-      </div>
+    <RenderBoundary fallback={plain}>
+      <div className='chat-markdown'>{renderMarkdown(tree)}</div>
     </RenderBoundary>
   );
 });
