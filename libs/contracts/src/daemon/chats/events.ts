@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { chatsCursorSchema } from './commands.ts';
 import { receivedChatItemSchema } from './dto/chat-item.dto.ts';
 import { chatSchema } from './dto/chat.dto.ts';
+import {
+  McpCheckResult,
+  mcpServerSchema,
+  mcpToolSchema,
+} from './dto/mcp-server.dto.ts';
 import { memoryFileInfoSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { runSchema } from './dto/run.dto.ts';
 import { ChatsErrorCode } from './errors.ts';
@@ -33,6 +38,16 @@ export const ChatEvent = {
   MemoryListed: 'memory-listed',
   MemoryLoaded: 'memory-loaded',
   MemorySaved: 'memory-saved',
+  McpServersListed: 'mcp-servers-listed',
+  /**
+   * Comes to every client by itself when a server was changed, also by another
+   * device, or a service has ended a sign-in. Has all servers.
+   */
+  McpServersChanged: 'mcp-servers-changed',
+  McpServerUpdated: 'mcp-server-updated',
+  McpServerRemoved: 'mcp-server-removed',
+  McpServerChecked: 'mcp-server-checked',
+  McpSignInStarted: 'mcp-sign-in-started',
 } as const;
 export type ChatEvent = (typeof ChatEvent)[keyof typeof ChatEvent];
 
@@ -99,6 +114,28 @@ export const memorySavedSchema = z.object({
 });
 export type MemorySavedDto = z.infer<typeof memorySavedSchema>;
 
+/** In the order they were added. */
+const mcpServersSchema = z.array(mcpServerSchema);
+
+export const mcpServerCheckedSchema = z.object({
+  commandId: z.uuid(),
+  result: z.enum(McpCheckResult),
+  /** Empty unless it works. */
+  tools: z.array(mcpToolSchema),
+  /**
+   * What the program or the server said when it failed, in its own words. Known
+   * keys are hidden, and it may be long.
+   */
+  details: z.string().nullable(),
+});
+export type McpServerCheckedDto = z.infer<typeof mcpServerCheckedSchema>;
+
+export const mcpSignInStartedSchema = z.object({
+  commandId: z.uuid(),
+  /** Of the service, to be opened in the same tab. Always HTTPS or the server itself. */
+  url: z.url({ protocol: /^https?$/ }),
+});
+
 export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.ProtocolUnsupported),
@@ -151,6 +188,30 @@ export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.MemorySaved),
     data: memorySavedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpServersListed),
+    data: z.object({ commandId: z.uuid(), servers: mcpServersSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpServersChanged),
+    data: z.object({ servers: mcpServersSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpServerUpdated),
+    data: z.object({ commandId: z.uuid(), server: mcpServerSchema }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpServerRemoved),
+    data: z.object({ commandId: z.uuid() }),
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpServerChecked),
+    data: mcpServerCheckedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.McpSignInStarted),
+    data: mcpSignInStartedSchema,
   }),
 ]);
 export type ChatEventDto = z.infer<typeof chatEventSchema>;

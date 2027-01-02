@@ -121,6 +121,14 @@ export class ConnectClientUseCase {
           return null;
         case ChatCommand.LoadItems:
           return this.loadItems(command.id, command.data, send);
+        case ChatCommand.ListMcpServers:
+        case ChatCommand.SaveMcpServer:
+        case ChatCommand.RemoveMcpServer:
+        case ChatCommand.CheckMcpServer:
+        case ChatCommand.StartMcpSignIn:
+        case ChatCommand.FinishMcpSignIn:
+        case ChatCommand.SignOutMcpServer:
+          return ChatsErrorCode.InvalidCommand;
         default:
           return this.executeCommand.execute(command, input);
       }

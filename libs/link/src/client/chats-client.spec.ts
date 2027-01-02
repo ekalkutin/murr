@@ -212,3 +212,16 @@ it('does not save the memory again once the machine has saved it', async () => {
   expect(received[0]!.data).toMatchObject({ cursor: { seq: 5 } });
   client.stop();
 });
+
+it('keeps its place in the chats when the MCP servers have changed', async () => {
+  const { client, received, accept, answer, reconnect } = createClient();
+  client.start();
+  await wait();
+  await answer(snapshot(5));
+  await accept(received[0]!.id);
+  await answer({ event: ChatEvent.McpServersChanged, data: { servers: [] } });
+  await reconnect();
+
+  expect(received[0]!.data).toMatchObject({ cursor: { seq: 5 } });
+  client.stop();
+});

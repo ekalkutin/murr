@@ -49,6 +49,16 @@ export type ChangingCommandDto = Exclude<
   ChatCommandDto,
   | MemoryCommandDto
   | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
+  | {
+      command:
+        | typeof ChatCommand.ListMcpServers
+        | typeof ChatCommand.SaveMcpServer
+        | typeof ChatCommand.RemoveMcpServer
+        | typeof ChatCommand.CheckMcpServer
+        | typeof ChatCommand.StartMcpSignIn
+        | typeof ChatCommand.FinishMcpSignIn
+        | typeof ChatCommand.SignOutMcpServer;
+    }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */

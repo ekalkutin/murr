@@ -194,6 +194,12 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
     case ChatEvent.MemoryListed:
     case ChatEvent.MemoryLoaded:
     case ChatEvent.MemorySaved:
+    case ChatEvent.McpServersListed:
+    case ChatEvent.McpServerUpdated:
+    case ChatEvent.McpServerRemoved:
+    case ChatEvent.McpServerChecked:
+    case ChatEvent.McpSignInStarted:
+    case ChatEvent.McpServersChanged:
       return state;
   }
 };

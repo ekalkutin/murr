@@ -12,6 +12,13 @@ const chatIdOf = (
     case ChatCommand.ListMemory:
     case ChatCommand.LoadMemory:
     case ChatCommand.SaveMemory:
+    case ChatCommand.ListMcpServers:
+    case ChatCommand.SaveMcpServer:
+    case ChatCommand.RemoveMcpServer:
+    case ChatCommand.CheckMcpServer:
+    case ChatCommand.StartMcpSignIn:
+    case ChatCommand.FinishMcpSignIn:
+    case ChatCommand.SignOutMcpServer:
       return null;
     case ChatCommand.StopRun:
     case ChatCommand.ContinueRun: {

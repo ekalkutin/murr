@@ -164,6 +164,13 @@ export class MockDaemon {
       case ChatCommand.ListMemory:
       case ChatCommand.LoadMemory:
       case ChatCommand.SaveMemory:
+      case ChatCommand.ListMcpServers:
+      case ChatCommand.SaveMcpServer:
+      case ChatCommand.RemoveMcpServer:
+      case ChatCommand.CheckMcpServer:
+      case ChatCommand.StartMcpSignIn:
+      case ChatCommand.FinishMcpSignIn:
+      case ChatCommand.SignOutMcpServer:
         throw new Rejection(ChatsErrorCode.InvalidCommand);
     }
   }
