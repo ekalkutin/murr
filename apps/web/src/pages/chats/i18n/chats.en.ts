@@ -122,7 +122,7 @@ export default {
   approvalMcpUrl: 'Open a link of an MCP server',
   approvalPlan: 'Start on the plan',
   approvalTool: 'Use a tool',
-  approvalReason: 'Reason: {{reason}}',
+  approvalReason: 'The agent explains: {{reason}}',
   approveForTurn: 'Allow this time',
   approveWithReview: 'Allow with review',
   rejectAndContinue: 'Continue without it',

@@ -123,7 +123,7 @@ export default {
   approvalMcpUrl: 'Открыть ссылку сервера MCP',
   approvalPlan: 'Приступить к плану',
   approvalTool: 'Использовать инструмент',
-  approvalReason: 'Причина: {{reason}}',
+  approvalReason: 'Агент поясняет: {{reason}}',
   approveForTurn: 'Разрешить на этот раз',
   approveWithReview: 'Разрешить с проверкой',
   rejectAndContinue: 'Продолжить без этого',
