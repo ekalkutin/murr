@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import {
   LINK_PROTOCOL_VERSION,
@@ -9,6 +9,7 @@ import {
 
 import {
   admitDevice,
+  canVerifyMachine,
   deviceIdOf,
   proveDevice,
   VerificationFailed,
@@ -205,4 +206,14 @@ it.each([
 it('makes the id from the key', async () => {
   expect(device.id).toBe(await deviceIdOf(device.publicKey));
   expect(device.id).toMatch(/^[\w-]{43}$/);
+});
+
+it('knows whether this browser can verify a machine', async () => {
+  expect(await canVerifyMachine()).toBe(true);
+
+  const generateKey = vi.spyOn(crypto.subtle, 'generateKey');
+  generateKey.mockRejectedValueOnce(
+    new DOMException('Unrecognized name', 'NotSupportedError'),
+  );
+  expect(await canVerifyMachine()).toBe(false);
 });

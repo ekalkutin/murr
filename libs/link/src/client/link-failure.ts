@@ -30,7 +30,10 @@ export const LinkProblem = {
   /** Somebody else answers in place of the machine. Never ignore it. */
   MachineNotVerified: 'machine-not-verified',
   DeviceRefused: 'device-refused',
+  /** It has no WebRTC, or the page has come without HTTPS. */
   BrowserUnsupported: 'browser-unsupported',
+  /** It cannot check the signature of a machine. */
+  BrowserOutdated: 'browser-outdated',
 } as const;
 export type LinkProblem = (typeof LinkProblem)[keyof typeof LinkProblem];
 

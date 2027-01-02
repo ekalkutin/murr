@@ -1,6 +1,6 @@
 import { MessageCircleQuestionMarkIcon } from 'lucide-react';
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   ChatsLimits,
@@ -24,12 +24,15 @@ import {
 } from '@murr/ui/primitives/questionnaire';
 
 import { useMessages } from '../../../shared/i18n';
+import { useAnswersDraft } from '../model/answers-draft';
 import { readAnswers } from '../model/question-answers';
 
 import { RequestCard, RequestRecord } from './request-card';
 
 type Props = {
   form: QuestionFormDto;
+  /** Where the device keeps the answers until they are sent. */
+  draftName: string;
   isDisabled: boolean;
   /** `null` skips all the questions. */
   onAnswer: (answers: QuestionAnswerDto[] | null) => void;
@@ -38,10 +41,12 @@ type Props = {
 const QUIET_BUTTON = 'rounded-full text-muted-foreground';
 
 export const QuestionCard: React.FC<Props> = (props) => {
-  const { form, isDisabled, onAnswer } = props;
+  const { form, draftName, isDisabled, onAnswer } = props;
   const { questions } = form;
   const t = useMessages('chats');
-  const [openId, setOpenId] = useState(questions[0]!.id);
+  const { restored, save, drop } = useAnswersDraft(draftName, form);
+  const [openId, setOpenId] = useState(restored.openId);
+  const formRef = useRef<HTMLFormElement>(null);
 
   if (form.status === QuestionFormStatus.Answered)
     return (
@@ -83,16 +88,26 @@ export const QuestionCard: React.FC<Props> = (props) => {
       />
     );
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    onAnswer(readAnswers(questions, new FormData(event.currentTarget)));
+  const read = () => readAnswers(questions, new FormData(formRef.current!));
+  const open = (questionId: string) => {
+    setOpenId(questionId);
+    save(questionId, read());
   };
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    onAnswer(read());
+    drop();
+  };
+  const restoredAnswer = (questionId: string) =>
+    restored.answers.find((answer) => answer.questionId === questionId);
 
   return (
     <RequestCard icon={MessageCircleQuestionMarkIcon}>
       <Questionnaire
+        ref={formRef}
         item={openId}
-        onItemChange={setOpenId}
+        onItemChange={open}
+        onChange={() => save(openId, read())}
         items={questions.map(({ id, options }) => ({
           name: id,
           choices: options.map(({ label }) => ({ value: label })),
@@ -126,6 +141,9 @@ export const QuestionCard: React.FC<Props> = (props) => {
                   <QuestionnaireChoice
                     key={label}
                     value={label}
+                    defaultChecked={restoredAnswer(
+                      question.id,
+                    )?.selected.includes(label)}
                     className='min-h-9 rounded-md border-transparent! bg-transparent! px-2 py-2 hover:bg-accent! data-checked:bg-accent! pointer-coarse:min-h-11 [&_[data-slot=questionnaire-choice-indicator]]:border-dim-foreground'
                   >
                     {label}
@@ -143,6 +161,7 @@ export const QuestionCard: React.FC<Props> = (props) => {
                 aria-label={t('ownAnswer')}
                 placeholder={t('ownAnswer')}
                 maxLength={ChatsLimits.answerMaxLength}
+                defaultValue={restoredAnswer(question.id)?.text ?? undefined}
               />
             )}
           </QuestionnaireItem>

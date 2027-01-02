@@ -5,6 +5,9 @@ const MAX_TREE_DEPTH = 100;
 /** Short rows are filled up to the header, so a small text can be a huge table. */
 const MAX_TABLE_CELLS = 10_000;
 
+/** More elements would freeze the page even when they are parsed elsewhere. */
+const MAX_TREE_SIZE = 40_000;
+
 const CONTAINER_MARKS = '>-*+[0123456789';
 
 /** What the parser records on every line for each quote, list and footnote. */
@@ -86,5 +89,14 @@ export const limitTreeDepth = () => (tree: TreeNode) => {
   for (let depth = 0; level.length > 0; depth++) {
     if (depth > MAX_TREE_DEPTH) throw new Error('The Markdown is too deep');
     level = level.flatMap(({ children = [] }) => children);
+  }
+};
+
+export const limitTreeSize = () => (tree: TreeNode) => {
+  let size = 0;
+  const nodes = [tree];
+  for (let node = nodes.pop(); node; node = nodes.pop()) {
+    if (++size > MAX_TREE_SIZE) throw new Error('The Markdown is too large');
+    for (const child of node.children ?? []) nodes.push(child);
   }
 };

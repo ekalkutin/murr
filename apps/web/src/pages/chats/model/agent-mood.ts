@@ -17,7 +17,7 @@ export const agentMood = (
   state: MachineChats,
   chats: ChatDto[],
 ): AvatarMood => {
-  if (state.isConnectionLost) return AvatarMood.Asleep;
+  if (state.isLinkLost) return AvatarMood.Asleep;
   const mark = agentMark(state, chats);
   return mark ? MOOD_OF[mark] : AvatarMood.Idle;
 };

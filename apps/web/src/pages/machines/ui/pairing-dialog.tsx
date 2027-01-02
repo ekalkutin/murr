@@ -15,11 +15,10 @@ import {
 import { Spinner } from '@murr/ui/primitives/spinner';
 
 import { useMessages } from '../../../shared/i18n';
+import { CommandBlock } from '../../../shared/ui';
 import { installCommand } from '../lib/install-command';
 import { START_COMMAND } from '../lib/murr-commands';
 import type { Pairing } from '../model/use-pairing';
-
-import { CommandBlock } from './command-block';
 
 type Props = {
   pairing: Pairing;
@@ -47,7 +46,7 @@ const CodeStep: React.FC<Props> = (props) => {
 
   return (
     <React.Fragment>
-      <CommandBlock command={installCommand(code)} />
+      <CommandBlock command={installCommand(code)} copyLabel={t('copy')} />
       <p
         role='status'
         className='flex items-center gap-2 text-muted-foreground'
@@ -82,7 +81,9 @@ export const PairingDialog: React.FC<Props> = (props) => {
           <DialogDescription>{description()}</DialogDescription>
         </DialogHeader>
         {!pairedMachine && <CodeStep pairing={pairing} />}
-        {pairedMachine && !isOnline && <CommandBlock command={START_COMMAND} />}
+        {pairedMachine && !isOnline && (
+          <CommandBlock command={START_COMMAND} copyLabel={t('copy')} />
+        )}
         <DialogFooter>
           <DialogClose
             render={

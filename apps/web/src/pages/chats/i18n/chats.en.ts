@@ -66,9 +66,6 @@ export default {
   noMachineTitle: 'The agent has no machine',
   noMachineText: 'Choose a runtime in its settings to start a chat.',
   openSettings: 'Open its settings',
-  unsupportedTitle: 'Murr on the machine needs an update',
-  unsupportedText:
-    'The program on “{{machine}}” speaks another version of the protocol. Run “murr update” there.',
 
   agentOffline: 'no connection',
   markNeedsAnswer: 'Waits for your answer',
@@ -80,6 +77,7 @@ export default {
   ready: '{{name}} is ready',
   feed: 'Messages',
   loadEarlier: 'Load earlier messages',
+  toAnswer: 'The agent waits for an answer',
   toLatest: 'Go to the latest messages',
   copy: 'Copy',
   copied: 'Copied',
@@ -99,6 +97,8 @@ export default {
   undelivered: 'Not delivered',
   undeliveredHint:
     'The agent stopped before it got the message. It will not be sent by itself.',
+  unconfirmedHint:
+    'The page closed before the machine confirmed the message. It will not be sent by itself.',
   deliveryUnknown: 'May not have been delivered',
   deliveryUnknownWarning:
     'The connection to the agent broke while the message was on its way. If the agent got it, sending again repeats the task.',
@@ -115,6 +115,22 @@ export default {
   continue: 'Continue',
 
   approvalTitle: 'The agent asks for permission',
+  approvalCommand: 'Run a command',
+  approvalNetwork: 'Use the network',
+  approvalEdits: 'Edit files',
+  approvalPermissions: 'Get more permissions',
+  approvalMcpTool: 'Run an MCP tool',
+  approvalMcpForm: 'Answer an MCP server',
+  approvalMcpUrl: 'Open a link of an MCP server',
+  approvalPlan: 'Start on the plan',
+  approvalTool: 'Use a tool',
+  approvalReason: 'The agent explains: {{reason}}',
+  approveForTurn: 'Allow this time',
+  approveWithReview: 'Allow with review',
+  rejectAndContinue: 'Continue without it',
+  rejectAndStop: 'Deny and stop',
+  approve: 'Allow',
+  reject: 'Deny',
   approvalApproved: 'Allowed',
   approvalRejected: 'Denied',
   approvalExpired: 'No longer needed',
@@ -134,12 +150,45 @@ export default {
   parallelText:
     '“{{title}}” is running too. The agents may overwrite each other’s changes.',
   openChat: 'Open it',
-  offlineTitle: 'No direct connection to “{{machine}}”',
-  offlineBlocked: 'Your network or the network of the machine blocks it.',
-  offlineTimedOut: 'The machine stopped responding.',
-  offlineAdvice:
-    'Put both devices on one VPN, for example Tailscale, and try again.',
   connecting: 'Connecting to “{{machine}}”…',
+  reconnecting: 'The connection broke, connecting again…',
+  linkFailedTitle: 'No connection to “{{machine}}”',
+  machineOfflineTitle: '“{{machine}}” is offline',
+  noPathTitle: 'No direct connection to “{{machine}}”',
+  machineOutdatedTitle: 'Update Murr on “{{machine}}”',
+  serverUnreachable: 'The Murr server does not answer. Check the internet.',
+  signedOut: 'You are signed out. Sign in again.',
+  machineOffline: 'The chats will open by themselves once it is on.',
+  machineNotFound: 'It is no longer in your account.',
+  machineNotAnswering: 'It may have an old Murr. Run “murr update” there.',
+  machineOutdated: 'Run “murr update” there.',
+  clientOutdated: 'This page is out of date. Reload it.',
+  tooManyLinks: 'Too many connections. Close the tabs you do not need.',
+  machineUnable: 'Direct connections fail there. Run “murr update”.',
+  chatsUnavailable: 'The chats on it did not open. Restart Murr there.',
+  channelLost: 'It stopped answering. Connecting again.',
+  machineNotVerified:
+    'Something else answers. Reinstalled Murr? Pair the machine again.',
+  deviceRefused: 'It did not accept this device. Sign out and sign in again.',
+  browserUnsupported:
+    'This browser does not work. Open Murr in Chrome, Edge, Firefox or Safari.',
+  browserOutdated: 'This browser is out of date. Update it.',
+  machineUdpPortBusy:
+    'UDP port {{port}} is taken there. Choose another: “murr udp-port {{freePort}}”.',
+  allowLocalNetwork:
+    'Allow access to the local network in the site settings of the browser.',
+  changeNetwork:
+    'Change the network of this device or turn on Tailscale on both.',
+  machineFirewall: 'Its port for incoming connections is closed.',
+  machineUdpBlocked:
+    'Its network blocks UDP. Connect both devices to a VPN like Tailscale.',
+  useVpn: 'Connect both devices to the same VPN, for example Tailscale.',
+  inSameNetwork: 'Is the machine in the same network?',
+  inCloud: 'Is the machine in a cloud?',
+  howToOpenPort: 'How to open the port',
+  runOnMachine: 'Run on the machine',
+  openPort:
+    'Open the incoming UDP port {{port}} in the cloud console and in the firewall of the machine.',
   dismiss: 'Dismiss',
 
   message: 'Message',

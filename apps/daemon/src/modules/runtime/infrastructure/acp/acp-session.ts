@@ -25,6 +25,7 @@ import {
 } from '@agentclientprotocol/sdk/experimental/v2';
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import { z } from 'zod';
 
 import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
 import { PermissionMode } from '@murr/contracts/server/agents';
@@ -424,26 +425,33 @@ export class AcpSession extends RuntimeSession {
     return response;
   }
 
-  /** Команда целиком, а если это не команда, действие и полные пути файлов. */
-  private describeSubject({ subject }: RequestPermissionRequest): string[] {
-    if (!subject) return [];
-    if (RequestPermissionSubject.isCommand(subject)) return [subject.command];
-    if (!RequestPermissionSubject.isToolCall(subject)) return [];
+  private describeSubject({
+    subject,
+  }: RequestPermissionRequest): ApprovalSubject {
+    if (!subject) return { details: [] };
+    if (RequestPermissionSubject.isCommand(subject))
+      return { command: subject.command, details: [] };
+    if (!RequestPermissionSubject.isToolCall(subject)) return { details: [] };
 
     const { toolCallId, title, rawInput, locations } = subject.toolCall;
-    const command =
-      rawInput && typeof rawInput === 'object' && 'command' in rawInput
-        ? rawInput.command
-        : null;
-    if (typeof command === 'string') return [command];
-
+    const input = approvalInputSchema.parse(rawInput);
+    const { command } = input;
+    const permissions = input.permissions ?? input.additionalPermissions;
     const paths = locations
       ? pathsOf(locations)
       : (this.locations.get(toolCallId) ?? []);
-    return [
-      title ?? this.actions.get(toolCallId)?.title ?? '',
-      paths.join('\n'),
-    ];
+    return {
+      action: title ?? this.actions.get(toolCallId)?.title,
+      command,
+      details: [
+        input.serverName,
+        input.url,
+        // Из команды адаптер достаёт пути сам, и не все.
+        command === undefined ? paths.join('\n') : undefined,
+        input.plan,
+        permissions ? JSON.stringify(permissions, null, 2) : undefined,
+      ],
+    };
   }
 
   /** Вопросы, которые нельзя показать, отменяет: ответить на них некому. */
@@ -537,18 +545,58 @@ const pathsOf = (locations: readonly ToolCallLocation[]): string[] => [
   ...new Set(locations.map(({ path }) => path)),
 ];
 
+/** Что именно одобряют: сама команда, а не рассказ агента о ней. */
+type ApprovalSubject = Readonly<{
+  action?: string;
+  command?: string;
+  details: (string | undefined)[];
+}>;
+
+const optionalText = z.string().optional().catch(undefined);
+
+const approvalInputSchema = z
+  .object({
+    command: optionalText,
+    serverName: optionalText,
+    url: optionalText,
+    plan: optionalText,
+    permissions: z.json().optional().catch(undefined),
+    additionalPermissions: z.json().optional().catch(undefined),
+  })
+  .catch({});
+
+/** С ним Codex просит выполнить команду, а у Claude Code заголовок — команда. */
+const COMMAND_TITLE = 'Run command?';
+
+const EXPLANATION = 'Reason: ';
+
+/** Одним абзацем, иначе агент выдал бы его конец за команду или путь. */
+const toExplanation = (description: string | null | undefined): string => {
+  const text = (description ?? '')
+    .replace(/^Reason: /, '')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+  return text && EXPLANATION + text;
+};
+
 const toApproval = (
   request: RequestPermissionRequest,
-  subject: readonly string[],
+  { action, command, details }: ApprovalSubject,
 ): Approval => {
-  const { title, description, options } = request;
+  const { description, options } = request;
+  const isCommand = request.title === COMMAND_TITLE && command !== undefined;
+  const title = isCommand ? command : request.title;
+  const parts = [
+    toExplanation(description),
+    ...(isCommand ? [] : [action, command]),
+    ...details.filter((detail) => !title.endsWith(` ${detail}`)),
+  ];
 
   return {
     id: randomUUID(),
     title,
-    // Пользователь должен видеть саму команду, а не только рассказ о ней.
     description:
-      [description, ...subject]
+      [...new Set(parts)]
         .filter((part) => part && part !== title)
         .join('\n\n') || null,
     // Вариант неизвестного вида нельзя показать: неясно, одобряет он или нет.

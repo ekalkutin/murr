@@ -19,12 +19,12 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { buildFeed } from '../model/chat-feed';
+import type { NewCommand } from '../model/connected-machines';
 import {
   initialMachineChats,
   machineChatsReducer,
   type MachineChats,
 } from '../model/machine-chats';
-import type { NewCommand } from '../model/use-chats';
 
 import { MockChat } from './mock-chat';
 import { MockDaemon, type Replies } from './mock-daemon';

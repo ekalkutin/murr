@@ -1,6 +1,7 @@
 import React from 'react';
 import { generatePath, Link, Navigate } from 'react-router';
 
+import { LinkStatus } from '@murr/link/client';
 import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
@@ -9,7 +10,7 @@ import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
 import { chatOfAgent } from '../model/chat-status';
-import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
+import type { ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
@@ -46,8 +47,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
     // Only the machine knows whether the last chat is still there.
     const isKnown =
       !lastChatId || lastChatId === shown.mainChatId || shownState?.isLoaded;
-    const isOffline =
-      shownState?.connection.status === ConnectionStatus.Offline;
+    const isOffline = shownState?.link.status === LinkStatus.Offline;
     if (shown && (isKnown || isOffline || !shown.machine))
       return (
         <Navigate

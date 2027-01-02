@@ -5,6 +5,7 @@ import {
   closeChat,
   showSelection,
   withoutMissing,
+  withTabsOf,
   type OpenChats,
 } from './open-chats';
 import { readOpenChats, writeOpenChats } from './open-chats-storage';
@@ -16,35 +17,45 @@ type Result = {
   close: (agent: ChatAgent, chatId: string) => OpenChats;
 };
 
-/** Follows the address and remembers the tabs of every agent on the device. */
+/**
+ * Follows the address and remembers the tabs of every agent on the device.
+ * All windows have the same tabs, but every one shows its own chat.
+ */
 export const useOpenChats = (selection: ChatSelection): Result => {
-  const { agents, machines, openChatsKey } = useChats();
-  const [stored, setStored] = useState(() => readOpenChats(openChatsKey));
+  const { agents, machines, storage } = useChats();
+  const [current, setCurrent] = useState(() => readOpenChats(storage));
   const { agentId, chatId } = selection;
   const openChats = useMemo(
-    () => withoutMissing(stored, agents, machines),
-    [stored, agents, machines],
+    () => withoutMissing(current, agents, machines),
+    [current, agents, machines],
   );
 
   if (
-    stored.selection.agentId !== agentId ||
-    stored.selection.chatId !== chatId
+    current.selection.agentId !== agentId ||
+    current.selection.chatId !== chatId
   )
-    setStored(
+    setCurrent(
       showSelection(
-        stored,
+        current,
         selection,
         agents.find(({ id }) => id === agentId),
       ),
     );
 
-  useEffect(() => writeOpenChats(openChatsKey, stored), [openChatsKey, stored]);
+  useEffect(
+    () =>
+      storage.subscribe(() =>
+        setCurrent((own) => withTabsOf(own, readOpenChats(storage))),
+      ),
+    [storage],
+  );
+  useEffect(() => writeOpenChats(storage, current), [storage, current]);
 
   return {
     openChats,
     close: (agent, closedId) => {
       const next = closeChat(openChats, agent, closedId);
-      setStored(next);
+      setCurrent(next);
       return next;
     },
   };

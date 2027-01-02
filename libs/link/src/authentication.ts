@@ -46,6 +46,13 @@ const createNonce = (): string =>
 
 const encode = (text: string): Bytes => new TextEncoder().encode(text);
 
+/** Ed25519 came to browsers late: Chrome has had it since version 137. */
+export const canVerifyMachine = (): Promise<boolean> =>
+  crypto.subtle.generateKey(MACHINE_ALGORITHM, false, ['sign', 'verify']).then(
+    () => true,
+    () => false,
+  );
+
 const isSigned = async (
   algorithm: typeof MACHINE_ALGORITHM | typeof DEVICE_ALGORITHM,
   publicKey: string,

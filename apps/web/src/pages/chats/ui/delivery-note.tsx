@@ -6,13 +6,27 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { useMessages } from '../../../shared/i18n';
 
-type LostDelivery = Extract<
-  MessageDelivery,
-  typeof MessageDelivery.Undelivered | typeof MessageDelivery.Unknown
->;
+const LOSSES = {
+  [MessageDelivery.Undelivered]: {
+    title: 'undelivered',
+    hint: 'undeliveredHint',
+    color: 'text-destructive',
+  },
+  [MessageDelivery.Unknown]: {
+    title: 'deliveryUnknown',
+    hint: 'deliveryUnknownWarning',
+    color: 'text-warning-text',
+  },
+  unconfirmed: {
+    title: 'undelivered',
+    hint: 'unconfirmedHint',
+    color: 'text-destructive',
+  },
+} as const;
 
 type Props = {
-  delivery: LostDelivery;
+  /** `unconfirmed` by the machine when the page closed. */
+  loss: keyof typeof LOSSES;
   isDisabled: boolean;
   onResend: () => void;
 };
@@ -42,23 +56,21 @@ export const QueuedNote: React.FC = () => {
   );
 };
 
-/** For a message the agent did not get or may not have got. */
+/** For a message that did not arrive or may not have arrived. */
 export const LostNote: React.FC<Props> = (props) => {
-  const { delivery, isDisabled, onResend } = props;
+  const { loss, isDisabled, onResend } = props;
   const t = useMessages('chats');
 
-  const isUnknown = delivery === MessageDelivery.Unknown;
+  const { title, hint, color } = LOSSES[loss];
 
   return (
     <div className='flex max-w-chat-bubble flex-col self-end items-end gap-1'>
-      <p
-        className={`${NOTE} max-w-full ${isUnknown ? 'text-warning-text' : 'text-destructive'}`}
-      >
+      <p className={`${NOTE} max-w-full ${color}`}>
         <TriangleAlertIcon aria-hidden className='mt-0.75 size-3.5 shrink-0' />
-        {t(isUnknown ? 'deliveryUnknown' : 'undelivered')}
+        {t(title)}
       </p>
       <p className='max-w-100 px-3 text-right text-[13px]/5 text-muted-foreground'>
-        {t(isUnknown ? 'deliveryUnknownWarning' : 'undeliveredHint')}
+        {t(hint)}
       </p>
       <Button
         variant='secondary'
