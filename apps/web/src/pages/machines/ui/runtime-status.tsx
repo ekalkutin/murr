@@ -11,6 +11,7 @@ import { useMessages } from '../../../shared/i18n';
 import { runtimeState } from '../lib/runtime-state';
 
 import { CommandHint } from './command-hint';
+import { UpdateWaitingHint } from './update-waiting-hint';
 
 type Props = {
   runtime: RuntimeDto;
@@ -46,7 +47,7 @@ export const RuntimeStatus: React.FC<Props> = (props) => {
         className='flex items-start gap-1.5 text-[13px] leading-5 text-balance text-muted-foreground'
       >
         <ClockIcon aria-hidden className='mt-0.75 size-3.5 shrink-0' />
-        {t('updateWaiting')}
+        <UpdateWaitingHint />
       </span>
     );
 

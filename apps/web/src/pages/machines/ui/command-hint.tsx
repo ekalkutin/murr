@@ -1,6 +1,7 @@
 import type React from 'react';
 
 import { CommandPopover } from './command-popover';
+import { HintTrigger } from './hint-trigger';
 
 type Props = {
   command: string;
@@ -14,14 +15,7 @@ export const CommandHint: React.FC<Props> = (props) => {
     <CommandPopover
       command={command}
       align='start'
-      trigger={
-        <button
-          type='button'
-          className='rounded-sm underline decoration-current/40 decoration-dotted underline-offset-4 hover:decoration-current'
-        >
-          {children}
-        </button>
-      }
+      trigger={<HintTrigger>{children}</HintTrigger>}
     />
   );
 };
