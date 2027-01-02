@@ -71,7 +71,7 @@ export const AllChatsList: React.FC<Props> = (props) => {
                     status: t(STATUS_VIEWS[status].label),
                   })}
                   aria-current={isSelected || undefined}
-                  className={`block rounded-md transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'bg-chat-selected' : 'hover:bg-control'} ${id === startedId ? 'animate-chat-started' : ''}`}
+                  className={`block rounded-md transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : 'hover:bg-control'} ${id === startedId ? 'animate-chat-started' : ''}`}
                 >
                   <AllChatsRow title={title} agent={agent} status={status} />
                 </Link>

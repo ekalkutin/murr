@@ -2,11 +2,13 @@ import { z } from 'zod';
 
 import { noOpenChats, type OpenChats } from './open-chats';
 
+const uniqueIds = z.array(z.string()).transform((ids) => [...new Set(ids)]);
+
 const storedSchema = z.object({
   lastAgentId: z.string().nullable(),
   byAgent: z.record(
     z.string(),
-    z.object({ chatIds: z.array(z.string()), shownId: z.string() }),
+    z.object({ chatIds: uniqueIds, shownId: z.string() }),
   ),
 });
 
