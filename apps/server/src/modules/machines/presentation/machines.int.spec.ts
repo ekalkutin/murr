@@ -546,7 +546,9 @@ it('asks the machine to update a runtime and follows the progress', async () => 
   await vi.waitFor(async () =>
     expect(await findCodex()).toMatchObject({ updateStatus: Waiting }),
   );
+  const repeated = receive(socket);
   expect((await update(owner)).status).toBe(202);
+  expect((await repeated).event).toBe(ServerEvent.UpdateRuntime);
   expect(await findCodex()).toMatchObject({ updateStatus: Waiting });
 
   const cancel = ({ cookie }: Owner) =>
