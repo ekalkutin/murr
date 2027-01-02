@@ -58,6 +58,7 @@ export class ServerConnectionImpl extends ServerConnection {
       onAgents,
       deletedAgents,
       onUpdateRuntime,
+      onCancelRuntimeUpdate,
       onUnsupportedProtocol,
     }: ConnectOptions,
   ): Observable<void> {
@@ -74,7 +75,11 @@ export class ServerConnectionImpl extends ServerConnection {
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
           this.confirmDeletions(socket, deletedAgents),
-          this.receiveCommands(socket, { onAgents, onUpdateRuntime }),
+          this.receiveCommands(socket, {
+            onAgents,
+            onUpdateRuntime,
+            onCancelRuntimeUpdate,
+          }),
         ),
       );
     }).pipe(
@@ -161,6 +166,7 @@ export class ServerConnectionImpl extends ServerConnection {
         return onAuthenticated(socket);
       // Их слушает receiveCommands().
       case ServerEvent.Agents:
+      case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
         return EMPTY;
@@ -211,13 +217,19 @@ export class ServerConnectionImpl extends ServerConnection {
     {
       onAgents,
       onUpdateRuntime,
-    }: Pick<ConnectOptions, 'onAgents' | 'onUpdateRuntime'>,
+      onCancelRuntimeUpdate,
+    }: Pick<
+      ConnectOptions,
+      'onAgents' | 'onUpdateRuntime' | 'onCancelRuntimeUpdate'
+    >,
   ): Observable<never> {
     return socket.events.pipe(
       tap((event) => {
         if (event.event === ServerEvent.Agents) onAgents(event.data);
         if (event.event === ServerEvent.UpdateRuntime)
           onUpdateRuntime(event.data.kind);
+        if (event.event === ServerEvent.CancelRuntimeUpdate)
+          onCancelRuntimeUpdate(event.data.kind);
       }),
       ignoreElements(),
     );

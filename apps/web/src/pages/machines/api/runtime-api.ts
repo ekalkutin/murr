@@ -30,7 +30,15 @@ const runtimeApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [MACHINES_TAG],
     }),
+    cancelRuntimeUpdate: build.mutation<unknown, string>({
+      query: (runtimeId) => ({
+        url: MachinesApi.CancelRuntimeUpdate.replace(':runtimeId', runtimeId),
+        method: 'DELETE',
+      }),
+      invalidatesTags: [MACHINES_TAG],
+    }),
   }),
 });
 
-export const { useUpdateRuntimeMutation } = runtimeApi;
+export const { useCancelRuntimeUpdateMutation, useUpdateRuntimeMutation } =
+  runtimeApi;

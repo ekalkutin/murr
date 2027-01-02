@@ -35,6 +35,7 @@ const connectionStub = () => ({
   updateRuntime: vi.fn<MachineConnection['updateRuntime']>(),
   sendAgents: () => {},
   close: () => {},
+  cancelRuntimeUpdate: () => {},
 });
 
 let stored: Runtime;

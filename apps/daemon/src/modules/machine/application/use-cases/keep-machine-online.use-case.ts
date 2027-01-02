@@ -184,6 +184,7 @@ export class KeepMachineOnlineUseCase {
         onAgents: (agents) => this.syncAgents(machine, agents),
         deletedAgents: this.deletedAgents,
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
+        onCancelRuntimeUpdate: (kind) => this.updateRuntime.cancel(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })
       .pipe(

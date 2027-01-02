@@ -2,6 +2,7 @@ import type { Provider } from '@nestjs/common';
 
 import { MachineAgentsChannel } from './machine-agents-channel.js';
 import {
+  CancelRuntimeUpdateUseCase,
   CheckRuntimeOwnerUseCase,
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,
@@ -21,6 +22,7 @@ import {
 
 export const APPLICATION_PROVIDERS: Provider[] = [
   MachineAgentsChannel,
+  CancelRuntimeUpdateUseCase,
   CheckRuntimeOwnerUseCase,
   ConnectMachineUseCase,
   CreatePairingCodeUseCase,

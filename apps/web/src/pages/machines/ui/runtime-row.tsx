@@ -14,7 +14,10 @@ import {
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { RuntimeLogo } from '../../../shared/ui';
-import { useUpdateRuntimeMutation } from '../api/runtime-api';
+import {
+  useCancelRuntimeUpdateMutation,
+  useUpdateRuntimeMutation,
+} from '../api/runtime-api';
 
 import { RuntimeActions } from './runtime-actions';
 import { RuntimeStatus } from './runtime-status';
@@ -29,6 +32,8 @@ export const RuntimeRow: React.FC<Props> = (props) => {
   const { runtime, isKnown } = props;
   const { id, kind, version, updateStatus } = runtime;
   const [updateRuntime, { isError, isLoading }] = useUpdateRuntimeMutation();
+  const [cancelUpdate, { isError: hasCancelFailed, isLoading: isCancelling }] =
+    useCancelRuntimeUpdateMutation();
   const isUpdating = isLoading || updateStatus === RuntimeUpdateStatus.Updating;
   const hasFailed = isError || updateStatus === RuntimeUpdateStatus.Failed;
   const t = useMessages('machinesPage');
@@ -59,6 +64,7 @@ export const RuntimeRow: React.FC<Props> = (props) => {
               runtime={runtime}
               isUpdating={isUpdating}
               hasFailed={hasFailed}
+              hasCancelFailed={hasCancelFailed}
             />
           )}
         </ItemContent>
@@ -66,6 +72,8 @@ export const RuntimeRow: React.FC<Props> = (props) => {
           <RuntimeActions
             runtime={runtime}
             onUpdate={() => void updateRuntime(id)}
+            onCancelUpdate={() => void cancelUpdate(id)}
+            isCancelling={isCancelling}
           />
         )}
       </div>

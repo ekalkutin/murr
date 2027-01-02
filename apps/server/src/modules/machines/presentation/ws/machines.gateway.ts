@@ -144,6 +144,11 @@ export class MachinesGateway
       updateRuntime: (kind) =>
         send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
       sendAgents: (data) => send(socket, { event: ServerEvent.Agents, data }),
+      cancelRuntimeUpdate: (kind) =>
+        send(socket, {
+          event: ServerEvent.CancelRuntimeUpdate,
+          data: { kind },
+        }),
       close: (reason) => socket.close(...closings[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));

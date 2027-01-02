@@ -12,6 +12,7 @@ const createConnection = () => ({
   isOpen: () => true,
   updateRuntime: () => {},
   sendAgents: () => {},
+  cancelRuntimeUpdate: () => {},
   close: vi.fn<MachineConnection['close']>(),
 });
 

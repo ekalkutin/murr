@@ -73,6 +73,7 @@ afterEach(() => {
 
 const onAgents = vi.fn<ConnectOptions['onAgents']>();
 const deletedAgents = new Subject<string>();
+const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
 
 const options = () => ({
   updateStatus,
@@ -80,6 +81,7 @@ const options = () => ({
   onAgents,
   deletedAgents,
   onUpdateRuntime,
+  onCancelRuntimeUpdate,
   onUnsupportedProtocol,
 });
 
@@ -205,6 +207,18 @@ it('takes the agents from the server and tells when one is gone', async () => {
     event: DaemonEvent.ConfirmAgentDeleted,
     data: { agentId },
   });
+});
+
+it('passes on that the user cancelled an update', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const kind = RuntimeKind.Codex;
+  send(socket, { event: ServerEvent.CancelRuntimeUpdate, data: { kind } });
+
+  await vi.waitFor(() =>
+    expect(onCancelRuntimeUpdate).toHaveBeenCalledExactlyOnceWith(kind),
+  );
+  expect(onUpdateRuntime).not.toHaveBeenCalled();
 });
 
 it('asks for an update after a protocol mismatch', async () => {

@@ -23,6 +23,8 @@ export class UpdateRuntimeUseCase {
   private readonly logger = new Logger('Runtime');
   private readonly stopping = new AbortController();
   private readonly running = new Set<Promise<void>>();
+  /** Обновления, которые ещё ждут агентов. */
+  private readonly waiting = new Map<RuntimeKind, AbortController>();
 
   constructor(
     @Inject(RUNTIME_UPDATERS)
@@ -58,10 +60,23 @@ export class UpdateRuntimeUseCase {
     await update.finally(() => this.running.delete(update));
   }
 
+  /** Начатое обновление не трогает: прерванное оно оставило бы CLI сломанным. */
+  public cancel(kind: RuntimeKind): void {
+    const cancellation = this.waiting.get(kind);
+    if (!cancellation) return;
+
+    this.waiting.delete(kind);
+    cancellation.abort();
+    this.states.cancelUpdate(kind);
+    this.logger.log(`The update of ${kind} was cancelled`);
+  }
+
   private async update(kind: RuntimeKind): Promise<void> {
-    let lock: RuntimeLock | undefined;
+    let lock: RuntimeLock | null = null;
     try {
       lock = await this.lockWhenIdle(kind);
+      if (!lock) return;
+
       await this.sessions.closeIdle(kind);
       this.stopping.signal.throwIfAborted();
       await this.runUpdater(kind);
@@ -78,19 +93,28 @@ export class UpdateRuntimeUseCase {
     }
   }
 
-  /** Статус меняет сразу, до первого `await`: иначе обновлений стало бы два. */
-  private async lockWhenIdle(kind: RuntimeKind): Promise<RuntimeLock> {
+  /**
+   * Статус меняет сразу, до первого `await`: иначе обновлений стало бы два.
+   * Возвращает `null`, если ожидание отменили.
+   */
+  private async lockWhenIdle(kind: RuntimeKind): Promise<RuntimeLock | null> {
+    const cancellation = new AbortController();
     let lock = this.sessions.lockForUpdate(kind);
     if (!lock) {
       this.logger.log(`${kind} will be updated when its agents finish`);
       this.states.postponeUpdate(kind);
+      this.waiting.set(kind, cancellation);
     }
     while (!lock) {
       await wait(WORK_CHECK_INTERVAL_MS, undefined, {
-        signal: this.stopping.signal,
+        signal: AbortSignal.any([this.stopping.signal, cancellation.signal]),
+      }).catch((error: unknown) => {
+        if (!cancellation.signal.aborted) throw error;
       });
+      if (cancellation.signal.aborted) return null;
       lock = this.sessions.lockForUpdate(kind);
     }
+    this.waiting.delete(kind);
 
     this.logger.log(`Updating ${kind}`);
     this.states.startUpdate(kind);

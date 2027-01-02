@@ -13,6 +13,8 @@ export const ServerEvent = {
   UpdateRuntime: 'update-runtime',
   /** Comes after `authenticated` and after every change of the agents. */
   Agents: 'agents',
+  /** Ignored once the update has started. */
+  CancelRuntimeUpdate: 'cancel-runtime-update',
 } as const;
 
 export const machineAgentsSchema = z.object({
@@ -54,6 +56,10 @@ export const serverEventSchema = z.discriminatedUnion('event', [
     data: z.object({ kind: z.enum(RuntimeKind) }),
   }),
   z.object({ event: z.literal(ServerEvent.Agents), data: machineAgentsSchema }),
+  z.object({
+    event: z.literal(ServerEvent.CancelRuntimeUpdate),
+    data: z.object({ kind: z.enum(RuntimeKind) }),
+  }),
 ]);
 export type ServerEventDto = z.infer<typeof serverEventSchema>;
 

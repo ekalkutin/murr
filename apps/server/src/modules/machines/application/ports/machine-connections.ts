@@ -18,6 +18,7 @@ export type MachineConnection = Readonly<{
   isOpen: () => boolean;
   updateRuntime: (kind: RuntimeKind) => void;
   sendAgents: (agents: MachineAgentsDto) => void;
+  cancelRuntimeUpdate: (kind: RuntimeKind) => void;
   close: (reason: DisconnectReason) => void;
 }>;
 

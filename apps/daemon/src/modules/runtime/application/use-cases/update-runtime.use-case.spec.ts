@@ -246,6 +246,37 @@ it('stops without an update while it waits for the agent', async () => {
   expect(update).not.toHaveBeenCalled();
 });
 
+it('forgets an update cancelled before it started and may begin it again', async () => {
+  lockForUpdate.mockReturnValue(null);
+  const cancelled = updateRuntime.execute(kind);
+  updateRuntime.cancel(kind);
+  expect(reports.at(-1)).toEqual({ ...outdated, updateStatus: null });
+
+  const again = updateRuntime.execute(kind);
+  await cancelled;
+  expect(reports.at(-1)?.updateStatus).toBe(RuntimeUpdateStatus.Waiting);
+  expect(update).not.toHaveBeenCalled();
+
+  lockForUpdate.mockReturnValue({ release });
+  await again;
+  expect(update).toHaveBeenCalledOnce();
+});
+
+it('finishes an update that has started before it was cancelled', async () => {
+  const installed = Promise.withResolvers<void>();
+  update.mockReturnValue(installed.promise);
+  const updating = updateRuntime.execute(kind);
+  await vi.waitFor(() => expect(update).toHaveBeenCalled());
+
+  updateRuntime.cancel(kind);
+  expect(reports.at(-1)?.updateStatus).toBe(RuntimeUpdateStatus.Updating);
+
+  detect.mockResolvedValue(updated);
+  installed.resolve();
+  await updating;
+  expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
 it('does not start while Murr itself is being updated', async () => {
   sessions.pause(true);
   const updating = updateRuntime.execute(kind);
