@@ -79,11 +79,12 @@ const ask = async (
     const mapped = readMappedAddress(message);
     resolve(mapped ? { server: `${found.address}:${port}`, mapped } : null);
   };
-  const limit = setTimeout(() => resolve(null), TIMEOUT_MS);
-  const repeat = setInterval(send, REPEAT_MS);
   socket.on('message', onMessage);
   socket.once('close', () => resolve(null));
+  // Если сокет не умеет отправлять, ошибка нужна здесь, а не в таймере.
   send();
+  const limit = setTimeout(() => resolve(null), TIMEOUT_MS);
+  const repeat = setInterval(send, REPEAT_MS);
   return promise.finally(() => {
     clearTimeout(limit);
     clearInterval(repeat);

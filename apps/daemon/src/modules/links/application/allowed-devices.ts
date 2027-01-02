@@ -44,8 +44,9 @@ export class AllowedDevices {
       for (const id of this.keys.keys())
         if (!known.has(id))
           this.logger.log(`Device ${shortId(id)} may connect from now on`);
-      this.save(machineId);
+      // Связь отозванного закрываем, даже если диск не даёт запомнить список.
       this.changes.next();
+      this.save(machineId);
     });
   }
 

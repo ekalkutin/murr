@@ -88,6 +88,26 @@ it('does not mix up devices of two machines', async () => {
   expect(devices.keyOf(phone.id)).toBeNull();
 });
 
+it('tells about a revoked device even when the disk is read-only', async () => {
+  const phone = await createDevice();
+  store.load.mockReturnValue(remembered([phone.publicKey]));
+  await devices.open(machineId);
+  const failure = () => {
+    throw new Error('EROFS');
+  };
+  store.save.mockImplementation(failure);
+  store.delete.mockImplementation(failure);
+  const onChange = vi.fn<() => void>();
+  devices.changes.subscribe(onChange);
+
+  const updating = devices.update(machineId, {
+    publicKeys: [],
+    revokedDeviceIds: [phone.id],
+  });
+  await expect(updating).rejects.toThrow('EROFS');
+  expect(onChange).toHaveBeenCalledOnce();
+});
+
 it('does not leave a revoked device on the disk when it cannot save', async () => {
   const phone = await createDevice();
   store.load.mockReturnValue(remembered([phone.publicKey]));
