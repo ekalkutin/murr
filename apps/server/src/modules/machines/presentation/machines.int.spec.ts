@@ -528,6 +528,7 @@ it('shows a machine online while its daemon is connected', async () => {
     expect(await listMachines(owner)).toContainEqual({
       id,
       name: 'home-pc',
+      publicKey: expect.any(String),
       status: MachineStatus.Offline,
       lastSeenAt: expect.any(String),
       version: '1.0.0',
