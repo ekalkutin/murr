@@ -12,7 +12,7 @@ export type Chats = ChatAgents & {
   send: (machineId: string, command: NewCommand) => void;
   /** What was left unconfirmed when the page closed. */
   sendHeld: (machineId: string, commandId: string) => void;
-  askMemory: ConnectedMachines['askMemory'];
+  askMachine: ConnectedMachines['askMachine'];
   dismissRejection: (machineId: string, commandId: string) => void;
   reconnect: (machineId: string) => void;
 };

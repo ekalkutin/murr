@@ -56,6 +56,7 @@ const startSession = (scenario: Scenario): MockSession => {
           replies,
           rejectsMessages: data.rejectsMessages,
           memory: data.memory,
+          skills: data.skills,
         },
       ),
     );

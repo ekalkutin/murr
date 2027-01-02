@@ -38,8 +38,6 @@ export default {
   noNewText: 'The file is gone',
 
   outdatedText: 'It can’t show the memory yet. Run “murr update” there.',
-  noMachineText:
-    'The memory is kept on the agent’s machine. Choose a runtime in its settings.',
   unavailableTitle: 'The memory didn’t open',
   notSaved: 'Not saved: {{reason}}',
   notDeleted: 'Not deleted: {{reason}}',

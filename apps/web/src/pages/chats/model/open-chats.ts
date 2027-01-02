@@ -19,7 +19,7 @@ export type OpenChats = {
 };
 
 export const noOpenChats: OpenChats = {
-  selection: { agentId: null, chatId: null, isMemory: false },
+  selection: { agentId: null, chatId: null, section: null },
   lastAgentId: null,
   byAgent: {},
 };

@@ -74,7 +74,7 @@ const show = (...chatIds: (string | null)[]): OpenChats =>
     (openChats, chatId) =>
       showSelection(
         openChats,
-        { agentId: agent.id, chatId, isMemory: false },
+        { agentId: agent.id, chatId, section: null },
         agent,
       ),
     noOpenChats,

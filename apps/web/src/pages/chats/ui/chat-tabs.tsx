@@ -1,4 +1,4 @@
-import { MessageCircleIcon, NotebookPenIcon } from 'lucide-react';
+import { MessageCircleIcon } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { generatePath } from 'react-router';
@@ -7,9 +7,11 @@ import type { ChatDto } from '@murr/contracts/daemon/chats';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { SECTION_ROUTES, type AgentSection } from '../model/agent-section';
 import { chatMark } from '../model/chat-status';
 
 import { ChatTab } from './chat-tab';
+import { SECTION_ICONS } from './section-icons';
 
 type Props = {
   agentId: string;
@@ -17,12 +19,12 @@ type Props = {
   tabs: (ChatDto | null)[];
   openChatId: string | null;
   /** Has a tab only while it is open. */
-  isMemoryOpen: boolean;
+  openSection: AgentSection | null;
   onClose: (chatId: string | null) => void;
 };
 
 export const ChatTabs: React.FC<Props> = (props) => {
-  const { agentId, tabs, openChatId, isMemoryOpen, onClose } = props;
+  const { agentId, tabs, openChatId, openSection, onClose } = props;
   const t = useMessages('chats');
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -30,7 +32,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
     listRef.current
       ?.querySelector('[aria-current=page]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [openChatId, isMemoryOpen, tabs.length]);
+  }, [openChatId, openSection, tabs.length]);
 
   return (
     <nav aria-label={t('openChats')} className='-ml-1 h-full min-w-0'>
@@ -52,16 +54,16 @@ export const ChatTabs: React.FC<Props> = (props) => {
               title={chat?.title ?? t('newChat')}
               icon={MessageCircleIcon}
               mark={chat && chatMark(chat)}
-              isOpen={chatId === openChatId && !isMemoryOpen}
+              isOpen={chatId === openChatId && !openSection}
               onClose={() => onClose(chatId)}
             />
           );
         })}
-        {isMemoryOpen && (
+        {openSection && (
           <ChatTab
-            path={generatePath(Routes.AgentMemory, { agentId })}
-            title={t('memory')}
-            icon={NotebookPenIcon}
+            path={generatePath(SECTION_ROUTES[openSection], { agentId })}
+            title={t(openSection)}
+            icon={SECTION_ICONS[openSection]}
             isOpen
             onClose={() => onClose(null)}
           />

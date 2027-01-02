@@ -41,8 +41,6 @@ export default {
 
   outdatedText:
     'Он ещё не умеет показывать память. Выполните там «murr update».',
-  noMachineText:
-    'Память хранится на машине агента. Выберите runtime в его настройках.',
   unavailableTitle: 'Память не открылась',
   notSaved: 'Не сохранено: {{reason}}',
   notDeleted: 'Не удалено: {{reason}}',

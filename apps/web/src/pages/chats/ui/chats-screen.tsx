@@ -9,6 +9,7 @@ import { useMessages } from '../../../shared/i18n';
 import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
+import { AgentSection } from '../model/agent-section';
 import { chatOfAgent } from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
@@ -18,6 +19,7 @@ import type { ChatSelection } from '../model/use-selection';
 
 import { AgentList } from './agent-list';
 import { AgentMemory } from './agent-memory';
+import { AgentSkills } from './agent-skills';
 import { Chat } from './chat';
 import { ChatsHeader } from './chats-header';
 import { ScreenState } from './screen-state';
@@ -31,10 +33,9 @@ type Props = {
 
 export const ChatsScreen: React.FC<Props> = (props) => {
   const { selection, openChats, onCloseChat, headerActions } = props;
-  const { agentId, chatId, isMemory } = selection;
+  const { agentId, chatId, section } = selection;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
-  const memoryTexts = useMessages('agentMemory');
   const isWide = useMediaQuery(WIDE_SCREEN);
   const agent = agents.find(({ id }) => id === agentId);
   const state =
@@ -68,7 +69,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
   const isMain = !!agent && chatId === agent.mainChatId;
   const titleOf = (): string => {
     if (!agent) return t('title');
-    if (isMemory) return t('memory');
+    if (section) return t(section);
     return isMain ? agent.name : chatTitle;
   };
   const title = titleOf();
@@ -97,10 +98,19 @@ export const ChatsScreen: React.FC<Props> = (props) => {
             </Button>
           }
         >
-          {isMemory ? memoryTexts('noMachineText') : t('noMachineText')}
+          {t(section ? 'noMachineForSection' : 'noMachineText')}
         </ScreenState>
       );
-    if (isMemory)
+    if (section === AgentSection.Skills)
+      return (
+        <AgentSkills
+          key={agent.id}
+          agent={agent}
+          machine={agent.machine}
+          state={state}
+        />
+      );
+    if (section === AgentSection.Memory)
       return (
         <AgentMemory
           key={agent.id}

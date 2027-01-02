@@ -7,6 +7,7 @@ import {
   type MemoryFileInfoDto,
 } from '@murr/contracts/daemon/chats';
 
+import { refusalCode } from './agent-requests';
 import {
   baseHashOf,
   isUnsaved,
@@ -17,7 +18,6 @@ import {
   withSaved,
   type MemoryFile,
 } from './memory-file';
-import { MemoryRefusal } from './memory-requests';
 import { useChats } from './use-chats';
 
 export const MemoryAction = {
@@ -37,18 +37,13 @@ export type MemoryFailure = {
 /** The agent may go on writing while its memory is being cleared. */
 const CLEAR_ATTEMPTS = 3;
 
-const refusalCode = (error: unknown): ChatsErrorCode => {
-  if (error instanceof MemoryRefusal) return error.code;
-  throw error;
-};
-
 /** Lives only in the open page: the memory is never kept in the browser. */
 export const useAgentMemory = (
   machineId: string,
   agentId: string,
   isOnline: boolean,
 ) => {
-  const { askMemory } = useChats();
+  const { askMachine } = useChats();
   const [listed, setListed] = useState<MemoryFileInfoDto[] | null>(null);
   const [opened, setOpened] = useState<Record<string, MemoryFile>>({});
   const [chosen, setChosen] = useState<string | null>(null);
@@ -74,7 +69,7 @@ export const useAgentMemory = (
     async (name: string, signal?: AbortSignal) => {
       const list = async () => {
         try {
-          const { files } = await askMemory(
+          const { files } = await askMachine(
             machineId,
             ChatCommand.ListMemory,
             { agentId },
@@ -94,7 +89,7 @@ export const useAgentMemory = (
       };
       const load = async () => {
         try {
-          const loaded = await askMemory(
+          const loaded = await askMachine(
             machineId,
             ChatCommand.LoadMemory,
             { agentId, file: name },
@@ -121,7 +116,7 @@ export const useAgentMemory = (
       };
       await Promise.all([list(), load()]);
     },
-    [askMemory, machineId, agentId],
+    [askMachine, machineId, agentId],
   );
 
   useEffect(() => {
@@ -148,7 +143,7 @@ export const useAgentMemory = (
     setSavedFile(null);
     setFailure(null);
     try {
-      const { hash } = await askMemory(machineId, ChatCommand.SaveMemory, {
+      const { hash } = await askMachine(machineId, ChatCommand.SaveMemory, {
         agentId,
         file: name,
         text,
@@ -180,7 +175,7 @@ export const useAgentMemory = (
   const clear = async (): Promise<ChatsErrorCode | null> => {
     try {
       for (let attempt = 1; attempt <= CLEAR_ATTEMPTS; attempt++) {
-        const { files } = await askMemory(machineId, ChatCommand.ListMemory, {
+        const { files } = await askMachine(machineId, ChatCommand.ListMemory, {
           agentId,
         });
         if (!files.length) {
@@ -201,12 +196,12 @@ export const useAgentMemory = (
   };
 
   const erase = async (name: string): Promise<void> => {
-    const { hash } = await askMemory(machineId, ChatCommand.LoadMemory, {
+    const { hash } = await askMachine(machineId, ChatCommand.LoadMemory, {
       agentId,
       file: name,
     });
     try {
-      await askMemory(machineId, ChatCommand.SaveMemory, {
+      await askMachine(machineId, ChatCommand.SaveMemory, {
         agentId,
         file: name,
         text: '',

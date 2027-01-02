@@ -2,13 +2,15 @@ import type React from 'react';
 
 import { Skeleton } from '@murr/ui/primitives/skeleton';
 
-import { useMessages } from '../../../shared/i18n';
+type Props = {
+  label: string;
+};
 
-export const MemorySkeleton: React.FC = () => {
-  const t = useMessages('agentMemory');
+export const SplitViewSkeleton: React.FC<Props> = (props) => {
+  const { label } = props;
 
   return (
-    <div role='status' aria-label={t('loading')} className='flex flex-1'>
+    <div role='status' aria-label={label} className='flex flex-1'>
       <div className='flex w-full flex-col gap-3 border-input p-3 @2xl:w-60 @2xl:border-r'>
         <Skeleton className='bg-control-active h-3.5 w-2/5' />
         <Skeleton className='bg-control-active h-5 w-4/5' />

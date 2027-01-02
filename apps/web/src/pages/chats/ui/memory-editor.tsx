@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { ChatsErrorCode, MAIN_MEMORY_FILE } from '@murr/contracts/daemon/chats';
@@ -18,6 +17,7 @@ import { MemoryAction, type AgentMemory } from '../model/use-agent-memory';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { MemorySize } from './memory-size';
+import { SplitViewHeader } from './split-view-header';
 import { useMemoryReason } from './use-memory-reason';
 
 type Props = {
@@ -119,18 +119,11 @@ export const MemoryEditor: React.FC<Props> = (props) => {
 
   return (
     <div className='flex h-full min-w-0 flex-col'>
-      <header className='flex h-10 shrink-0 items-center gap-1 border-b border-input px-1.5 @2xl:hidden'>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          className='pointer-coarse:size-9'
-          aria-label={t('backToFiles')}
-          onClick={() => memory.choose(null)}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <h2 className='truncate text-sm font-medium'>{file}</h2>
-      </header>
+      <SplitViewHeader
+        title={file}
+        backLabel={t('backToFiles')}
+        onBack={() => memory.choose(null)}
+      />
       {linkNotice && <div className='px-3 pt-3'>{linkNotice}</div>}
       {newer && (
         <div

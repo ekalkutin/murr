@@ -6,6 +6,7 @@ export default {
   backToList: 'Назад к списку',
   newChat: 'Новый тред',
   agentMenu: 'Меню агента {{name}}',
+  skills: 'Skills',
   memory: 'Память',
   agentSettings: 'Настройки агента',
   mainChat: 'Главный чат',
@@ -68,6 +69,8 @@ export default {
   notFoundTitle: 'Такого треда нет',
   notFoundText: 'Возможно, его удалили на машине.',
   noMachineTitle: 'У агента нет машины',
+  noMachineForSection:
+    'Это хранится на машине агента. Выберите runtime в его настройках.',
   noMachineText: 'Выберите runtime в его настройках, чтобы начать чат.',
   openSettings: 'Открыть настройки',
 

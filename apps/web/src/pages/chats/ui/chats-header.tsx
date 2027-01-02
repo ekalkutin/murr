@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
+import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
 import type React from 'react';
 import { generatePath, Link, NavLink, useNavigate } from 'react-router';
 
@@ -19,6 +19,7 @@ import { AgentMenu } from './agent-menu';
 import { ChatMenu } from './chat-menu';
 import { ChatTabs } from './chat-tabs';
 import { MarkBadge } from './mark-badge';
+import { SECTION_ICONS } from './section-icons';
 import { TabShape } from './tab-shape';
 
 type Props = {
@@ -34,10 +35,11 @@ type Props = {
 export const ChatsHeader: React.FC<Props> = (props) => {
   const { agent, state, selection, title, actions } = props;
   const { openChats, onCloseChat } = props;
-  const { chatId, isMemory } = selection;
+  const { chatId, section } = selection;
   const t = useMessages('chats');
   const navigate = useNavigate();
   const isWide = useMediaQuery(WIDE_SCREEN);
+  const SectionIcon = section && SECTION_ICONS[section];
   const isMain = chatId === agent.mainChatId;
   const main = chatOfAgent(state, agent, agent.mainChatId);
   const mainMark = main && !isMain ? chatMark(main) : null;
@@ -48,7 +50,7 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   const openSideChats = [...openIds].flatMap(
     (id) => chatOfAgent(state, agent, id) ?? [],
   );
-  const tabs = chatId || isMemory ? openSideChats : [...openSideChats, null];
+  const tabs = chatId || section ? openSideChats : [...openSideChats, null];
   const shownIds = isWide
     ? openSideChats.map(({ id }) => id)
     : chatId
@@ -103,21 +105,21 @@ export const ChatsHeader: React.FC<Props> = (props) => {
             {mainMark && <MarkBadge mark={mainMark} />}
           </NavLink>
         </div>
-        {isWide && (tabs.length > 0 || isMemory) && (
+        {isWide && (tabs.length > 0 || section) && (
           <ChatTabs
             agentId={agent.id}
             tabs={tabs}
             openChatId={chatId}
-            isMemoryOpen={isMemory}
+            openSection={section}
             onClose={closeTab}
           />
         )}
         {!isWide && !isMain && (
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
-            {isMemory ? (
+            {SectionIcon ? (
               <span className='flex items-center gap-1.5 px-2 text-sm'>
-                <NotebookPenIcon aria-hidden className='size-3.5' />
+                <SectionIcon aria-hidden className='size-3.5' />
                 {title}
               </span>
             ) : (
