@@ -541,13 +541,35 @@ it('asks the machine to update a runtime and follows the progress', async () => 
     updateStatus: RuntimeUpdateStatus.Updating,
   });
 
-  const { Waiting, Failed } = RuntimeUpdateStatus;
+  const { Waiting, Updating, Failed } = RuntimeUpdateStatus;
   report({ ...codex, updateStatus: Waiting });
   await vi.waitFor(async () =>
     expect(await findCodex()).toMatchObject({ updateStatus: Waiting }),
   );
   expect((await update(owner)).status).toBe(202);
   expect(await findCodex()).toMatchObject({ updateStatus: Waiting });
+
+  const cancel = ({ cookie }: Owner) =>
+    request(
+      'DELETE',
+      MachinesApi.CancelRuntimeUpdate.replace(':runtimeId', runtimeId),
+      { cookie },
+    );
+  expect((await cancel(stranger)).status).toBe(404);
+  const cancellation = receive(socket);
+  expect((await cancel(owner)).status).toBe(202);
+  expect(await cancellation).toEqual({
+    event: ServerEvent.CancelRuntimeUpdate,
+    data: { kind: RuntimeKind.Codex },
+  });
+  expect(await findCodex()).toMatchObject({ updateStatus: null });
+
+  report({ ...codex, updateStatus: Updating });
+  await vi.waitFor(async () =>
+    expect(await findCodex()).toMatchObject({ updateStatus: Updating }),
+  );
+  expect((await cancel(owner)).status).toBe(202);
+  expect(await findCodex()).toMatchObject({ updateStatus: Updating });
 
   report({ ...codex, updateStatus: Failed });
   await vi.waitFor(async () =>

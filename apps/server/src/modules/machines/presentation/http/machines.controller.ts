@@ -23,6 +23,7 @@ import {
 import { CurrentAccountId, Public } from '../../../../shared/http/index.js';
 import { RuntimeId, type AccountId } from '../../../../shared/kernel/index.js';
 import {
+  CancelRuntimeUpdateUseCase,
   CreatePairingCodeUseCase,
   ListMachinesUseCase,
   PairMachineUseCase,
@@ -39,6 +40,7 @@ export class MachinesController {
     private readonly listMachinesUseCase: ListMachinesUseCase,
     private readonly unpairMachineUseCase: UnpairMachineUseCase,
     private readonly updateRuntimeUseCase: UpdateRuntimeUseCase,
+    private readonly cancelRuntimeUpdateUseCase: CancelRuntimeUpdateUseCase,
   ) {}
 
   @Get(MachinesApi.List)
@@ -71,6 +73,18 @@ export class MachinesController {
     @Param('runtimeId', { schema: runtimeSchema.shape.id }) runtimeId: string,
   ): Promise<void> {
     await this.updateRuntimeUseCase.execute(
+      accountId,
+      new RuntimeId(runtimeId),
+    );
+  }
+
+  @Delete(MachinesApi.CancelRuntimeUpdate)
+  @HttpCode(HttpStatus.ACCEPTED)
+  public async cancelRuntimeUpdate(
+    @CurrentAccountId() accountId: AccountId,
+    @Param('runtimeId', { schema: runtimeSchema.shape.id }) runtimeId: string,
+  ): Promise<void> {
+    await this.cancelRuntimeUpdateUseCase.execute(
       accountId,
       new RuntimeId(runtimeId),
     );

@@ -82,6 +82,7 @@ export class KeepMachineOnlineUseCase {
         updateStatus: this.updates.status,
         runtimes: this.watchRuntimes.runtimes,
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
+        onCancelRuntimeUpdate: (kind) => this.updateRuntime.cancel(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })
       .pipe(takeUntil(fromEvent(stop, 'abort')));

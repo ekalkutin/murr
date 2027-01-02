@@ -34,6 +34,7 @@ export default {
   installing: 'Installing…',
   installFailed: 'Couldn’t install',
   update: 'Update',
+  cancelUpdate: 'Cancel',
   updateWaiting: 'Waiting for agent',
   updateWaitingDetails: 'Will update by itself when the agent finishes',
   updateAvailable: '{{version}} is available',

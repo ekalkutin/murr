@@ -12,6 +12,7 @@ export type DisconnectReason =
 export type MachineConnection = Readonly<{
   isOpen: () => boolean;
   updateRuntime: (kind: RuntimeKind) => void;
+  cancelRuntimeUpdate: (kind: RuntimeKind) => void;
   close: (reason: DisconnectReason) => void;
 }>;
 

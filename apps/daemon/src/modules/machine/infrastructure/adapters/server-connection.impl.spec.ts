@@ -24,6 +24,7 @@ import {
   MachineConnectedElsewhere,
   MachineUnpaired,
 } from '../../application/exceptions/index.js';
+import type { ConnectOptions } from '../../application/ports/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import { ConnectionLost } from '../connection/connection-lost.exception.js';
@@ -63,10 +64,13 @@ afterEach(() => {
   server.close();
 });
 
+const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
+
 const options = () => ({
   updateStatus,
   runtimes,
   onUpdateRuntime,
+  onCancelRuntimeUpdate,
   onUnsupportedProtocol,
 });
 
@@ -165,6 +169,18 @@ it('keeps trying while the server is unreachable', async () => {
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('passes on that the user cancelled an update', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const kind = RuntimeKind.Codex;
+  send(socket, { event: ServerEvent.CancelRuntimeUpdate, data: { kind } });
+
+  await vi.waitFor(() =>
+    expect(onCancelRuntimeUpdate).toHaveBeenCalledExactlyOnceWith(kind),
+  );
+  expect(onUpdateRuntime).not.toHaveBeenCalled();
 });
 
 it('asks for an update after a protocol mismatch', async () => {

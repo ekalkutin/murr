@@ -15,6 +15,8 @@ export type ConnectOptions = Readonly<{
   runtimes: Observable<ReportedRuntimeDto[]>;
   /** Пользователь попросил обновить или установить runtime. */
   onUpdateRuntime: (kind: RuntimeKind) => void;
+  /** Пользователь передумал, пока обновление ждёт агентов. */
+  onCancelRuntimeUpdate: (kind: RuntimeKind) => void;
   /** Сервер говорит на другой версии протокола. */
   onUnsupportedProtocol: () => void;
 }>;

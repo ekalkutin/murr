@@ -24,7 +24,6 @@ import {
   ServerEvent,
   type MachineUpdateStatus,
   type ReportedRuntimeDto,
-  type RuntimeKind,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
@@ -56,6 +55,7 @@ export class ServerConnectionImpl extends ServerConnection {
       updateStatus,
       runtimes,
       onUpdateRuntime,
+      onCancelRuntimeUpdate,
       onUnsupportedProtocol,
     }: ConnectOptions,
   ): Observable<void> {
@@ -71,7 +71,10 @@ export class ServerConnectionImpl extends ServerConnection {
           this.sendPings(socket),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
-          this.receiveRuntimeUpdates(socket, onUpdateRuntime),
+          this.receiveRuntimeCommands(socket, {
+            onUpdateRuntime,
+            onCancelRuntimeUpdate,
+          }),
         ),
       );
     }).pipe(
@@ -154,7 +157,8 @@ export class ServerConnectionImpl extends ServerConnection {
         return EMPTY;
       case ServerEvent.Authenticated:
         return onAuthenticated(socket);
-      // Команды слушает receiveRuntimeUpdates().
+      // Команды слушает receiveRuntimeCommands().
+      case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
         return EMPTY;
@@ -185,14 +189,19 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
-  private receiveRuntimeUpdates(
+  private receiveRuntimeCommands(
     socket: ServerSocket,
-    onUpdateRuntime: (kind: RuntimeKind) => void,
+    {
+      onUpdateRuntime,
+      onCancelRuntimeUpdate,
+    }: Pick<ConnectOptions, 'onUpdateRuntime' | 'onCancelRuntimeUpdate'>,
   ): Observable<never> {
     return socket.events.pipe(
       tap((event) => {
         if (event.event === ServerEvent.UpdateRuntime)
           onUpdateRuntime(event.data.kind);
+        if (event.event === ServerEvent.CancelRuntimeUpdate)
+          onCancelRuntimeUpdate(event.data.kind);
       }),
       ignoreElements(),
     );

@@ -130,6 +130,11 @@ export class MachinesGateway
       isOpen: () => socket.readyState === WebSocket.OPEN,
       updateRuntime: (kind) =>
         send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
+      cancelRuntimeUpdate: (kind) =>
+        send(socket, {
+          event: ServerEvent.CancelRuntimeUpdate,
+          data: { kind },
+        }),
       close: (reason) => socket.close(closeCodes[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));

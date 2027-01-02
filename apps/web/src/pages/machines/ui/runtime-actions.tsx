@@ -16,21 +16,23 @@ import { CommandPopover } from './command-popover';
 type Props = {
   runtime: RuntimeDto;
   onUpdate: () => void;
+  onCancelUpdate: () => void;
+  isCancelling: boolean;
 };
 
 export const RuntimeActions: React.FC<Props> = (props) => {
-  const { runtime, onUpdate } = props;
+  const { runtime, onUpdate, onCancelUpdate, isCancelling } = props;
   const name = RUNTIME_NAMES[runtime.kind];
   const { update, signInCommand } = runtimeState(runtime);
-  const canUpdate =
-    update && runtime.updateStatus !== RuntimeUpdateStatus.Waiting;
+  const isWaiting = runtime.updateStatus === RuntimeUpdateStatus.Waiting;
+  const canUpdate = update && !isWaiting;
   const t = useMessages('machinesPage');
 
-  if (!signInCommand && !canUpdate) return null;
+  if (!signInCommand && !canUpdate && !isWaiting) return null;
 
   return (
     <ItemActions
-      className={`grow *:flex-1 ${signInCommand && canUpdate ? 'max-sm:basis-full' : ''}`}
+      className={`grow *:flex-1 ${signInCommand && (canUpdate || isWaiting) ? 'max-sm:basis-full' : ''}`}
     >
       {signInCommand && (
         <CommandPopover
@@ -46,6 +48,17 @@ export const RuntimeActions: React.FC<Props> = (props) => {
             </Button>
           }
         />
+      )}
+      {isWaiting && (
+        <Button
+          variant='secondary'
+          size='sm'
+          aria-label={`${t('cancelUpdate')}: ${name}`}
+          disabled={isCancelling}
+          onClick={onCancelUpdate}
+        >
+          {t('cancelUpdate')}
+        </Button>
       )}
       {canUpdate && (
         <Button

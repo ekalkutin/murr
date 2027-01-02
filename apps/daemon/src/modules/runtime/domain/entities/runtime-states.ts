@@ -76,6 +76,10 @@ export class RuntimeStates {
     this.setUpdate(kind, RuntimeUpdateStatus.Updating);
   }
 
+  public cancelUpdate(kind: RuntimeKind): void {
+    this.change({ updates: without(this.state.value.updates, kind) });
+  }
+
   /**
    * Принимает проверку, начатую после обновления, и возвращает `false`, если
    * оно не помогло. Новая версия и конец обновления видны одновременно.

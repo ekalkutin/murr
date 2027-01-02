@@ -1,3 +1,4 @@
+export { CancelRuntimeUpdateUseCase } from './cancel-runtime-update.use-case.js';
 export { CheckRuntimeOwnerUseCase } from './check-runtime-owner.use-case.js';
 export {
   ConnectMachineUseCase,

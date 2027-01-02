@@ -10,6 +10,8 @@ export const ServerEvent = {
   Pong: 'pong',
   /** Brings the latest version, also when the runtime is not installed. */
   UpdateRuntime: 'update-runtime',
+  /** Ignored once the update has started. */
+  CancelRuntimeUpdate: 'cancel-runtime-update',
 } as const;
 
 export const serverEventSchema = z.discriminatedUnion('event', [
@@ -21,6 +23,10 @@ export const serverEventSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal(ServerEvent.Pong) }),
   z.object({
     event: z.literal(ServerEvent.UpdateRuntime),
+    data: z.object({ kind: z.enum(RuntimeKind) }),
+  }),
+  z.object({
+    event: z.literal(ServerEvent.CancelRuntimeUpdate),
     data: z.object({ kind: z.enum(RuntimeKind) }),
   }),
 ]);
