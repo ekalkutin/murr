@@ -27,7 +27,7 @@ export class DeleteAgentUseCase {
       await this.agents.delete(id);
       // Агент мог работать на любой из них: чаты остаются на прежней машине.
       await this.deletions.add(
-        id,
+        { agentId: id, folders: agent.folders },
         await this.findOwnerMachines.execute(accountId),
       );
     });

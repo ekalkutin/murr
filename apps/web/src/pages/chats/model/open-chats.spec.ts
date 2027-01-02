@@ -114,6 +114,22 @@ it('skips tabs of chats that the machine no longer has', () => {
   expect(restore(true)).toEqual({ chatIds: ['kept'], shownId: 'main' });
 });
 
+it('skips tabs with chats of another agent', () => {
+  const stranger = chat('stranger', { agentId: 'other' });
+  const openChats: OpenChats = {
+    ...noOpenChats,
+    byAgent: { [agent.id]: { chatIds: ['stranger'], shownId: 'stranger' } },
+  };
+  const state = {
+    ...initialMachineChats,
+    isLoaded: true,
+    chats: { stranger },
+  };
+  expect(
+    withoutMissing(openChats, [agent], { [MACHINE.id]: state }).byAgent,
+  ).toEqual({ [agent.id]: { chatIds: [], shownId: 'main' } });
+});
+
 describe('chatToOpen', () => {
   it('opens the main chat at first and the last open one later', () => {
     const chats = [chat('a'), chat('main')];

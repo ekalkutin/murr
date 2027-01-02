@@ -4,7 +4,7 @@ import type { MachineAgentsDto } from '@murr/contracts/server/machines';
 
 import type { AccountId } from '../../../../shared/kernel/index.js';
 import {
-  FindMachineRuntimesUseCase,
+  FindMachineUseCase,
   FindOwnerMachinesUseCase,
   MachineAgentsChannel,
   type MachineId,
@@ -20,7 +20,7 @@ export class SyncMachineAgentsUseCase {
   constructor(
     private readonly agents: AgentRepository,
     private readonly deletions: AgentDeletionRepository,
-    private readonly findMachineRuntimes: FindMachineRuntimesUseCase,
+    private readonly findMachine: FindMachineUseCase,
     private readonly findOwnerMachines: FindOwnerMachinesUseCase,
     private readonly channel: MachineAgentsChannel,
   ) {}
@@ -43,7 +43,8 @@ export class SyncMachineAgentsUseCase {
     const previous = this.latest.get(id.value) ?? Promise.resolve();
     const current = previous.then(async () => {
       try {
-        this.channel.send(id, await this.load(id));
+        const agents = await this.load(id);
+        if (agents) this.channel.send(id, agents);
       } catch (error) {
         this.logger.error(error);
       }
@@ -53,16 +54,18 @@ export class SyncMachineAgentsUseCase {
     if (this.latest.get(id.value) === current) this.latest.delete(id.value);
   }
 
-  private async load(id: MachineId): Promise<MachineAgentsDto> {
-    const runtimes = await this.findMachineRuntimes.execute(id);
-    const agents = await this.agents.findByRuntimes(
-      runtimes.map((runtime) => runtime.id),
-    );
-    const deleted = await this.deletions.findByMachine(id);
+  /** `null`, если машину тем временем отвязали. */
+  private async load(id: MachineId): Promise<MachineAgentsDto | null> {
+    const machine = await this.findMachine.execute(id);
+    if (!machine) return null;
+
+    const agents = await this.agents.findByOwner(machine.ownerId);
+    const deletions = await this.deletions.findByMachine(id);
+    const folders = [...agents, ...deletions].flatMap((agent) => agent.folders);
 
     return {
       agents: agents.flatMap((agent) => {
-        const runtime = runtimes.find(
+        const runtime = machine.runtimes.find(
           (known) => agent.runtimeId && known.id.equals(agent.runtimeId),
         );
         if (!runtime) return [];
@@ -77,7 +80,8 @@ export class SyncMachineAgentsUseCase {
           },
         ];
       }),
-      deletedAgentIds: deleted.map(({ value }) => value),
+      deletedAgentIds: deletions.map(({ agentId }) => agentId.value),
+      projectFolders: [...new Set(folders)],
     };
   }
 }

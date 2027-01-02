@@ -1,9 +1,9 @@
 /* Everything about the look of chats that may still change is here. */
 @theme {
   --color-chat-accent: var(--chat-accent);
-  --color-chat-accent-text: var(--chat-accent-text);
   --color-chat-agent: var(--chat-agent);
   --color-chat-selected: var(--chat-selected);
+  --color-chat-quiet: var(--chat-quiet);
   --radius-chat-bubble: 20px;
   --radius-composer: 24px;
   --container-chat: clamp(1440px, 65vw, 1920px);
@@ -57,8 +57,18 @@
   }
 }
 
-/* `inline`, because a chat sets the color of its agent below the root. */
+/* `inline`, because these change below the root: in a chat of an agent and in a selected row. */
 @theme inline {
+  --color-chat-accent-text: var(--chat-accent-text);
+  --color-chat-own-pale: color-mix(
+    in srgb,
+    var(--agent-color, var(--chat-own)) 60%,
+    var(--background)
+  );
+  --color-chat-own-pale-foreground: light-dark(
+    var(--agent-color-pale-foreground-light, #fff),
+    var(--agent-color-pale-foreground-dark, #fff)
+  );
   --color-chat-own: var(--agent-color, var(--chat-own));
   --color-chat-own-foreground: var(
     --agent-color-foreground,
@@ -73,6 +83,22 @@
   --chat-own: #1c1c1e;
   --chat-own-foreground: #fff;
   --chat-agent: #fff;
+  --chat-quiet: color-mix(
+    in srgb,
+    var(--foreground) 5%,
+    var(--muted-foreground)
+  );
+  --chat-selected-muted: color-mix(
+    in srgb,
+    var(--foreground) 12%,
+    var(--muted-foreground)
+  );
+  --chat-selected-accent-text: color-mix(
+    in srgb,
+    var(--foreground) 6%,
+    var(--chat-accent-text)
+  );
+  --chat-selected-destructive: var(--destructive);
 }
 
 :root.dark {
@@ -81,10 +107,31 @@
   --chat-own: #3a3a3c;
   --chat-own-foreground: #fff;
   --chat-agent: #212121;
+  --chat-quiet: var(--muted-foreground);
+  --chat-selected-muted: color-mix(
+    in srgb,
+    var(--foreground) 3%,
+    var(--muted-foreground)
+  );
+  --chat-selected-accent-text: var(--chat-accent-text);
+  --chat-selected-destructive: color-mix(
+    in srgb,
+    var(--foreground) 5%,
+    var(--destructive)
+  );
 }
 
 :root:is(.light, .dark) {
   --chat-selected: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+/* On this background the usual colors of quiet text are too pale. */
+.chat-selected-row {
+  --muted-foreground: var(--chat-selected-muted);
+  --chat-accent-text: var(--chat-selected-accent-text);
+  --destructive: var(--chat-selected-destructive);
+
+  background: var(--chat-selected);
 }
 
 /* The tab is 28px high and stands in the middle of the header. */

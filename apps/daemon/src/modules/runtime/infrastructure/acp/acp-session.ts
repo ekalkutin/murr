@@ -19,6 +19,7 @@ import {
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type SessionConfigOption,
+  type ToolCallLocation,
   type ToolCallUpdate,
   type UpdateSessionNotification,
 } from '@agentclientprotocol/sdk/experimental/v2';
@@ -48,7 +49,7 @@ import {
 import type { AdapterProcess } from './adapter-process.js';
 import { readElicitationForm } from './elicitation-form.js';
 
-type Adapter = Pick<AdapterProcess, 'stream' | 'lastOutput' | 'stop'>;
+type Adapter = Pick<AdapterProcess, 'stream' | 'stop'>;
 
 /** Чем отличаются сессии разных адаптеров. */
 export type AcpProfile = Readonly<{
@@ -84,6 +85,8 @@ export class AcpSession extends RuntimeSession {
   private readonly logger = new Logger('Runtime');
   private readonly connection: ClientConnection;
   private readonly actions = new Map<string, AgentAction>();
+  /** Файлы, которых касается действие, по его id. */
+  private readonly locations = new Map<string, readonly string[]>();
   private readonly approvals = new Map<string, (optionId: string) => void>();
   private readonly forms = new Map<
     string,
@@ -318,7 +321,8 @@ export class AcpSession extends RuntimeSession {
 
   /** ACP присылает только изменившиеся поля. */
   private handleAction(update: ToolCallUpdate): void {
-    const { toolCallId: id, title, status } = update;
+    const { toolCallId: id, title, status, locations } = update;
+    if (locations) this.locations.set(id, pathsOf(locations));
     const previous = this.actions.get(id);
     const action: AgentAction = {
       id,
@@ -341,7 +345,7 @@ export class AcpSession extends RuntimeSession {
   ): Promise<RequestPermissionResponse> {
     if (signal.aborted) return CANCELLED;
 
-    const approval = toApproval(request, this.actions);
+    const approval = toApproval(request, this.describeSubject(request));
     if (approval.options.length === 0) return CANCELLED;
 
     const { promise, resolve } =
@@ -363,6 +367,28 @@ export class AcpSession extends RuntimeSession {
       approvalId: approval.id,
     });
     return response;
+  }
+
+  /** Команда целиком, а если это не команда, действие и полные пути файлов. */
+  private describeSubject({ subject }: RequestPermissionRequest): string[] {
+    if (!subject) return [];
+    if (RequestPermissionSubject.isCommand(subject)) return [subject.command];
+    if (!RequestPermissionSubject.isToolCall(subject)) return [];
+
+    const { toolCallId, title, rawInput, locations } = subject.toolCall;
+    const command =
+      rawInput && typeof rawInput === 'object' && 'command' in rawInput
+        ? rawInput.command
+        : null;
+    if (typeof command === 'string') return [command];
+
+    const paths = locations
+      ? pathsOf(locations)
+      : (this.locations.get(toolCallId) ?? []);
+    return [
+      title ?? this.actions.get(toolCallId)?.title ?? '',
+      paths.join('\n'),
+    ];
   }
 
   /** Вопросы, которые нельзя показать, отменяет: ответить на них некому. */
@@ -397,8 +423,8 @@ export class AcpSession extends RuntimeSession {
 
     this.isClosing = true;
     const failure = await this.failure();
-    const output = this.adapter.lastOutput();
-    if (output) this.logger.warn(output);
+    // Его вывод не пишем: там бывают сообщения чата.
+    this.logger.warn(failure.message);
     this.events.error(failure);
   }
 
@@ -452,38 +478,23 @@ const runFinished = (update: IdleStateUpdate): RuntimeSessionEvent => {
   return { type, result: RunResult.Failed, reason: message || stopReason };
 };
 
-/** Что именно одобряют: команда целиком, а если это не команда, её действие. */
-const subjectOf = (
-  { subject }: RequestPermissionRequest,
-  actions: ReadonlyMap<string, AgentAction>,
-): string | null => {
-  if (!subject) return null;
-  if (RequestPermissionSubject.isCommand(subject)) return subject.command;
-  if (!RequestPermissionSubject.isToolCall(subject)) return null;
-
-  const { toolCallId, title, rawInput } = subject.toolCall;
-  const command =
-    rawInput && typeof rawInput === 'object' && 'command' in rawInput
-      ? rawInput.command
-      : null;
-  if (typeof command === 'string') return command;
-  return title ?? actions.get(toolCallId)?.title ?? null;
-};
+const pathsOf = (locations: readonly ToolCallLocation[]): string[] => [
+  ...new Set(locations.map(({ path }) => path)),
+];
 
 const toApproval = (
   request: RequestPermissionRequest,
-  actions: ReadonlyMap<string, AgentAction>,
+  subject: readonly string[],
 ): Approval => {
   const { title, description, options } = request;
-  const subject = subjectOf(request, actions);
 
   return {
     id: randomUUID(),
     title,
     // Пользователь должен видеть саму команду, а не только рассказ о ней.
     description:
-      [description, subject === title ? null : subject]
-        .filter(Boolean)
+      [description, ...subject]
+        .filter((part) => part && part !== title)
         .join('\n\n') || null,
     // Вариант неизвестного вида нельзя показать: неясно, одобряет он или нет.
     options: options.flatMap(({ optionId, name, kind }) => {

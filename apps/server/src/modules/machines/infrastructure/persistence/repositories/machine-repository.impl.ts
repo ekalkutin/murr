@@ -10,9 +10,9 @@ import {
   type MachineReport,
 } from '../../../application/ports/index.js';
 import { Machine } from '../../../domain/entities/index.js';
-import type {
-  MachineId,
+import {
   MachinePublicKey,
+  type MachineId,
 } from '../../../domain/value-objects/index.js';
 
 @Injectable()
@@ -57,10 +57,26 @@ export class MachineRepositoryImpl extends MachineRepository {
     return row !== null;
   }
 
-  public override async delete(id: MachineId): Promise<void> {
-    await this.database.writer.orm.machines.Machine.where({
+  public override async unpair(id: MachineId): Promise<void> {
+    const { machines } = this.database.writer.orm;
+    const row = await machines.Machine.where({ id: id.value }).deleteFirst();
+    if (row)
+      await machines.UnpairedMachine.create({
+        id: row.id,
+        publicKey: row.publicKey,
+      });
+  }
+
+  public override async findUnpairedKey(
+    id: MachineId,
+  ): Promise<MachinePublicKey | null> {
+    const row = await this.database.reader.orm.machines.UnpairedMachine.where({
       id: id.value,
-    }).deleteFirst();
+    }).first();
+
+    return row
+      ? restoreAggregate(() => new MachinePublicKey(row.publicKey))
+      : null;
   }
 
   public override async findById(id: MachineId): Promise<Machine | null> {

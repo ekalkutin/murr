@@ -31,6 +31,10 @@
     "runtime": {
       "model": "Runtime",
       "namespace": "machines"
+    },
+    "unpaired_machine": {
+      "model": "UnpairedMachine",
+      "namespace": "machines"
     }
   },
   "domain": {
@@ -219,6 +223,13 @@
                   "kind": "scalar"
                 }
               },
+              "folders": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
               "machineId": {
                 "nullable": false,
                 "type": {
@@ -249,6 +260,9 @@
               "fields": {
                 "agentId": {
                   "column": "agentId"
+                },
+                "folders": {
+                  "column": "folders"
                 },
                 "machineId": {
                   "column": "machineId"
@@ -691,6 +705,50 @@
               "namespaceId": "machines",
               "table": "runtime"
             }
+          },
+          "UnpairedMachine": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "unpairedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "publicKey": {
+                  "column": "publicKey"
+                },
+                "unpairedAt": {
+                  "column": "unpairedAt"
+                }
+              },
+              "namespaceId": "machines",
+              "table": "unpaired_machine"
+            }
           }
         }
       }
@@ -853,6 +911,15 @@
                 "agentId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "folders": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
                   "nullable": false
                 },
                 "machineId": {
@@ -1269,6 +1336,40 @@
                   ]
                 }
               ]
+            },
+            "unpaired_machine": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "publicKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "unpairedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           }
         },
@@ -1283,7 +1384,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "251d83c2d0af904ba42cb7c29fec665455989d71d93e961cdb91bcb1f6a69fd6"
+    "storageHash": "2cb49cea9fffb5ab8971830f8e84719360126c4ee4bc7385e25133a5a7ee1b53"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

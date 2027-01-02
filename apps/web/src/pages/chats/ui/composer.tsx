@@ -11,6 +11,7 @@ import {
 } from '@murr/ui/primitives/input-group';
 
 import { useMessages } from '../../../shared/i18n';
+import { isComposing } from '../lib/composition';
 import { TOUCH_SCREEN, useMediaQuery } from '../lib/use-media-query';
 import { useChats } from '../model/use-chats';
 
@@ -21,6 +22,8 @@ type Props = {
   sendLabel?: string;
   /** Stands before the text, in the same line. */
   startAction?: React.ReactNode;
+  /** Where the focus is from the start. Never on a touch screen. */
+  takesFocus?: boolean;
   isOnline: boolean;
   onSend: (text: string) => void;
   /** Only while the agent works. */
@@ -36,6 +39,8 @@ export const Composer: React.FC<Props> = (props) => {
   const { draftKey, placeholder, isOnline, onSend, onStop, isStopping } = props;
   const t = useMessages('chats');
   const { label = t('message'), sendLabel = t('send'), startAction } = props;
+  const { takesFocus = true } = props;
+  const [takesFocusAtFirst] = useState(takesFocus);
   const { drafts } = useChats();
   const isTouch = useMediaQuery(TOUCH_SCREEN);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -47,8 +52,9 @@ export const Composer: React.FC<Props> = (props) => {
 
   useEffect(() => {
     // On a phone the keyboard would cover the chat.
-    if (!window.matchMedia(TOUCH_SCREEN).matches) textareaRef.current?.focus();
-  }, []);
+    if (takesFocusAtFirst && !window.matchMedia(TOUCH_SCREEN).matches)
+      textareaRef.current?.focus();
+  }, [takesFocusAtFirst]);
 
   // Not every browser has `field-sizing`.
   useLayoutEffect(() => {
@@ -76,7 +82,7 @@ export const Composer: React.FC<Props> = (props) => {
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'Enter' || event.shiftKey || isTouch) return;
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     event.preventDefault();
     send();
   };

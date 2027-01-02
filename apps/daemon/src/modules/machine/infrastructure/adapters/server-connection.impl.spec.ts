@@ -15,6 +15,7 @@ import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 import {
   DaemonEvent,
   daemonEventSchema,
+  MACHINE_UNPAIRED_REASON,
   machineAuthenticationText,
   MachineCloseCode,
   MachineUpdateStatus,
@@ -143,20 +144,25 @@ it('ignores events it does not know', async () => {
 });
 
 it.each([
-  [MachineCloseCode.Unpaired, MachineUnpaired],
-  [MachineCloseCode.ConnectedElsewhere, MachineConnectedElsewhere],
-])('does not reconnect after close code %i', async (code, exception) => {
-  const { onError, socket } = await connect();
-  socket.close(code);
+  [MachineCloseCode.Unpaired, MACHINE_UNPAIRED_REASON, MachineUnpaired],
+  [MachineCloseCode.ConnectedElsewhere, '', MachineConnectedElsewhere],
+])(
+  'does not reconnect after close code %i',
+  async (code, reason, exception) => {
+    const { onError, socket } = await connect();
+    socket.close(code, reason);
 
-  await vi.waitFor(() =>
-    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(exception)),
-  );
-});
+    await vi.waitFor(() =>
+      expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(exception)),
+    );
+  },
+);
 
 it.each([
   ['the server went away', 1001],
   ['a protocol mismatch', MachineCloseCode.UnsupportedProtocol],
+  ['the server did not recognize it', MachineCloseCode.Unknown],
+  ['an older server did not recognize it', MachineCloseCode.Unpaired],
 ])('connects again after %s', async (_, code) => {
   const { onError, socket } = await connect();
   const reconnected = once(server, 'connection');

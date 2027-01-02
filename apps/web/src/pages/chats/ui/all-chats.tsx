@@ -37,6 +37,8 @@ import { AllChatsList } from './all-chats-list';
 import { AllChatsSkeleton } from './all-chats-skeleton';
 import { ChatPanel } from './chat-panel';
 import { NewChatForm } from './new-chat-form';
+import { ScreenState } from './screen-state';
+import { SidePanel } from './side-panel';
 import { StartedChat } from './started-chat';
 
 const LIST_MIN_WIDTH = 320;
@@ -85,15 +87,37 @@ export const AllChats: React.FC<Props> = (props) => {
     !chats.length && !isLoading && !offline.length && !unsupported.length;
 
   const openAgent = agents.find(({ id }) => id === open?.agentId);
-  const panel = open?.chatId && openAgent?.machine && (
-    <ChatPanel
-      agent={openAgent}
-      machine={openAgent.machine}
-      state={machines[openAgent.machine.id] ?? initialMachineChats}
-      chatId={open.chatId}
-      chat={chats.find(({ id }) => id === open.chatId)}
-    />
+  const openChat = chats.find(
+    ({ id, agent }) => id === open?.chatId && agent.id === open.agentId,
   );
+
+  const renderPanel = (chatId: string) => {
+    if (openAgent?.machine)
+      return (
+        <ChatPanel
+          agent={openAgent}
+          machine={openAgent.machine}
+          state={machines[openAgent.machine.id] ?? initialMachineChats}
+          chatId={chatId}
+          chat={openChat}
+        />
+      );
+    const title = openAgent ? openAgent.name : t('allChats');
+    return (
+      <SidePanel chatId={chatId} label={title} title={title}>
+        {openAgent ? (
+          <ScreenState title={t('noMachineTitle')}>
+            {t('noMachineText')}
+          </ScreenState>
+        ) : (
+          <ScreenState title={t('notFoundTitle')}>
+            {t('agentOfChatNotFound')}
+          </ScreenState>
+        )}
+      </SidePanel>
+    );
+  };
+  const panel = open?.chatId && renderPanel(open.chatId);
 
   const list = (
     <div className='h-full overflow-y-auto px-3 pb-8 md:px-6'>
@@ -109,6 +133,7 @@ export const AllChats: React.FC<Props> = (props) => {
               agent={picked}
               onAgentChange={({ id }) => setPickedId(id)}
               onStart={setStartedId}
+              takesFocus={!panel}
             />
           )}
         </div>
@@ -149,7 +174,7 @@ export const AllChats: React.FC<Props> = (props) => {
         ))}
         <AllChatsList
           chats={chats}
-          selectedId={open?.chatId ?? null}
+          selectedId={openChat?.id ?? null}
           startedId={startedId}
         />
         {isLoading && <AllChatsSkeleton />}
