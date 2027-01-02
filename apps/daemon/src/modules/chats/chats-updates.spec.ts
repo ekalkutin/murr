@@ -295,6 +295,23 @@ it('remembers after a restart which instructions the agent has got', async () =>
   expect(daemon.runtime.session.instructionsHash).toBe('new');
 });
 
+it('remembers after a restart that the agent has forgotten its instructions', async () => {
+  const chatId = await createChat();
+  const { session } = daemon.runtime;
+  session.instructionsHash = 'known';
+  await say(chatId, 'Second');
+  finish();
+  session.instructionsHash = null;
+  session.events.next({ type: AgentEventType.InstructionsForgotten });
+  daemon.crash();
+
+  daemon = new TestDaemon(path);
+  client = daemon.openClient();
+  await say(chatId, 'Third');
+
+  expect(daemon.runtime.session.instructionsHash).toBeNull();
+});
+
 it('remembers processes left by a session that was closed for an update', async () => {
   await createChat();
   finish();

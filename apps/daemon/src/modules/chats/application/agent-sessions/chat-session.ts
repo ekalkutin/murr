@@ -547,11 +547,15 @@ export class ChatSession {
    * которая ничего не получила, не сохраняем: её мог не сохранить и runtime.
    */
   private saveSessionId(): void {
+    if (!this.session || !this.hasSent || this.isIdSaved) return;
+    this.saveSession();
+    this.isIdSaved = true;
+  }
+
+  private saveSession(): void {
     const { chatId, store } = this.options;
     const { session } = this;
-    if (!session || !this.hasSent || this.isIdSaved) return;
-    store.write(() => store.saveRuntimeSession(chatId, session));
-    this.isIdSaved = true;
+    if (session) store.write(() => store.saveRuntimeSession(chatId, session));
   }
 
   /** Может повториться, поэтому меняет состояние в памяти только после записи. */
@@ -602,6 +606,8 @@ export class ChatSession {
         });
       case AgentEventType.QuestionsClosed:
         return this.expireForm(event.formId);
+      case AgentEventType.InstructionsForgotten:
+        return this.saveSession();
     }
   }
 
