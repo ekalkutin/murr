@@ -1,12 +1,29 @@
 import { z } from 'zod';
 
+import { MessageAuthor } from './chat-item.dto.ts';
 import { runSchema } from './run.dto.ts';
+
+/**
+ * Every agent has a main chat for as long as it exists. It starts with the first
+ * message, as any other chat, and is deleted only together with the agent.
+ */
+export const mainChatIdOf = (agentId: string): string => agentId;
+
+export const latestMessageSchema = z.object({
+  author: z.enum(MessageAuthor),
+  /** Only the beginning, enough for a list. */
+  text: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type LatestMessageDto = z.infer<typeof latestMessageSchema>;
 
 export const chatSchema = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
   title: z.string(),
   latestRun: runSchema,
+  /** Without the one the agent is still writing. */
+  latestMessage: latestMessageSchema.optional(),
   /**
    * The message of `latestRun` with `MessageDelivery.Unknown`, otherwise `null`.
    * While there is one, offer `resend-message` instead of `continue-run` and warn

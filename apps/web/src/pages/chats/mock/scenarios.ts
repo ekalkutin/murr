@@ -3,6 +3,7 @@ import {
   ApprovalOptionKind,
   MessageDelivery,
   MessageStatus,
+  RunFailureCode,
   RunStatus,
   type ApprovalDto,
   type QuestionDto,
@@ -23,6 +24,7 @@ export const Scenario = {
   Undelivered: 'undelivered',
   UnknownDelivery: 'unknown-delivery',
   SessionLost: 'session-lost',
+  PermissionsTightened: 'permissions-tightened',
   Parallel: 'parallel',
   Offline: 'offline',
   ConnectionLost: 'connection-lost',
@@ -440,6 +442,22 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       'Добавил дату в список. Формат взял такой же, как в карточке.',
     );
     chat.setRunStatus(RunStatus.Completed);
+    chat.markRead();
+    return withChat(chat);
+  },
+  [Scenario.PermissionsTightened]: () => {
+    const chat = migrationChat(20);
+    chat.agentMessage('Колонка готова, тесты гоняю в фоне.');
+    chat.setRunStatus(RunStatus.Completed);
+    chat.workStopped();
+    chat.startRun();
+    chat.accountMessage('Запусти их ещё раз.');
+    chat.action('Запускаю pnpm test', ActionStatus.Cancelled);
+    chat.setRunStatus(
+      RunStatus.Failed,
+      null,
+      RunFailureCode.PermissionsTightened,
+    );
     chat.markRead();
     return withChat(chat);
   },

@@ -24,7 +24,6 @@ import {
   ServerEvent,
   type MachineUpdateStatus,
   type ReportedRuntimeDto,
-  type RuntimeKind,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
@@ -36,6 +35,7 @@ import {
 } from '../../application/ports/index.js';
 import type { Machine } from '../../domain/entities/index.js';
 import { ConnectionLost } from '../connection/connection-lost.exception.js';
+import { MachineUnknown } from '../connection/machine-unknown.exception.js';
 import { reconnect } from '../connection/reconnect.js';
 import { ServerSocket } from '../connection/server-socket.js';
 import { webSocketUrl } from '../connection/server-url.js';
@@ -55,7 +55,10 @@ export class ServerConnectionImpl extends ServerConnection {
     {
       updateStatus,
       runtimes,
+      onAgents,
+      deletedAgents,
       onUpdateRuntime,
+      onCancelRuntimeUpdate,
       onUnsupportedProtocol,
     }: ConnectOptions,
   ): Observable<void> {
@@ -71,7 +74,12 @@ export class ServerConnectionImpl extends ServerConnection {
           this.sendPings(socket),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
-          this.receiveRuntimeUpdates(socket, onUpdateRuntime),
+          this.confirmDeletions(socket, deletedAgents),
+          this.receiveCommands(socket, {
+            onAgents,
+            onUpdateRuntime,
+            onCancelRuntimeUpdate,
+          }),
         ),
       );
     }).pipe(
@@ -99,7 +107,9 @@ export class ServerConnectionImpl extends ServerConnection {
     }).pipe(
       timeout(UNPAIR_TIMEOUT_MS),
       catchError((error: unknown) => {
-        if (error instanceof MachineUnpaired) return EMPTY;
+        const isGone =
+          error instanceof MachineUnpaired || error instanceof MachineUnknown;
+        if (isGone) return EMPTY;
         throw error;
       }),
     );
@@ -154,7 +164,9 @@ export class ServerConnectionImpl extends ServerConnection {
         return EMPTY;
       case ServerEvent.Authenticated:
         return onAuthenticated(socket);
-      // Команды слушает receiveRuntimeUpdates().
+      // Их слушает receiveCommands().
+      case ServerEvent.Agents:
+      case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
         return EMPTY;
@@ -185,14 +197,39 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
-  private receiveRuntimeUpdates(
+  private confirmDeletions(
     socket: ServerSocket,
-    onUpdateRuntime: (kind: RuntimeKind) => void,
+    deletedAgents: Observable<string>,
+  ): Observable<never> {
+    return deletedAgents.pipe(
+      tap((agentId) =>
+        socket.send({
+          event: DaemonEvent.ConfirmAgentDeleted,
+          data: { agentId },
+        }),
+      ),
+      ignoreElements(),
+    );
+  }
+
+  private receiveCommands(
+    socket: ServerSocket,
+    {
+      onAgents,
+      onUpdateRuntime,
+      onCancelRuntimeUpdate,
+    }: Pick<
+      ConnectOptions,
+      'onAgents' | 'onUpdateRuntime' | 'onCancelRuntimeUpdate'
+    >,
   ): Observable<never> {
     return socket.events.pipe(
       tap((event) => {
+        if (event.event === ServerEvent.Agents) onAgents(event.data);
         if (event.event === ServerEvent.UpdateRuntime)
           onUpdateRuntime(event.data.kind);
+        if (event.event === ServerEvent.CancelRuntimeUpdate)
+          onCancelRuntimeUpdate(event.data.kind);
       }),
       ignoreElements(),
     );

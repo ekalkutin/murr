@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 
 import type { QuestionAnswerDto } from '@murr/contracts/daemon/chats';
+import { RuntimeKind } from '@murr/contracts/server/machines';
 
 import {
   AgentRuntime,
@@ -15,6 +16,10 @@ export class FakeAgentSession extends AgentSession {
   public readonly answers: [approvalId: string, optionId: string][] = [];
   /** Сообщения, ответы на одобрения и вопросы в том порядке, в каком пришли. */
   public readonly received: unknown[] = [];
+  public runtimeKind: RuntimeKind = RuntimeKind.Codex;
+  public isFree = true;
+  public lastActiveAt = 0;
+  public isOutdated = false;
   public isStopped = false;
   public isClosed = false;
 
@@ -57,6 +62,9 @@ export class FakeAgentRuntime extends AgentRuntime {
   public openWith:
     ((session: FakeAgentSession) => Promise<AgentSession>) | null = null;
 
+  /** Пока не завершится, runtime обновляется. */
+  public updated = Promise.resolve();
+
   public get session(): FakeAgentSession {
     const session = this.sessions.at(-1);
     if (!session) throw new Error('No session has been opened');
@@ -73,5 +81,13 @@ export class FakeAgentRuntime extends AgentRuntime {
     if (this.openWith) return this.openWith(session);
     this.sessions.push(session);
     return session;
+  }
+
+  public async whenUpdated(_: string, signal: AbortSignal): Promise<void> {
+    const aborted = Promise.withResolvers<never>();
+    signal.addEventListener('abort', () => aborted.reject(signal.reason), {
+      once: true,
+    });
+    await Promise.race([this.updated, aborted.promise]);
   }
 }

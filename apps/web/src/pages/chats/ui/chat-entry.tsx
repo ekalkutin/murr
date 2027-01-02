@@ -126,10 +126,15 @@ export const ChatEntry: React.FC<Props> = (props) => {
           />
         );
       case ChatItemKind.SessionLost:
+      case ChatItemKind.WorkStopped:
         return (
           <Marker variant='separator' className='my-2 text-[13px]/5'>
             <MarkerContent className='max-w-[min(75%,420px)] flex-initial!'>
-              {t('sessionLost')}
+              {t(
+                item.kind === ChatItemKind.SessionLost
+                  ? 'sessionLost'
+                  : 'workStopped',
+              )}
             </MarkerContent>
           </Marker>
         );

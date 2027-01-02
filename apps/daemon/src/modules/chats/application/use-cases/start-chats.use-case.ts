@@ -10,13 +10,14 @@ import { EraseDeletedChatsUseCase } from './erase-deleted-chats.use-case.js';
 const RETRY_MS = 1000;
 
 /**
- * Нужен после каждого открытия базы и после каждой новой привязки. Прерывает
- * работу, которую не закончил прошлый запуск, сам её не продолжает.
+ * Нужен после каждого открытия базы. Прерывает работу, которую не закончил
+ * прошлый запуск, сам её не продолжает.
  */
 @Injectable()
 export class StartChatsUseCase {
   private readonly logger = new Logger('Chats');
   private isStarted = false;
+  private readonly stopping = new AbortController();
 
   constructor(
     private readonly store: ChatStore,
@@ -28,10 +29,15 @@ export class StartChatsUseCase {
     return this.isStarted;
   }
 
-  /** Повторяет, пока не запишет. Бросает ошибку, если база повреждена. */
-  public async execute(machineId: string): Promise<void> {
-    while (!this.tryStart(machineId))
+  /**
+   * Повторяет, пока не запишет. Бросает ошибку, если база повреждена или запуск
+   * отменили.
+   */
+  public async execute(): Promise<void> {
+    while (!this.tryStart()) {
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      this.stopping.signal.throwIfAborted();
+    }
 
     this.isStarted = true;
     this.eraseDeletedChats
@@ -39,9 +45,13 @@ export class StartChatsUseCase {
       .catch((error) => this.logger.error('Could not erase chats', error));
   }
 
-  private tryStart(machineId: string): boolean {
+  /** После этого базу можно закрыть. */
+  public stop(): void {
+    this.stopping.abort();
+  }
+
+  private tryStart(): boolean {
     try {
-      this.store.write(() => this.store.setMachine(machineId));
       for (const chatId of this.store.listUnsettledChatIds())
         this.interrupt(chatId);
       return true;

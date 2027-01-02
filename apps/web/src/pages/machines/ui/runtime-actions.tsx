@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 
 import {
   RuntimeUpdateStatus,
@@ -9,6 +9,7 @@ import { ItemActions } from '@murr/ui/primitives/item';
 
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { createClickGuard } from '../lib/click-guard';
 import { runtimeState } from '../lib/runtime-state';
 
 import { CommandPopover } from './command-popover';
@@ -16,21 +17,30 @@ import { CommandPopover } from './command-popover';
 type Props = {
   runtime: RuntimeDto;
   onUpdate: () => void;
+  onCancelUpdate: () => void;
+  isCancelling: boolean;
 };
 
 export const RuntimeActions: React.FC<Props> = (props) => {
-  const { runtime, onUpdate } = props;
+  const { runtime, onUpdate, onCancelUpdate, isCancelling } = props;
   const name = RUNTIME_NAMES[runtime.kind];
   const { update, signInCommand } = runtimeState(runtime);
-  const canUpdate =
-    update && runtime.updateStatus !== RuntimeUpdateStatus.Waiting;
+  const isWaiting = runtime.updateStatus === RuntimeUpdateStatus.Waiting;
+  const canUpdate = update && !isWaiting;
+  const [guard] = React.useState(createClickGuard);
   const t = useMessages('machinesPage');
 
-  if (!signInCommand && !canUpdate) return null;
+  // "Update" appears right under the pointer that has clicked "Cancel".
+  React.useLayoutEffect(
+    () => (isWaiting ? guard.hold : undefined),
+    [guard, isWaiting],
+  );
+
+  if (!signInCommand && !canUpdate && !isWaiting) return null;
 
   return (
     <ItemActions
-      className={`grow *:flex-1 ${signInCommand && canUpdate ? 'max-sm:basis-full' : ''}`}
+      className={`grow *:flex-1 ${signInCommand && (canUpdate || isWaiting) ? 'max-sm:basis-full' : ''}`}
     >
       {signInCommand && (
         <CommandPopover
@@ -47,12 +57,25 @@ export const RuntimeActions: React.FC<Props> = (props) => {
           }
         />
       )}
+      {isWaiting && (
+        <Button
+          variant='secondary'
+          size='sm'
+          aria-label={`${t('cancelUpdate')}: ${name}`}
+          disabled={isCancelling}
+          onClick={onCancelUpdate}
+        >
+          {t('cancelUpdate')}
+        </Button>
+      )}
       {canUpdate && (
         <Button
           variant='secondary'
           size='sm'
           aria-label={`${t(update.label)}: ${name}`}
-          onClick={onUpdate}
+          onClick={() => {
+            if (guard.accepts()) onUpdate();
+          }}
         >
           {t(update.label)}
         </Button>

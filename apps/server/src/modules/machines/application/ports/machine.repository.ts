@@ -14,6 +14,8 @@ export type MachineReport = Readonly<{
 }>;
 
 export abstract class MachineRepository {
+  /** До конца транзакции никто другой не займёт этот номер. */
+  public abstract lockById(id: MachineId): Promise<void>;
   /** Не сохраняет то, что пишут `markSeen()` и `saveReport()`. */
   public abstract save(machine: Machine): Promise<void>;
   /**
@@ -26,7 +28,12 @@ export abstract class MachineRepository {
     id: MachineId,
     report: MachineReport,
   ): Promise<boolean>;
-  public abstract delete(id: MachineId): Promise<void>;
+  /** Удаляет машину и запоминает её ключ: отвязанной назовём только её. */
+  public abstract unpair(id: MachineId): Promise<void>;
+  /** `null`, если машину не отвязывали, в том числе если о ней не слышали. */
+  public abstract findUnpairedKey(
+    id: MachineId,
+  ): Promise<MachinePublicKey | null>;
   public abstract findById(id: MachineId): Promise<Machine | null>;
   public abstract findByPublicKey(
     publicKey: MachinePublicKey,

@@ -34,6 +34,8 @@ export default {
   installing: 'Installing…',
   installFailed: 'Couldn’t install',
   update: 'Update',
+  cancelUpdate: 'Cancel',
+  cancelUpdateFailed: 'Couldn’t cancel the update',
   updateWaiting: 'Waiting for agent',
   updateWaitingDetails: 'Will update by itself when the agent finishes',
   updateAvailable: '{{version}} is available',
@@ -42,5 +44,5 @@ export default {
   unpair: 'Unpair',
   unpairTitle: 'Unpair “{{name}}”?',
   unpairDescription:
-    'Its agents will stay but won’t be able to work. To bring the machine back, you will need a new code.',
+    'All chats on this machine will be gone for good. Its agents and their folders will stay, but the agents won’t be able to work. To bring the machine back, you will need a new code, and it won’t restore the chats.',
 };

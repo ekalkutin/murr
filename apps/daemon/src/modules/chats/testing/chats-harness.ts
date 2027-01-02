@@ -1,5 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
-
 import { Subject } from 'rxjs';
 
 import {
@@ -13,17 +11,10 @@ import {
   type ReceivedChatItemDto,
 } from '@murr/contracts/daemon/chats';
 
-import { AgentSessions } from '../application/agent-sessions/index.js';
-import {
-  ConnectClientUseCase,
-  DeleteAgentChatsUseCase,
-  DeleteAllChatsUseCase,
-  EraseDeletedChatsUseCase,
-  ExecuteChatCommandUseCase,
-  ShutDownChatsUseCase,
-  StartChatsUseCase,
-} from '../application/use-cases/index.js';
-import { ChatStoreImpl, openDatabase } from '../infrastructure/index.js';
+import { openChats, type OpenChats } from '../application/open-chats.js';
+import type { ConnectClientUseCase } from '../application/use-cases/index.js';
+import { ChatStoreImpl } from '../infrastructure/persistence/chat-store.impl.js';
+import { openDatabase } from '../infrastructure/persistence/open-database.js';
 
 import { FakeAgentRuntime } from './fake-agent-runtime.js';
 
@@ -118,62 +109,49 @@ export const MACHINE_ID = '5b0c9f0e-7f57-4f0c-8a53-6f1f8a3c9d21';
 /** Один запуск daemon над файлом базы. */
 export class TestDaemon {
   public readonly runtime = new FakeAgentRuntime();
-  public readonly store: ChatStoreImpl;
-  public readonly deleteAgentChats: DeleteAgentChatsUseCase;
-  public readonly deleteAllChats: DeleteAllChatsUseCase;
-  public readonly shutDownChats: ShutDownChatsUseCase;
-  public readonly startChats: StartChatsUseCase;
+  public readonly chats: OpenChats;
   /** Без сбоев записи всё готово сразу, ждать не нужно. */
   public readonly started: Promise<void>;
-  private readonly eraseDeletedChats: EraseDeletedChatsUseCase;
-  private readonly connect: ConnectClientUseCase;
-  private readonly database: DatabaseSync;
 
-  constructor(path: string, machineId = MACHINE_ID) {
-    this.database = openDatabase({
+  constructor(path: string) {
+    const database = openDatabase({
       path,
-      machineId,
+      machineId: MACHINE_ID,
       lock: { isAcquired: true },
     });
-    this.store = new ChatStoreImpl(this.database);
-    const sessions = new AgentSessions(this.store, this.runtime);
-    const eraser = new EraseDeletedChatsUseCase(this.store);
-    this.eraseDeletedChats = eraser;
-    this.startChats = new StartChatsUseCase(this.store, eraser);
+    this.chats = openChats(new ChatStoreImpl(database), this.runtime);
+    this.started = this.startChats.execute();
+  }
 
-    this.deleteAgentChats = new DeleteAgentChatsUseCase(
-      this.store,
-      sessions,
-      eraser,
-    );
-    this.deleteAllChats = new DeleteAllChatsUseCase(
-      this.store,
-      sessions,
-      eraser,
-    );
-    this.shutDownChats = new ShutDownChatsUseCase(sessions, eraser);
-    this.connect = new ConnectClientUseCase(
-      this.store,
-      sessions,
-      new ExecuteChatCommandUseCase(this.store, sessions),
-      this.startChats,
-    );
-    this.started = this.startChats.execute(machineId);
+  public get store() {
+    return this.chats.store;
+  }
+
+  public get startChats() {
+    return this.chats.startChats;
+  }
+
+  public get deleteAgentChats() {
+    return this.chats.deleteAgentChats;
+  }
+
+  public get shutDownChats() {
+    return this.chats.shutDownChats;
   }
 
   public openClient(cursor: ChatsCursorDto | null = null): TestClient {
-    const client = new TestClient(this.connect);
+    const client = new TestClient(this.chats.connectClient);
     client.subscribe(cursor);
     return client;
   }
 
   public openSilentClient(): TestClient {
-    return new TestClient(this.connect);
+    return new TestClient(this.chats.connectClient);
   }
 
   /** Как при падении: сессии никто не закрывает. */
   public crash(): void {
-    this.eraseDeletedChats.stop();
-    this.database.close();
+    this.chats.eraseDeletedChats.stop();
+    this.store.close();
   }
 }

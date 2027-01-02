@@ -8,5 +8,10 @@ export abstract class PairingStore {
    */
   public abstract load(): Promise<Machine | null>;
   public abstract save(machine: Machine): Promise<void>;
+  /** Дописывает аккаунт в привязку этой машины, если его там ещё нет. */
+  public abstract rememberAccount(
+    machine: Machine,
+    accountId: string,
+  ): Promise<void>;
   public abstract delete(machine: Machine): Promise<void>;
 }

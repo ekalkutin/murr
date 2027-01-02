@@ -4,11 +4,18 @@ import { MachinesModule } from '../machines/index.js';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
-import { PRESENTATION_CONTROLLERS } from './presentation/index.js';
+import {
+  PRESENTATION_CONTROLLERS,
+  PRESENTATION_PROVIDERS,
+} from './presentation/index.js';
 
 @Module({
   imports: [MachinesModule],
   controllers: PRESENTATION_CONTROLLERS,
-  providers: [...APPLICATION_PROVIDERS, ...INFRASTRUCTURE_PROVIDERS],
+  providers: [
+    ...APPLICATION_PROVIDERS,
+    ...INFRASTRUCTURE_PROVIDERS,
+    ...PRESENTATION_PROVIDERS,
+  ],
 })
 export class AgentsModule {}

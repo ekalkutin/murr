@@ -6,6 +6,7 @@ import type {
   QuestionAnswerDto,
   QuestionDto,
 } from '@murr/contracts/daemon/chats';
+import type { RuntimeKind } from '@murr/contracts/server/machines';
 
 import type { RunResult } from '../../domain/chat-rules.js';
 
@@ -26,7 +27,8 @@ export const AgentEventType = {
 /**
  * Все id здесь выдаёт runtime. Id сообщений и действий различаются в пределах
  * run, id одобрений и вопросов — пока на них не ответили. Всё, что относится к
- * run, приходит до `RunFinished`: записи законченного run уже не меняются.
+ * run, приходит до `RunFinished`: записи законченного run уже не меняются. Кроме
+ * одобрений и вопросов: их закрывают `ApprovalClosed` и `QuestionsClosed`.
  */
 export type AgentEvent = Readonly<
   | { type: typeof AgentEventType.RunStarted }
@@ -66,10 +68,26 @@ export type AgentEvent = Readonly<
 export abstract class AgentSession {
   /** По нему сессию продолжают, даже после перезапуска daemon. */
   public abstract readonly id: string;
-  /** Завершается после `close()`, а если runtime упал — ошибкой. */
+  /**
+   * Завершается, когда сессию закрыли, чтобы обновить runtime: следующее
+   * сообщение продолжит её по `id`. Если runtime упал, завершается ошибкой.
+   */
   public abstract readonly events: Observable<AgentEvent>;
+  public abstract readonly runtimeKind: RuntimeKind;
+  /** Агент ничего не делает, и в фоне от него ничего не осталось. */
+  public abstract readonly isFree: boolean;
+  /** Когда менялись run или работа в фоне. */
+  public abstract readonly lastActiveAt: number;
+  /**
+   * Агент свободен, а его настройки с тех пор изменились. Закройте сессию и
+   * продолжите её по `id`, чтобы он их получил.
+   */
+  public abstract readonly isOutdated: boolean;
 
-  /** Во время работы агента сообщение дополняет текущий run. */
+  /**
+   * Во время работы агента сообщение дополняет текущий run. Бросает
+   * `RuntimeUpdating`, если runtime уже обновляется: агент его не получил.
+   */
   public abstract send(text: string): Promise<void>;
   public abstract stop(): Promise<void>;
   public abstract answerApproval(approvalId: string, optionId: string): void;
@@ -89,6 +107,12 @@ export abstract class AgentSession {
 /** Runtime ответил, что такой сессии у него нет. Другие сбои сюда не относятся. */
 export class RuntimeSessionNotFound extends Error {}
 
+/** Пользователь включил «спрашивать», а продолжить с вопросами агент не мог. */
+export class PermissionsTightened extends Error {}
+
+/** Runtime обновляется. Дождитесь `whenUpdated()` и повторите. */
+export class RuntimeUpdating extends Error {}
+
 export type OpenSessionOptions = Readonly<{
   agentId: string;
   /** `null` начинает новую сессию. */
@@ -102,6 +126,14 @@ export type OpenSessionOptions = Readonly<{
 
 /** Открывает сессию агента в его папке и с его инструкциями. */
 export abstract class AgentRuntime {
-  /** Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет. */
+  /**
+   * Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет, и
+   * `RuntimeUpdating`, если runtime обновляется.
+   */
   public abstract open(options: OpenSessionOptions): Promise<AgentSession>;
+  /** Ждёт конца обновления, а после отмены завершается ошибкой. */
+  public abstract whenUpdated(
+    agentId: string,
+    signal: AbortSignal,
+  ): Promise<void>;
 }

@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'e9e17e8459a8308ff79937fbc05396ff1c6b6b3afdd1a16b7653f00b61d05039'>;
+  StorageHashBase<'c3e229db4d6cc526af35c9917b5f5fbcec8c856d46190b08740c2dfd698b34c6'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -328,11 +328,13 @@ export namespace Models {
     avatar: FieldOutputTypes['agents']['Agent']['avatar'];
     createdAt: FieldOutputTypes['agents']['Agent']['createdAt'];
     description: FieldOutputTypes['agents']['Agent']['description'];
+    folders: FieldOutputTypes['agents']['Agent']['folders'];
     id: FieldOutputTypes['agents']['Agent']['id'];
     instructions: FieldOutputTypes['agents']['Agent']['instructions'];
     name: FieldOutputTypes['agents']['Agent']['name'];
     nameKey: FieldOutputTypes['agents']['Agent']['nameKey'];
     ownerId: FieldOutputTypes['agents']['Agent']['ownerId'];
+    permissionMode: FieldOutputTypes['agents']['Agent']['permissionMode'];
     runtimeId: FieldOutputTypes['agents']['Agent']['runtimeId'];
     avatarImage: agents_AvatarImage | null;
     owner: identity_Account;
@@ -345,6 +347,21 @@ export namespace Models {
     id: FieldOutputTypes['agents']['AvatarImage']['id'];
     agent: agents_Agent;
     readonly [RelationKeys]?: 'agent';
+  };
+  export type agents_DeletedAgent = {
+    folders: FieldOutputTypes['agents']['DeletedAgent']['folders'];
+    id: FieldOutputTypes['agents']['DeletedAgent']['id'];
+    ownerId: FieldOutputTypes['agents']['DeletedAgent']['ownerId'];
+    confirmations: agents_DeletionConfirmation[];
+    owner: identity_Account;
+    readonly [RelationKeys]?: 'confirmations' | 'owner';
+  };
+  export type agents_DeletionConfirmation = {
+    agentId: FieldOutputTypes['agents']['DeletionConfirmation']['agentId'];
+    machineId: FieldOutputTypes['agents']['DeletionConfirmation']['machineId'];
+    agent: agents_DeletedAgent;
+    machine: machines_Machine;
+    readonly [RelationKeys]?: 'agent' | 'machine';
   };
   export type identity_Account = {
     createdAt: FieldOutputTypes['identity']['Account']['createdAt'];
@@ -386,12 +403,20 @@ export namespace Models {
     machine: machines_Machine;
     readonly [RelationKeys]?: 'machine';
   };
+  export type machines_UnpairedMachine = {
+    id: FieldOutputTypes['machines']['UnpairedMachine']['id'];
+    publicKey: FieldOutputTypes['machines']['UnpairedMachine']['publicKey'];
+    unpairedAt: FieldOutputTypes['machines']['UnpairedMachine']['unpairedAt'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
   agents: {
     Agent: Models.agents_Agent;
     AvatarImage: Models.agents_AvatarImage;
+    DeletedAgent: Models.agents_DeletedAgent;
+    DeletionConfirmation: Models.agents_DeletionConfirmation;
   };
   identity: {
     Account: Models.identity_Account;
@@ -400,6 +425,7 @@ export declare const models: {
     Machine: Models.machines_Machine;
     PairingCode: Models.machines_PairingCode;
     Runtime: Models.machines_Runtime;
+    UnpairedMachine: Models.machines_UnpairedMachine;
   };
 };
 
@@ -443,6 +469,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly folders: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/json@1', readonly []>;
+                  };
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -471,6 +507,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly permissionMode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ask'>;
+                  };
                   readonly many: false;
                 };
                 readonly runtimeId: {
@@ -557,6 +603,114 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'agents' & NamespaceId;
                     readonly tableName: 'agent';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly deleted_agent: {
+              columns: {
+                readonly folders: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/json@1', readonly []>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly ownerId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'deleted_agent_ownerId_idx_e2d0c1ef';
+                  readonly prefix: 'deleted_agent_ownerId_idx';
+                  readonly columns: readonly ['ownerId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'agents' & NamespaceId;
+                    readonly tableName: 'deleted_agent';
+                    readonly columns: readonly ['ownerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'identity' & NamespaceId;
+                    readonly tableName: 'account';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly deletion_confirmation: {
+              columns: {
+                readonly agentId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly machineId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['agentId', 'machineId'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'deletion_confirmation_agentId_idx_8d0ba4f0';
+                  readonly prefix: 'deletion_confirmation_agentId_idx';
+                  readonly columns: readonly ['agentId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'deletion_confirmation_machineId_idx_285fc70b';
+                  readonly prefix: 'deletion_confirmation_machineId_idx';
+                  readonly columns: readonly ['machineId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'agents' & NamespaceId;
+                    readonly tableName: 'deletion_confirmation';
+                    readonly columns: readonly ['agentId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'agents' & NamespaceId;
+                    readonly tableName: 'deleted_agent';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'agents' & NamespaceId;
+                    readonly tableName: 'deletion_confirmation';
+                    readonly columns: readonly ['machineId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'machines' & NamespaceId;
+                    readonly tableName: 'machine';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -822,6 +976,34 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly unpaired_machine: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly publicKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly unpairedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
         };
       };
@@ -844,12 +1026,24 @@ type ContractBase = Omit<
       readonly namespace: 'agents' & NamespaceId;
       readonly model: 'AvatarImage';
     };
+    readonly deleted_agent: {
+      readonly namespace: 'agents' & NamespaceId;
+      readonly model: 'DeletedAgent';
+    };
+    readonly deletion_confirmation: {
+      readonly namespace: 'agents' & NamespaceId;
+      readonly model: 'DeletionConfirmation';
+    };
     readonly machine: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Machine' };
     readonly pairing_code: {
       readonly namespace: 'machines' & NamespaceId;
       readonly model: 'PairingCode';
     };
     readonly runtime: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Runtime' };
+    readonly unpaired_machine: {
+      readonly namespace: 'machines' & NamespaceId;
+      readonly model: 'UnpairedMachine';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -873,6 +1067,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly folders: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -892,6 +1090,10 @@ type ContractBase = Omit<
               readonly ownerId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly permissionMode: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly runtimeId: {
                 readonly nullable: true;
@@ -943,11 +1145,13 @@ type ContractBase = Omit<
                 readonly avatar: { readonly column: 'avatar' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly description: { readonly column: 'description' };
+                readonly folders: { readonly column: 'folders' };
                 readonly id: { readonly column: 'id' };
                 readonly instructions: { readonly column: 'instructions' };
                 readonly name: { readonly column: 'name' };
                 readonly nameKey: { readonly column: 'nameKey' };
                 readonly ownerId: { readonly column: 'ownerId' };
+                readonly permissionMode: { readonly column: 'permissionMode' };
                 readonly runtimeId: { readonly column: 'runtimeId' };
               };
             };
@@ -988,6 +1192,102 @@ type ContractBase = Omit<
                 readonly agentId: { readonly column: 'agentId' };
                 readonly bytes: { readonly column: 'bytes' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly DeletedAgent: {
+            readonly fields: {
+              readonly folders: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly ownerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly confirmations: {
+                readonly to: {
+                  readonly namespace: 'agents' & NamespaceId;
+                  readonly model: 'DeletionConfirmation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['agentId'];
+                };
+              };
+              readonly owner: {
+                readonly to: {
+                  readonly namespace: 'identity' & NamespaceId;
+                  readonly model: 'Account';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['ownerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'deleted_agent';
+              readonly namespaceId: 'agents';
+              readonly fields: {
+                readonly folders: { readonly column: 'folders' };
+                readonly id: { readonly column: 'id' };
+                readonly ownerId: { readonly column: 'ownerId' };
+              };
+            };
+          };
+          readonly DeletionConfirmation: {
+            readonly fields: {
+              readonly agentId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly machineId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly agent: {
+                readonly to: {
+                  readonly namespace: 'agents' & NamespaceId;
+                  readonly model: 'DeletedAgent';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['agentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly machine: {
+                readonly to: {
+                  readonly namespace: 'machines' & NamespaceId;
+                  readonly model: 'Machine';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['machineId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'deletion_confirmation';
+              readonly namespaceId: 'agents';
+              readonly fields: {
+                readonly agentId: { readonly column: 'agentId' };
+                readonly machineId: { readonly column: 'machineId' };
               };
             };
           };
@@ -1234,6 +1534,36 @@ type ContractBase = Omit<
                 readonly updateReportedAt: { readonly column: 'updateReportedAt' };
                 readonly updateStatus: { readonly column: 'updateStatus' };
                 readonly version: { readonly column: 'version' };
+              };
+            };
+          };
+          readonly UnpairedMachine: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly publicKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly unpairedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'unpaired_machine';
+              readonly namespaceId: 'machines';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly publicKey: { readonly column: 'publicKey' };
+                readonly unpairedAt: { readonly column: 'unpairedAt' };
               };
             };
           };

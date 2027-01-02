@@ -1,0 +1,23 @@
+// use prisma-8
+
+namespace agents {
+  model DeletedAgent {
+    id            Uuid                   @id
+    ownerId       Uuid
+    folders       Json                   @default(json`[]`)
+    confirmations DeletionConfirmation[]
+    owner         identity.Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+    @@map("deleted_agent")
+  }
+
+  model DeletionConfirmation {
+    agentId   Uuid
+    machineId Uuid
+    agent     DeletedAgent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+    machine   machines.Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+    @@id([agentId, machineId])
+    @@map("deletion_confirmation")
+  }
+}

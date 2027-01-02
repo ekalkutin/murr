@@ -41,6 +41,8 @@ export default {
       'Use no more than {{agents.descriptionMaxLength}} characters.',
     instructionsTooLong:
       'Use no more than {{agents.instructionsMaxLength}} characters.',
+    folderInvalid: 'Enter the full path to the folder.',
+    tooManyFolders: 'Add no more than {{agents.foldersMaxCount}} folders.',
     runtimeRequired: 'Choose a runtime.',
     runtimeNotFound: 'This runtime is no longer available. Choose another one.',
     avatarImageNotFound: 'This image was already replaced. Choose another one.',

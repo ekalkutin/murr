@@ -28,8 +28,8 @@ const runFinished = {
   result: RunResult.Completed,
   reason: null,
 } as const;
-const backgroundWork = (isActive: boolean) =>
-  ({ type: RuntimeSessionEventType.BackgroundWork, isActive }) as const;
+const backgroundWork = (...workIds: string[]) =>
+  ({ type: RuntimeSessionEventType.BackgroundWork, workIds }) as const;
 
 /** Те же правила, что у настоящих, но без файлов. */
 class LocksInMemory implements RuntimeLocks {
@@ -62,6 +62,8 @@ const openSession = () =>
     send,
     stop: async () => {},
     answerApproval: () => {},
+    answerQuestions: () => {},
+    setPermissionMode: async () => {},
     close,
   }));
 
@@ -111,9 +113,7 @@ it('works while an approval waits for an answer', async () => {
       id: 'approval',
       title: 'Run a command',
       description: null,
-      options: [
-        { id: 'yes', name: 'Yes', kind: ApprovalOptionKind.ApproveOnce },
-      ],
+      options: [{ id: 'yes', name: 'Yes', kind: ApprovalOptionKind.Approve }],
     },
   });
   expect(locks.workers).toBe(1);
@@ -121,6 +121,25 @@ it('works while an approval waits for an answer', async () => {
   runtimeEvents.next({
     type: RuntimeSessionEventType.ApprovalClosed,
     approvalId: 'approval',
+  });
+  expect(locks.workers).toBe(0);
+});
+
+it('works while questions wait for an answer, even after the run', async () => {
+  await openIdleSession();
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next({
+    type: RuntimeSessionEventType.QuestionsAsked,
+    formId: 'form',
+    questions: [],
+  });
+  runtimeEvents.next(runFinished);
+  expect(locks.workers).toBe(1);
+
+  runtimeEvents.next({
+    type: RuntimeSessionEventType.QuestionsClosed,
+    formId: 'form',
   });
   expect(locks.workers).toBe(0);
 });
@@ -138,25 +157,96 @@ it('works in the background, but not forever', async () => {
   await openIdleSession();
 
   runtimeEvents.next(runStarted);
-  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork('tests'));
   runtimeEvents.next(runFinished);
   expect(locks.workers).toBe(1);
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork());
   vi.advanceTimersByTime(MINUTE_MS);
   expect(locks.workers).toBe(0);
 
-  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork('tests'));
   vi.advanceTimersByTime(4 * HOUR_MS - 1);
   expect(locks.workers).toBe(1);
   vi.advanceTimersByTime(1);
   expect(locks.workers).toBe(0);
 });
 
+it('gives every piece of work in the background its own time', async () => {
+  await openIdleSession();
+  runtimeEvents.next(backgroundWork('dev-server'));
+  vi.advanceTimersByTime(4 * HOUR_MS);
+  expect(locks.workers).toBe(0);
+
+  runtimeEvents.next(backgroundWork('dev-server', 'tests'));
+  vi.advanceTimersByTime(3 * HOUR_MS);
+  expect(locks.workers).toBe(1);
+
+  runtimeEvents.next(backgroundWork('dev-server'));
+  vi.advanceTimersByTime(MINUTE_MS);
+  expect(locks.workers).toBe(0);
+});
+
+it('tells whether any agent works', async () => {
+  const states: boolean[] = [];
+  sessions.isWorking.subscribe((isWorking) => states.push(isWorking));
+
+  await openIdleSession();
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(runFinished);
+
+  expect(states).toEqual([false, true, false, true, false]);
+});
+
+it('tells a run from waiting for the user and work in the background', async () => {
+  let isRunning = false;
+  sessions.isRunning.subscribe((value) => (isRunning = value));
+  const opening = openSession();
+  expect(isRunning).toBe(true);
+  const session = await opening;
+  expect(isRunning).toBe(true);
+  vi.advanceTimersByTime(10 * SECOND_MS);
+  expect(isRunning).toBe(false);
+
+  const sending = session.send('hi');
+  expect(isRunning).toBe(true);
+  await sending;
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next({ type: RuntimeSessionEventType.RunWaiting });
+  expect(isRunning).toBe(false);
+  runtimeEvents.next({ type: RuntimeSessionEventType.RunResumed });
+  expect(isRunning).toBe(true);
+
+  runtimeEvents.next(backgroundWork('server'));
+  runtimeEvents.next(runFinished);
+  expect(isRunning).toBe(false);
+  expect(locks.workers).toBe(1);
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.error(new Error('crashed'));
+  expect(isRunning).toBe(false);
+});
+
+it('starts no work while paused, but lets the current one end', async () => {
+  const session = await openSession();
+  runtimeEvents.next(runStarted);
+  sessions.pause(true);
+
+  expect(locks.workers).toBe(1);
+  expect(sessions.canWork(kind)).toBe(false);
+  await expect(openSession()).rejects.toThrow(RuntimeUpdatingException);
+  runtimeEvents.next(runFinished);
+  await expect(session.send('hi')).rejects.toThrow(RuntimeUpdatingException);
+
+  sessions.pause(false);
+  expect(sessions.canWork(kind)).toBe(true);
+  await session.send('hi');
+});
+
 it('keeps working until a slow answer starts the run about the background', async () => {
   await openIdleSession();
-  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork('tests'));
 
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork());
   vi.advanceTimersByTime(MINUTE_MS - 1);
   expect(locks.lockForUpdate()).toBeNull();
 
@@ -167,8 +257,8 @@ it('keeps working until a slow answer starts the run about the background', asyn
 
 it('waits for the second run when two tasks end almost together', async () => {
   await openIdleSession();
-  runtimeEvents.next(backgroundWork(true));
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork('tests'));
+  runtimeEvents.next(backgroundWork());
 
   runtimeEvents.next(runStarted);
   runtimeEvents.next(runFinished);
@@ -182,8 +272,8 @@ it('waits for the second run when two tasks end almost together', async () => {
 
 it('does not wait again after a minute without a run about the background', async () => {
   await openIdleSession();
-  runtimeEvents.next(backgroundWork(true));
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork('tests'));
+  runtimeEvents.next(backgroundWork());
   vi.advanceTimersByTime(MINUTE_MS);
   expect(locks.workers).toBe(0);
 
@@ -195,8 +285,8 @@ it('does not wait again after a minute without a run about the background', asyn
 it('waits for the run about the background that ended during another run', async () => {
   await openIdleSession();
   runtimeEvents.next(runStarted);
-  runtimeEvents.next(backgroundWork(true));
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork('tests'));
+  runtimeEvents.next(backgroundWork());
   vi.advanceTimersByTime(HOUR_MS);
 
   runtimeEvents.next(runFinished);
@@ -206,8 +296,8 @@ it('waits for the run about the background that ended during another run', async
 
 it('waits for the run about the background no less because of a message', async () => {
   const session = await openSession();
-  runtimeEvents.next(backgroundWork(true));
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork('tests'));
+  runtimeEvents.next(backgroundWork());
   await session.send('hi');
 
   vi.advanceTimersByTime(MINUTE_MS - 1);
@@ -222,12 +312,12 @@ it('warns once when the agent starts to work during an update', async () => {
   locks.lockForUpdate();
 
   runtimeEvents.next(runStarted);
-  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork('tests'));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
     'An update of codex may interrupt its agent: it is already running',
   );
 
-  runtimeEvents.next(backgroundWork(false));
+  runtimeEvents.next(backgroundWork());
   runtimeEvents.next(runFinished);
   vi.advanceTimersByTime(MINUTE_MS);
   runtimeEvents.next(runStarted);
@@ -303,4 +393,5 @@ it('closes the idle sessions of one runtime and tells at once', async () => {
 
   await sessions.closeIdle(kind);
   expect(close).toHaveBeenCalledOnce();
+  await expect(codex.send('hi')).rejects.toThrow(RuntimeUpdatingException);
 });

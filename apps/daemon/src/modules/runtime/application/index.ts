@@ -6,6 +6,7 @@ import { RuntimeSessions } from './sessions/index.js';
 import {
   OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
+  WaitForRuntimeUpdateUseCase,
   WatchRuntimesUseCase,
 } from './use-cases/index.js';
 
@@ -14,5 +15,6 @@ export const APPLICATION_PROVIDERS: Provider[] = [
   RuntimeSessions,
   OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
+  WaitForRuntimeUpdateUseCase,
   WatchRuntimesUseCase,
 ];

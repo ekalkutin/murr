@@ -23,12 +23,15 @@ import {
 import { fromNewAvatarDto, toAgentDto } from '../mappers/index.js';
 import { AgentRepository } from '../ports/index.js';
 
+import { SyncMachineAgentsUseCase } from './sync-machine-agents.use-case.js';
+
 @Injectable()
 export class UpdateAgentUseCase {
   constructor(
     private readonly agents: AgentRepository,
     private readonly checkRuntimeOwner: CheckRuntimeOwnerUseCase,
     private readonly unitOfWork: UnitOfWork,
+    private readonly syncMachineAgents: SyncMachineAgentsUseCase,
   ) {}
 
   public async execute(
@@ -36,7 +39,7 @@ export class UpdateAgentUseCase {
     id: AgentId,
     dto: UpdateAgentDto,
   ): Promise<AgentDto> {
-    const { description, instructions } = dto;
+    const { description, instructions, permissionMode, folders } = dto;
     const name = new AgentName(dto.name);
     const runtimeId = dto.runtimeId ? new RuntimeId(dto.runtimeId) : null;
     const avatar =
@@ -44,7 +47,7 @@ export class UpdateAgentUseCase {
         ? new ImageAvatar(new AvatarImageId(dto.avatar.imageId))
         : fromNewAvatarDto(dto.avatar);
 
-    return this.unitOfWork.run(async () => {
+    const updated = await this.unitOfWork.run(async () => {
       await this.agents.lockByOwner(accountId);
       const agent = await this.agents.findById(id);
       if (!agent?.isOwnedBy(accountId)) throw new AgentNotFound();
@@ -62,16 +65,21 @@ export class UpdateAgentUseCase {
       const namesake = await this.agents.findByName(accountId, name);
       if (namesake && !namesake.id.equals(id)) throw new AgentNameTaken();
 
-      const updated = agent.update({
+      const changed = agent.update({
         name,
         description,
         instructions,
         avatar,
+        permissionMode,
+        folders,
         runtimeId,
       });
-      await this.agents.save(updated);
+      await this.agents.save(changed);
 
-      return toAgentDto(updated);
+      return changed;
     });
+    await this.syncMachineAgents.execute(accountId);
+
+    return toAgentDto(updated);
   }
 }

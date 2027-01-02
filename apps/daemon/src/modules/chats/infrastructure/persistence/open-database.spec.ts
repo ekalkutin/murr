@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   ChatsBackupFailed,
@@ -24,11 +25,7 @@ import {
   ChatsOfAnotherMachine,
 } from './chats-database.exceptions.js';
 import { MIGRATIONS } from './migrations.js';
-import {
-  deleteDatabase,
-  openDatabase,
-  tryOpenDatabase,
-} from './open-database.js';
+import { deleteDatabase, openDatabase } from './open-database.js';
 
 const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
@@ -286,7 +283,6 @@ it('opens and deletes nothing without the lock', () => {
   const options = { path, machineId, lock: free };
 
   expect(() => openDatabase(options)).toThrow('DaemonLock');
-  expect(() => tryOpenDatabase(options)).toThrow('DaemonLock');
   expect(() => deleteDatabase(path, free)).toThrow('DaemonLock');
   expect(existsSync(path)).toBe(true);
 });
@@ -304,36 +300,6 @@ it('tries again when another process holds the database', () => {
   });
 
   open(migrations).close();
-});
-
-const breakings: [string, () => void][] = [
-  ['newer', () => open(migrated).close()],
-  ['damaged', () => writeFileSync(path, 'damaged '.repeat(1000))],
-  ['missing', () => rmSync(path)],
-  ['without a folder', () => rmSync(dirname(path), { recursive: true })],
-];
-
-it.each(breakings)(
-  'returns the problem instead of throwing when the database is %s',
-  (name, damage) => {
-    createStore();
-    writeFileSync(`${path}.backup`, 'chats');
-    damage();
-    // На месте папки файл: создать базу негде.
-    if (name === 'without a folder') writeFileSync(dirname(path), '');
-
-    const { database, problem } = tryOpenDatabase({ path, machineId, lock });
-
-    expect(database).toBeNull();
-    expect(problem).toBeInstanceOf(Error);
-  },
-);
-
-it('opens the database when nothing is wrong', () => {
-  const { database, problem } = tryOpenDatabase({ path, machineId, lock });
-
-  expect(problem).toBeNull();
-  database?.close();
 });
 
 it.each(['missing', 'empty'])(
@@ -403,6 +369,27 @@ it('keeps the files of a linked database next to the real one', () => {
   deleteDatabase(path, lock);
   expect(readdirSync(dirname(real))).toEqual([]);
   expect(readdirSync(dirname(path))).toEqual([]);
+});
+
+it('migrates even if a deleted chat is damaged, and tells about it', () => {
+  const error = vi
+    .spyOn(Logger.prototype, 'error')
+    .mockImplementation(() => {});
+  const database = open();
+  addChat(database);
+  database.exec('UPDATE chat SET is_deleted = 1');
+  database.exec(`CREATE TRIGGER broken BEFORE DELETE ON item
+    BEGIN SELECT RAISE(ABORT, 'malformed'); END`);
+  database.close();
+
+  const next = open(migrated);
+
+  expect(next.prepare('PRAGMA user_version').get()?.user_version).toBe(
+    migrated.length,
+  );
+  expect(error).toHaveBeenCalledOnce();
+  next.close();
+  error.mockRestore();
 });
 
 it('leaves deleted chats out of the backup', () => {

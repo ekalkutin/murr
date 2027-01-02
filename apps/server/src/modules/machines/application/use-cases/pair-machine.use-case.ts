@@ -31,7 +31,7 @@ export class PairMachineUseCase {
       const machine = Machine.create({ ownerId, name, publicKey });
       await this.machines.save(machine);
 
-      return { machineId: machine.id.value };
+      return { machineId: machine.id.value, accountId: ownerId.value };
     });
   }
 
@@ -42,6 +42,6 @@ export class PairMachineUseCase {
     );
     if (!machine) throw new PairingCodeInvalid();
 
-    return { machineId: machine.id.value };
+    return { machineId: machine.id.value, accountId: machine.ownerId.value };
   }
 }
