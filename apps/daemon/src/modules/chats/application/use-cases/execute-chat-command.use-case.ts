@@ -1,0 +1,242 @@
+import { Injectable } from '@nestjs/common';
+
+import {
+  ApprovalOptionKind,
+  ApprovalStatus,
+  ChatCommand,
+  ChatItemKind,
+  ChatsErrorCode,
+  MessageAuthor,
+  MessageDelivery,
+  QuestionFormStatus,
+  RunStatus,
+  type AnswerApprovalDto,
+  type AnswerQuestionsDto,
+  type ChatCommandDto,
+  type ContinueRunDto,
+  type CreateChatDto,
+  type MarkReadDto,
+  type NewMessageDto,
+  type RunDto,
+  type SendMessageDto,
+  type StopRunDto,
+} from '@murr/contracts/daemon/chats';
+
+import {
+  createTitle,
+  fitsQuestions,
+  isContinuable,
+  isWorking,
+} from '../../domain/chat-rules.js';
+import {
+  AgentSessions,
+  closeForms,
+  closeRun,
+  giveUpDelivery,
+} from '../agent-sessions/index.js';
+import { ChatStore } from '../ports/index.js';
+
+/** Команды, которые что-то меняют. */
+export type ChangingCommandDto = Exclude<
+  ChatCommandDto,
+  { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
+>;
+
+/** Отказ или то, что нужно сделать, когда команда уже сохранена. */
+type Outcome = ChatsErrorCode | (() => void);
+
+@Injectable()
+export class ExecuteChatCommandUseCase {
+  constructor(
+    private readonly store: ChatStore,
+    private readonly sessions: AgentSessions,
+  ) {}
+
+  /** Возвращает код отказа. Если сохранить не удалось, бросает ошибку. */
+  public execute(command: ChangingCommandDto): ChatsErrorCode | null {
+    let afterSave = () => {};
+
+    const { rejection } = this.store.write(() => {
+      const previous = this.store.findAnswer(command.id);
+      if (previous) return previous;
+
+      const outcome = this.apply(command);
+      const isRejected = typeof outcome === 'string';
+      if (!isRejected) afterSave = outcome;
+
+      const answer = { rejection: isRejected ? outcome : null };
+      this.store.saveAnswer(command.id, answer);
+      return answer;
+    });
+
+    afterSave();
+    return rejection;
+  }
+
+  private apply(command: ChangingCommandDto): Outcome {
+    switch (command.command) {
+      case ChatCommand.CreateChat:
+        return this.createChat(command.data);
+      case ChatCommand.SendMessage:
+        return this.sendMessage(command.data);
+      case ChatCommand.StopRun:
+        return this.stopRun(command.data);
+      case ChatCommand.ContinueRun:
+        return this.continueRun(command.data);
+      case ChatCommand.AnswerApproval:
+        return this.answerApproval(command.data);
+      case ChatCommand.AnswerQuestions:
+        return this.answerQuestions(command.data);
+      case ChatCommand.MarkRead:
+        return this.markRead(command.data);
+    }
+  }
+
+  private createChat({ chatId, agentId, message }: CreateChatDto): Outcome {
+    if (this.store.isAgentDeleted(agentId)) return ChatsErrorCode.AgentNotFound;
+    if (this.store.isChatIdUsed(chatId) || this.store.findItem(message.id))
+      return ChatsErrorCode.IdTaken;
+
+    this.store.addChat({
+      id: chatId,
+      agentId,
+      title: createTitle(message.text),
+      createdAt: new Date().toISOString(),
+    });
+    const run = this.store.addRun(chatId);
+    return this.addMessage(run, message);
+  }
+
+  private sendMessage({ chatId, message }: SendMessageDto): Outcome {
+    const chat = this.store.findChat(chatId);
+    if (!chat) return ChatsErrorCode.ChatNotFound;
+    if (this.store.findItem(message.id)) return ChatsErrorCode.IdTaken;
+
+    const { latestRun } = chat;
+    const run = isWorking(latestRun) ? latestRun : this.store.addRun(chatId);
+    // Написали вместо ответа: агент должен узнать об этом до сообщения.
+    const skipped = this.store.listPendingForms(chatId);
+    closeForms(this.store, skipped, QuestionFormStatus.Skipped);
+    const deliver = this.addMessage(run, message);
+    return () => {
+      const session = this.sessions.find(chatId);
+      for (const { id } of skipped) session?.answerQuestions(id, null);
+      deliver();
+    };
+  }
+
+  private stopRun({ runId }: StopRunDto): Outcome {
+    const run = this.store.findRun(runId);
+    if (!run) return ChatsErrorCode.RunNotFound;
+    if (!isWorking(run)) return () => {};
+
+    // Что уже передаётся, остановить нельзя: доставка закончится сама.
+    const unsent = this.store
+      .listPendingMessages(run.chatId)
+      .filter(({ isSending }) => !isSending);
+    giveUpDelivery(this.store, unsent);
+
+    const session = this.sessions.find(run.chatId);
+    if (session?.isOpen) return () => void session.stop();
+
+    closeRun(this.store, run, { status: RunStatus.Cancelled });
+    return () => void session?.close();
+  }
+
+  private continueRun({ runId }: ContinueRunDto): Outcome {
+    const run = this.store.findRun(runId);
+    if (!run) return ChatsErrorCode.RunNotFound;
+    const { chatId } = run;
+    const isLatest = this.store.findChat(chatId)?.latestRun.id === runId;
+    if (!isLatest || !isContinuable(run))
+      return ChatsErrorCode.RunNotContinuable;
+
+    const undelivered = this.store.listUndeliveredMessages(runId);
+    const hasWork = this.store.hasProgress(runId) || !undelivered.length;
+    const continued = this.store.addRun(chatId);
+    for (const message of undelivered)
+      this.store.saveItem({
+        ...message,
+        runId: continued.id,
+        delivery: MessageDelivery.Pending,
+      });
+
+    return () => {
+      const session = this.sessions.findOrCreate(chatId);
+      if (hasWork) session.continue(continued.id);
+      session.deliver();
+    };
+  }
+
+  private answerApproval({ approvalId, optionId }: AnswerApprovalDto): Outcome {
+    const approval = this.store.findItem(approvalId);
+    if (approval?.kind !== ChatItemKind.Approval)
+      return ChatsErrorCode.ApprovalNotFound;
+    const option = approval.options.find(({ id }) => id === optionId);
+    if (!option) return ChatsErrorCode.ApprovalNotFound;
+
+    const session = this.sessions.find(approval.chatId);
+    if (approval.status !== ApprovalStatus.Pending || !session)
+      return ChatsErrorCode.ApprovalClosed;
+
+    this.store.saveItem({
+      ...approval,
+      status:
+        option.kind === ApprovalOptionKind.Approve
+          ? ApprovalStatus.Approved
+          : ApprovalStatus.Rejected,
+      selectedOptionId: optionId,
+    });
+    return () => {
+      session.answerApproval(approvalId, optionId);
+      session.deliver();
+    };
+  }
+
+  private answerQuestions({ formId, answers }: AnswerQuestionsDto): Outcome {
+    const form = this.store.findItem(formId);
+    if (form?.kind !== ChatItemKind.QuestionForm)
+      return ChatsErrorCode.QuestionFormNotFound;
+
+    const session = this.sessions.find(form.chatId);
+    if (form.status !== QuestionFormStatus.Pending || !session)
+      return ChatsErrorCode.QuestionFormClosed;
+    if (answers && !fitsQuestions(form, answers))
+      return ChatsErrorCode.AnswerInvalid;
+
+    if (answers)
+      this.store.saveItem({
+        ...form,
+        status: QuestionFormStatus.Answered,
+        answers,
+      });
+    else closeForms(this.store, [form], QuestionFormStatus.Skipped);
+    return () => session.answerQuestions(formId, answers);
+  }
+
+  private markRead({ chatId, position }: MarkReadDto): Outcome {
+    const chat = this.store.findChat(chatId);
+    if (!chat) return ChatsErrorCode.ChatNotFound;
+
+    const seen = Math.min(position, chat.latestAgentMessagePosition);
+    if (seen > chat.readPosition) this.store.saveReadPosition(chatId, seen);
+    return () => {};
+  }
+
+  private addMessage(
+    { id: runId, chatId }: RunDto,
+    { id, text }: NewMessageDto,
+  ): () => void {
+    this.store.addItem({
+      kind: ChatItemKind.Message,
+      id,
+      chatId,
+      runId,
+      createdAt: new Date().toISOString(),
+      author: MessageAuthor.Account,
+      delivery: MessageDelivery.Pending,
+      text,
+    });
+    return () => this.sessions.findOrCreate(chatId).deliver();
+  }
+}
