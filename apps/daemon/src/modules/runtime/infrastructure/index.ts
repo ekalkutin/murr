@@ -7,6 +7,7 @@ import {
   RUNTIME_DETECTORS,
   RUNTIME_LAUNCHERS,
   RUNTIME_UPDATERS,
+  RuntimeLocks,
   type RuntimeDetector,
   type RuntimeLauncher,
   type RuntimeUpdater,
@@ -19,6 +20,7 @@ import { ClaudeCodeUpdater } from './adapters/claude-code-updater.impl.js';
 import { CodexDetector } from './adapters/codex-detector.impl.js';
 import { CodexLauncher } from './adapters/codex-launcher.impl.js';
 import { CodexUpdater } from './adapters/codex-updater.impl.js';
+import { RuntimeLocksImpl } from './adapters/runtime-locks.impl.js';
 import { Executables } from './cli/executables.js';
 import { LatestVersions } from './cli/latest-versions.js';
 import { readShellPath } from './cli/read-shell-path.js';
@@ -49,6 +51,10 @@ export const INFRASTRUCTURE_PROVIDERS: Provider[] = [
     provide: RUNTIME_LAUNCHERS,
     useFactory: (...launchers: RuntimeLauncher[]) => launchers,
     inject: [ClaudeCodeLauncher, CodexLauncher],
+  },
+  {
+    provide: RuntimeLocks,
+    useFactory: () => new RuntimeLocksImpl(join(murrData(), 'locks')),
   },
   ClaudeCodeUpdater,
   CodexUpdater,

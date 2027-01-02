@@ -14,7 +14,13 @@ import {
   RuntimeStates,
   type DetectedRuntime,
 } from '../../domain/entities/index.js';
-import type { RuntimeDetector, RuntimeUpdater } from '../ports/index.js';
+import type {
+  RuntimeDetector,
+  RuntimeLock,
+  RuntimeLocks,
+  RuntimeUpdater,
+} from '../ports/index.js';
+import { RuntimeSessions } from '../sessions/index.js';
 
 import { UpdateRuntimeUseCase } from './update-runtime.use-case.js';
 import { WatchRuntimesUseCase } from './watch-runtimes.use-case.js';
@@ -35,6 +41,9 @@ const updated: DetectedRuntime = {
 
 const detect = vi.fn<RuntimeDetector['detect']>();
 const update = vi.fn<RuntimeUpdater['update']>();
+const lockForUpdate = vi.fn<RuntimeLocks['lockForUpdate']>();
+const release = vi.fn<RuntimeLock['release']>();
+const closeIdle = vi.spyOn(RuntimeSessions.prototype, 'closeIdle');
 let watchRuntimes: WatchRuntimesUseCase;
 let updateRuntime: UpdateRuntimeUseCase;
 let reports: ReportedRuntimeDto[];
@@ -43,12 +52,17 @@ beforeEach(async () => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   detect.mockResolvedValue(outdated);
+  lockForUpdate.mockReturnValue({ release });
+  closeIdle.mockResolvedValue();
+  const locks = { lockForWork: () => null, lockForUpdate };
   const states = new RuntimeStates();
   watchRuntimes = new WatchRuntimesUseCase([{ kind, detect }], states);
   updateRuntime = new UpdateRuntimeUseCase(
     [{ kind, update }],
     watchRuntimes,
     states,
+    locks,
+    new RuntimeSessions(locks),
   );
   reports = [];
   watchRuntimes.runtimes.subscribe(([runtime]) => reports.push(runtime!));
@@ -165,6 +179,7 @@ it('stops only after the updater has stopped', async () => {
     throw signal.reason;
   });
   const updating = updateRuntime.execute(kind);
+  await vi.waitFor(() => expect(update).toHaveBeenCalledOnce());
   const onStop = vi.fn<() => void>();
 
   const stopping = updateRuntime.stop().then(onStop);
@@ -175,4 +190,57 @@ it('stops only after the updater has stopped', async () => {
   await Promise.all([stopping, updating]);
   await updateRuntime.execute(kind);
   expect(update).toHaveBeenCalledOnce();
+});
+
+it('waits for the agent and then starts by itself, once', async () => {
+  const signedOut = {
+    ...updated,
+    version: '0.179.0',
+    availableVersion: '0.180.0',
+  };
+  detect.mockResolvedValue(signedOut);
+  await watchRuntimes.check();
+  lockForUpdate.mockReturnValue(null);
+  update.mockImplementation(async () => {
+    expect(closeIdle).toHaveBeenCalledExactlyOnceWith(kind);
+    expect(release).not.toHaveBeenCalled();
+    detect.mockResolvedValue(updated);
+  });
+
+  const updating = updateRuntime.execute(kind);
+  await updateRuntime.execute(kind);
+  await watchRuntimes.check();
+  expect(update).not.toHaveBeenCalled();
+  expect(closeIdle).not.toHaveBeenCalled();
+
+  lockForUpdate.mockReturnValue({ release });
+  await updating;
+
+  const { Waiting, Updating } = RuntimeUpdateStatus;
+  expect(reports.slice(-4)).toEqual([
+    { ...signedOut, updateStatus: null },
+    { ...signedOut, updateStatus: Waiting },
+    { ...signedOut, updateStatus: Updating },
+    { ...updated, updateStatus: null },
+  ]);
+  expect(update).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('lets the agents work again after a failure', async () => {
+  update.mockRejectedValue(new Error('no space left'));
+
+  await updateRuntime.execute(kind);
+
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('stops without an update while it waits for the agent', async () => {
+  lockForUpdate.mockReturnValue(null);
+  const updating = updateRuntime.execute(kind);
+
+  await updateRuntime.stop();
+  await updating;
+
+  expect(update).not.toHaveBeenCalled();
 });

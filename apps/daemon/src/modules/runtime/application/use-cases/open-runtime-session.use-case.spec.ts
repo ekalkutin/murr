@@ -1,3 +1,4 @@
+import { NEVER } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
@@ -5,20 +6,24 @@ import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
 import type {
   RuntimeDetector,
   RuntimeLauncher,
+  RuntimeLocks,
   RuntimeSession,
 } from '../ports/index.js';
+import { RuntimeSessions } from '../sessions/index.js';
 
 import { OpenRuntimeSessionUseCase } from './open-runtime-session.use-case.js';
 
 const kind = RuntimeKind.Codex;
 const options = { folder: '/project' };
-const session = {} as RuntimeSession;
+const session = { id: 'session', events: NEVER } as unknown as RuntimeSession;
 
 const detect = vi.fn<RuntimeDetector['detect']>();
 const open = vi.fn<RuntimeLauncher['open']>();
+const lockForWork = vi.fn<RuntimeLocks['lockForWork']>();
 const openRuntimeSession = new OpenRuntimeSessionUseCase(
   [{ kind, detect }],
   [{ kind, open }],
+  new RuntimeSessions({ lockForWork, lockForUpdate: () => null }),
 );
 
 const detectStatus = (status: RuntimeStatus) =>
@@ -32,12 +37,15 @@ const detectStatus = (status: RuntimeStatus) =>
 beforeEach(() => {
   vi.resetAllMocks();
   open.mockResolvedValue(session);
+  lockForWork.mockReturnValue({ release: () => {} });
 });
 
 it('opens a session of a runtime that is ready', async () => {
   detectStatus(RuntimeStatus.Ready);
 
-  expect(await openRuntimeSession.execute(kind, options)).toBe(session);
+  const opened = await openRuntimeSession.execute(kind, options);
+
+  expect(opened.id).toBe(session.id);
   expect(open).toHaveBeenCalledExactlyOnceWith(options);
 });
 
@@ -61,4 +69,13 @@ it('does not open a runtime that it could not check', async () => {
     'could not be checked: timed out',
   );
   expect(open).not.toHaveBeenCalled();
+});
+
+it('does not even check a runtime that is being updated', async () => {
+  lockForWork.mockReturnValue(null);
+
+  await expect(openRuntimeSession.execute(kind, options)).rejects.toThrow(
+    'is being updated',
+  );
+  expect(detect).not.toHaveBeenCalled();
 });

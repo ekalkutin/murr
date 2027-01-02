@@ -10,6 +10,7 @@ export const RuntimeSessionEventType = {
   Action: 'action',
   ApprovalRequested: 'approval-requested',
   ApprovalClosed: 'approval-closed',
+  BackgroundWork: 'background-work',
 } as const;
 
 export const RunResult = {
@@ -80,6 +81,14 @@ export type RuntimeSessionEvent = Readonly<
       approval: Approval;
     }
   | { type: typeof RuntimeSessionEventType.ApprovalClosed; approvalId: string }
+  /**
+   * Субагенты и команды, которые продолжают работать после run. Приходит до
+   * `RunFinished`.
+   */
+  | {
+      type: typeof RuntimeSessionEventType.BackgroundWork;
+      isActive: boolean;
+    }
 >;
 
 export abstract class RuntimeSession {

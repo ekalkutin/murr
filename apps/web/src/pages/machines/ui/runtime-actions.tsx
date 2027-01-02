@@ -1,3 +1,4 @@
+import { ClockIcon } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -41,7 +42,19 @@ export const RuntimeActions: React.FC<Props> = (props) => {
 
   const hasFailed = isError || updateStatus === RuntimeUpdateStatus.Failed;
 
+  const isWaiting = updateStatus === RuntimeUpdateStatus.Waiting;
+
   const statusText = () => {
+    if (isWaiting)
+      return (
+        <span
+          role='status'
+          className='flex items-center gap-2 text-[13px] text-muted-foreground'
+        >
+          <ClockIcon aria-hidden className='size-4 shrink-0' />
+          {t('updateWaiting')}
+        </span>
+      );
     if (hasFailed && update)
       return (
         <span className='text-[13px] text-destructive'>
@@ -64,16 +77,6 @@ export const RuntimeActions: React.FC<Props> = (props) => {
   return (
     <React.Fragment>
       {statusText()}
-      {update && (
-        <Button
-          variant='secondary'
-          size='sm'
-          aria-label={`${t(update.label)}: ${name}`}
-          onClick={() => void updateRuntime(id)}
-        >
-          {t(update.label)}
-        </Button>
-      )}
       {signInCommand && (
         <CommandPopover
           command={signInCommand}
@@ -88,6 +91,16 @@ export const RuntimeActions: React.FC<Props> = (props) => {
             </Button>
           }
         />
+      )}
+      {update && !isWaiting && (
+        <Button
+          variant='secondary'
+          size='sm'
+          aria-label={`${t(update.label)}: ${name}`}
+          onClick={() => void updateRuntime(id)}
+        >
+          {t(update.label)}
+        </Button>
       )}
     </React.Fragment>
   );

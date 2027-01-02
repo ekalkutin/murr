@@ -112,3 +112,33 @@ it('does not start an update of a machine that is offline', async () => {
   ).rejects.toBeInstanceOf(MachineOffline);
   expect(stored).toBe(outdated);
 });
+
+it('repeats the command without hiding that the update is waiting', async () => {
+  const current = connectionStub();
+  connection = current;
+  stored = outdated.update({
+    ...outdated,
+    updateStatus: RuntimeUpdateStatus.Waiting,
+  });
+
+  await updateRuntime.execute(accountId, outdated.id);
+
+  expect(stored.updateStatus).toBe(RuntimeUpdateStatus.Waiting);
+  expect(current.updateRuntime).toHaveBeenCalledOnce();
+});
+
+it('updates a runtime that is signed out', async () => {
+  const current = connectionStub();
+  connection = current;
+  stored = outdated.update({
+    status: RuntimeStatus.SignedOut,
+    version: '0.179.0',
+    availableVersion: '0.180.0',
+    updateStatus: null,
+  });
+
+  await updateRuntime.execute(accountId, outdated.id);
+
+  expect(stored.updateStatus).toBe(RuntimeUpdateStatus.Updating);
+  expect(current.updateRuntime).toHaveBeenCalledOnce();
+});

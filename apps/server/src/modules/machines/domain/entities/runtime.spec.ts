@@ -41,3 +41,11 @@ it('remembers a failed update', () => {
 
   expect(runtime.updateStatus).toBe(RuntimeUpdateStatus.Failed);
 });
+
+it('waits for the agent as long as it takes', () => {
+  const runtime = createRuntime(RuntimeUpdateStatus.Waiting);
+
+  vi.advanceTimersByTime(100 * RUNTIME_UPDATE_LIMIT_MS);
+
+  expect(runtime.updateStatus).toBe(RuntimeUpdateStatus.Waiting);
+});

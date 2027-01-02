@@ -96,6 +96,21 @@ export class Runtime extends Aggregate<RuntimeId> {
     return this.reportedUpdate?.reportedAt ?? null;
   }
 
+  /**
+   * Ожидание не трогает: машина о нём уже сообщила и на повторную просьбу не
+   * ответит.
+   */
+  public requestUpdate(): Runtime {
+    if (this.updateStatus === RuntimeUpdateStatus.Waiting) return this;
+
+    return this.update({
+      status: this.status,
+      version: this.version,
+      availableVersion: this.availableVersion,
+      updateStatus: RuntimeUpdateStatus.Updating,
+    });
+  }
+
   /** Сохраняет `id`: на него ссылаются агенты. */
   public update({
     status,

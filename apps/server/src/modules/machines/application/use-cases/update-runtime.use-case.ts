@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import { RuntimeUpdateStatus } from '@murr/contracts/server/machines';
-
 import {
   UnitOfWork,
   type AccountId,
@@ -36,14 +34,7 @@ export class UpdateRuntimeUseCase {
       await this.runtimes.lockByMachine(machineId);
       const runtime = await this.findRuntime(id);
 
-      await this.runtimes.save(
-        runtime.update({
-          status: runtime.status,
-          version: runtime.version,
-          availableVersion: runtime.availableVersion,
-          updateStatus: RuntimeUpdateStatus.Updating,
-        }),
-      );
+      await this.runtimes.save(runtime.requestUpdate());
     });
 
     // Пока шла запись, машина могла подключиться заново.

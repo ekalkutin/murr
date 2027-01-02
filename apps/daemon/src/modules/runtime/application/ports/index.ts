@@ -4,6 +4,7 @@ export {
   RuntimeLauncher,
   type OpenRuntimeSessionOptions,
 } from './runtime-launcher.js';
+export { RuntimeLocks, type RuntimeLock } from './runtime-locks.js';
 export {
   ActionStatus,
   ApprovalOptionKind,
