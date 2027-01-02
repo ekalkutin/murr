@@ -40,7 +40,8 @@ const createWorld = () => {
   let keys = 0;
   let current: DeviceKey | null = null;
   const refuse = (code: string) => {
-    throw new ServerRefused(409, code);
+    const isSession = code === IdentityErrorCode.Unauthenticated;
+    throw new ServerRefused(isSession ? 401 : 409, code);
   };
 
   const store = {
@@ -138,6 +139,14 @@ it('lets a revoked device back only after it has signed in again', async () => {
   signIn();
   expect((await connect()).device.id).toBe('device 2');
   expect(server.authorizeDevice).toHaveBeenLastCalledWith('device 2');
+});
+
+it('takes any 401 for an ended session', async () => {
+  const { connect, server } = createWorld();
+  server.openLink.mockRejectedValue(new ServerRefused(401, 'SESSION_ENDED'));
+  await expect(connect()).rejects.toMatchObject({
+    failure: { problem: LinkProblem.SignedOut },
+  });
 });
 
 it('does not go on forever', async () => {

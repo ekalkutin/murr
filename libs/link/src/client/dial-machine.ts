@@ -6,7 +6,6 @@ import {
   STUN_SERVERS,
   type LinkAnswerDto,
 } from '@murr/contracts/daemon/links';
-import { IdentityErrorCode } from '@murr/contracts/server/identity';
 import { LinksErrorCode } from '@murr/contracts/server/links';
 import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
@@ -46,7 +45,6 @@ export type DialOptions = Readonly<{
 }>;
 
 const PROBLEM_BY_CODE: Record<string, PlainProblem> = {
-  [IdentityErrorCode.Unauthenticated]: LinkProblem.SignedOut,
   [MachinesErrorCode.MachineOffline]: LinkProblem.MachineOffline,
   [MachinesErrorCode.MachineNotFound]: LinkProblem.MachineNotFound,
   [LinksErrorCode.MachineNotAnswering]: LinkProblem.MachineNotAnswering,
@@ -54,6 +52,9 @@ const PROBLEM_BY_CODE: Record<string, PlainProblem> = {
 };
 
 const toLinkFailed = (error: unknown): LinkFailed => {
+  // Whatever the code is: the session may have expired or been ended.
+  if (error instanceof ServerRefused && error.status === 401)
+    return new LinkFailed(LinkProblem.SignedOut, error);
   const code = error instanceof ServerRefused ? error.code : null;
   const problem = PROBLEM_BY_CODE[code ?? ''] ?? LinkProblem.ServerUnreachable;
   return new LinkFailed(problem, error);
