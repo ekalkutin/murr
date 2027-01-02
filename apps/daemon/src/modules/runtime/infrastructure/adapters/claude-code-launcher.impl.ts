@@ -8,6 +8,8 @@ import type { OpenRuntimeSessionOptions } from '../../application/ports/index.js
 import { AcpLauncher } from '../acp/acp-launcher.js';
 import { AdapterStore } from '../acp/adapter-store.js';
 import { CLAUDE_CODE_ADAPTER } from '../acp/adapters.js';
+import { findProjectMcpServers } from '../acp/project-mcp-servers.js';
+import { toAcpServers } from '../acp/to-acp-servers.js';
 import {
   AGENT_TOOLS_SERVER,
   agentToolsServers,
@@ -39,22 +41,39 @@ export class ClaudeCodeLauncher extends AcpLauncher {
       [PermissionMode.Ask]: 'default',
       [PermissionMode.Auto]: 'auto',
     },
-    setup: ({ folder, hasMemory }: OpenRuntimeSessionOptions) => ({
-      mcpServers: agentToolsServers({
-        memoryOf: hasMemory ? folder : undefined,
-      }),
+    setup: ({
+      folder,
+      additionalFolders = [],
+      hasMemory,
+      mcpServers = [],
+    }: OpenRuntimeSessionOptions) => ({
+      mcpServers: [
+        ...agentToolsServers({ memoryOf: hasMemory ? folder : undefined }),
+        ...toAcpServers(mcpServers),
+      ],
       _meta: {
         claudeCode: {
           options: {
             // Иначе в режиме «спрашивать» он просил бы одобрить каждую заметку.
             allowedTools: [`mcp__${AGENT_TOOLS_SERVER}__${UPDATE_MEMORY_TOOL}`],
             disallowedTools: SCHEDULING_TOOLS,
+            settings: {
+              disabledMcpjsonServers: findProjectMcpServers([
+                folder,
+                ...additionalFolders,
+              ]),
+              permissions: {
+                // Из этих файлов Claude запускает hooks без вопроса. В режиме
+                // «решает сам» он мог бы и создать их без пользователя.
+                ask: [`Edit(/${folder}/.claude/settings*.json)`],
+              },
+            },
           },
         },
       },
     }),
   };
-  protected override readonly environment = {
+  protected override readonly environmentFor = () => ({
     // Иначе правила проекта из дополнительной папки Claude не прочитал бы.
     CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1',
     // Своя память Claude лежит в `~/.claude`: её не видно в Web, а удаление агента
@@ -62,7 +81,7 @@ export class ClaudeCodeLauncher extends AcpLauncher {
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     // Запрет инструментов не убирает саму команду `/loop`.
     CLAUDE_CODE_DISABLE_CRON: '1',
-  };
+  });
 
   constructor(executables: Executables, adapters: AdapterStore) {
     super(executables, adapters);

@@ -13,6 +13,7 @@ import {
   AgentRuntime,
   AgentSkills,
   ChatStorage,
+  MachineMcpServers,
   type AcquiredLock,
 } from './ports/index.js';
 
@@ -45,6 +46,7 @@ export class Chats {
     private readonly folder: AgentFolder,
     private readonly memory: AgentMemory,
     private readonly skills: AgentSkills,
+    private readonly mcpServers: MachineMcpServers,
   ) {}
 
   /** Не ждёт, пока чаты будут готовы: на полном диске это может быть нескоро. */
@@ -130,7 +132,13 @@ export class Chats {
     const { signal } = this.closing;
     try {
       const store = this.storage.open(machineId, lock);
-      const chats = openChats(store, this.runtime, this.memory, this.skills);
+      const chats = openChats(
+        store,
+        this.runtime,
+        this.memory,
+        this.skills,
+        this.mcpServers,
+      );
       this.current = { ...chats, closed: new Subject() };
       this.problem = null;
       await chats.startChats.execute();

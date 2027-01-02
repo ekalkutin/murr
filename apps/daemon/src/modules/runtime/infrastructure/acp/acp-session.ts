@@ -94,6 +94,8 @@ export class AcpSession extends RuntimeSession {
   private readonly actions = new Map<string, AgentAction>();
   /** Файлы, которых касается действие, по его id. */
   private readonly locations = new Map<string, readonly string[]>();
+  /** Параметры инструментов MCP по id действия. */
+  private readonly mcpArguments = new Map<string, string>();
   private readonly approvals = new Map<string, (optionId: string) => void>();
   private readonly forms = new Map<
     string,
@@ -381,6 +383,8 @@ export class AcpSession extends RuntimeSession {
   private handleAction(update: ToolCallUpdate): void {
     const { toolCallId: id, title, status, locations } = update;
     if (locations) this.locations.set(id, pathsOf(locations));
+    const mcpArguments = mcpArgumentsOf(update);
+    if (mcpArguments) this.mcpArguments.set(id, mcpArguments);
     const previous = this.actions.get(id);
     const action: AgentAction = {
       id,
@@ -436,6 +440,12 @@ export class AcpSession extends RuntimeSession {
     if (!RequestPermissionSubject.isToolCall(subject)) return { details: [] };
 
     const { toolCallId, title, rawInput, locations } = subject.toolCall;
+    const action = title ?? this.actions.get(toolCallId)?.title;
+    const mcpArguments =
+      mcpArgumentsOf(subject.toolCall) ?? this.mcpArguments.get(toolCallId);
+    // Среди них может быть и `command`, но это не команда.
+    if (mcpArguments) return { action, details: [mcpArguments] };
+
     const input = approvalInputSchema.parse(rawInput);
     const { command } = input;
     const permissions = input.permissions ?? input.additionalPermissions;
@@ -443,7 +453,7 @@ export class AcpSession extends RuntimeSession {
       ? pathsOf(locations)
       : (this.locations.get(toolCallId) ?? []);
     return {
-      action: title ?? this.actions.get(toolCallId)?.title,
+      action,
       command,
       details: [
         input.serverName,
@@ -546,6 +556,19 @@ const runFinished = (update: IdleStateUpdate): RuntimeSessionEvent => {
 const pathsOf = (locations: readonly ToolCallLocation[]): string[] => [
   ...new Set(locations.map(({ path }) => path)),
 ];
+
+/** Claude называет сам инструмент, а Codex отмечает вызов и кладёт глубже. */
+const mcpArgumentsOf = ({
+  name,
+  rawInput,
+  _meta,
+}: ToolCallUpdate): string | null => {
+  if (!rawInput || typeof rawInput !== 'object') return null;
+  if (name?.startsWith('mcp__')) return JSON.stringify(rawInput, null, 2);
+  return _meta?.is_mcp_tool_call && 'arguments' in rawInput
+    ? JSON.stringify(rawInput.arguments, null, 2)
+    : null;
+};
 
 /** Что именно одобряют: сама команда, а не рассказ агента о ней. */
 type ApprovalSubject = Readonly<{

@@ -10,6 +10,11 @@ export {
   isAgentFilesCommand,
   type AgentFilesCommandDto,
 } from './execute-agent-files-command.use-case.js';
+export {
+  ExecuteMcpCommandUseCase,
+  isMcpCommand,
+  type McpCommandDto,
+} from './execute-mcp-command.use-case.js';
 export { RestoreAgentUseCase } from './restore-agent.use-case.js';
 export { ShutDownChatsUseCase } from './shut-down-chats.use-case.js';
 export { StartChatsUseCase } from './start-chats.use-case.js';

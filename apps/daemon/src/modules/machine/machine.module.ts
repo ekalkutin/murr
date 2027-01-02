@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AgentsModule } from '../agents/index.js';
 import { ChatsModule } from '../chats/index.js';
 import { LinksModule } from '../links/index.js';
+import { McpModule } from '../mcp/index.js';
 import { RuntimeModule } from '../runtime/index.js';
 import { UpdateModule } from '../update/index.js';
 
@@ -14,6 +15,7 @@ import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
     AgentsModule,
     ChatsModule,
     LinksModule,
+    McpModule,
     RuntimeModule,
     UpdateModule,
   ],

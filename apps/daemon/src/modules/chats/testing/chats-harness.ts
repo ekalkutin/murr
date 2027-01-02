@@ -9,11 +9,16 @@ import {
   type ChatCommandDto,
   type ChatEventDto,
   type ChatsCursorDto,
+  type McpServerDto,
   type ReceivedChatItemDto,
 } from '@murr/contracts/daemon/chats';
 
 import { openChats, type OpenChats } from '../application/open-chats.js';
-import type { AgentMemory, AgentSkills } from '../application/ports/index.js';
+import type {
+  AgentMemory,
+  AgentSkills,
+  MachineMcpServers,
+} from '../application/ports/index.js';
 import type { ConnectClientUseCase } from '../application/use-cases/index.js';
 import { ChatStoreImpl } from '../infrastructure/persistence/chat-store.impl.js';
 import { openDatabase } from '../infrastructure/persistence/open-database.js';
@@ -124,6 +129,16 @@ export class TestDaemon {
     install: vi.fn<AgentSkills['install']>(),
     remove: vi.fn<AgentSkills['remove']>(),
   };
+  public readonly mcpServers = {
+    changes: new Subject<McpServerDto[]>(),
+    list: vi.fn<MachineMcpServers['list']>(),
+    save: vi.fn<MachineMcpServers['save']>(),
+    remove: vi.fn<MachineMcpServers['remove']>(),
+    check: vi.fn<MachineMcpServers['check']>(),
+    startSignIn: vi.fn<MachineMcpServers['startSignIn']>(),
+    finishSignIn: vi.fn<MachineMcpServers['finishSignIn']>(),
+    signOut: vi.fn<MachineMcpServers['signOut']>(),
+  };
   public readonly chats: OpenChats;
   /** Без сбоев записи всё готово сразу, ждать не нужно. */
   public readonly started: Promise<void>;
@@ -139,6 +154,7 @@ export class TestDaemon {
       this.runtime,
       this.memory,
       this.skills,
+      this.mcpServers,
     );
     this.started = this.startChats.execute();
   }

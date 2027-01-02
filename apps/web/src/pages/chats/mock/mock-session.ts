@@ -10,6 +10,7 @@ import { AccountStorage } from '../../../shared/session';
 import type { ChatAgent, ChatsSource } from '../model/chats-source';
 
 import { MockDaemon } from './mock-daemon';
+import { MockMcp } from './mock-mcp';
 import {
   createScenario,
   replies,
@@ -57,6 +58,7 @@ const startSession = (scenario: Scenario): MockSession => {
           rejectsMessages: data.rejectsMessages,
           memory: data.memory,
           skills: data.skills,
+          mcp: data.mcpServers && new MockMcp(machine.id, data.mcpServers),
         },
       ),
     );

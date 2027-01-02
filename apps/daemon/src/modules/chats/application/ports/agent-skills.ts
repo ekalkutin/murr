@@ -8,7 +8,7 @@ import type {
   SkillSourceDto,
 } from '@murr/contracts/daemon/chats';
 
-/** Skills, которые агенту добавили в Murr. Отказывает исключением `AgentFilesRejected`. */
+/** Skills, которые агенту добавили в Murr. Отказывает исключением `CommandRejected`. */
 export abstract class AgentSkills {
   public abstract list(agentId: string): Promise<InstalledSkillDto[]>;
   /** Что есть по ссылке. Пустым список не бывает. */

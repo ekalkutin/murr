@@ -10,9 +10,9 @@ import type { NewSkillProps } from './new-skill';
 import { SkillFailure } from './skill-failure';
 import { SkillFiles } from './skill-files';
 import { SkillFilesSkeleton } from './skill-files-skeleton';
-import { SkillPane } from './skill-pane';
 import { SkillPermissions } from './skill-permissions';
 import { SkillSummary } from './skill-summary';
+import { SplitViewPane } from './split-view-pane';
 import { useSkillReason } from './use-skill-reason';
 
 export const NewSkillPreview: React.FC<NewSkillProps> = (props) => {
@@ -59,7 +59,7 @@ export const NewSkillPreview: React.FC<NewSkillProps> = (props) => {
   };
 
   return (
-    <SkillPane
+    <SplitViewPane
       title={skill.name}
       backLabel={t('back')}
       onBack={newSkill.back}
@@ -87,6 +87,6 @@ export const NewSkillPreview: React.FC<NewSkillProps> = (props) => {
     >
       <SkillSummary skill={skill} />
       {renderContent()}
-    </SkillPane>
+    </SplitViewPane>
   );
 };

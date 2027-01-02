@@ -18,7 +18,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { AgentSessions } from '../agent-sessions/index.js';
-import { ChatStore } from '../ports/index.js';
+import { ChatStore, MachineMcpServers } from '../ports/index.js';
 
 import {
   ExecuteAgentFilesCommandUseCase,
@@ -26,6 +26,11 @@ import {
   type AgentFilesCommandDto,
 } from './execute-agent-files-command.use-case.js';
 import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
+import {
+  ExecuteMcpCommandUseCase,
+  isMcpCommand,
+  type McpCommandDto,
+} from './execute-mcp-command.use-case.js';
 import { StartChatsUseCase } from './start-chats.use-case.js';
 
 type Send = (event: ChatEventDto) => void;
@@ -45,6 +50,8 @@ export class ConnectClientUseCase {
     private readonly sessions: AgentSessions,
     private readonly executeCommand: ExecuteChatCommandUseCase,
     private readonly executeAgentFilesCommand: ExecuteAgentFilesCommandUseCase,
+    private readonly executeMcpCommand: ExecuteMcpCommandUseCase,
+    private readonly mcpServers: MachineMcpServers,
     private readonly startChats: StartChatsUseCase,
   ) {}
 
@@ -86,6 +93,8 @@ export class ConnectClientUseCase {
 
         if (isAgentFilesCommand(command))
           return void this.executeAgentFilesCommand.execute(command).then(send);
+        if (isMcpCommand(command))
+          return void this.executeMcpCommand.execute(command).then(send);
 
         const rejection = this.answer(command, input, send);
         if (rejection) return reject(rejection);
@@ -110,7 +119,7 @@ export class ConnectClientUseCase {
   }
 
   private answer(
-    command: Exclude<ChatCommandDto, AgentFilesCommandDto>,
+    command: Exclude<ChatCommandDto, AgentFilesCommandDto | McpCommandDto>,
     input: unknown,
     send: Send,
   ): ChatsErrorCode | null {
@@ -141,6 +150,12 @@ export class ConnectClientUseCase {
     return merge(
       this.store.events,
       this.sessions.chunks.pipe(map(toChunkEvent)),
+      this.mcpServers.changes.pipe(
+        map((servers): ChatEventDto => ({
+          event: ChatEvent.McpServersChanged,
+          data: { servers },
+        })),
+      ),
     ).subscribe(send);
   }
 

@@ -11,7 +11,7 @@ import {
   ChatsErrorCode,
 } from '@murr/contracts/daemon/chats';
 
-import { AgentFilesRejected } from './application/exceptions/index.js';
+import { CommandRejected } from './application/exceptions/index.js';
 import { settle, TestDaemon } from './testing/chats-harness.js';
 
 const agentId = crypto.randomUUID();
@@ -59,7 +59,7 @@ it('says why the memory was not saved', async () => {
   const client = daemon.openClient();
   for (const [error, code] of [
     [
-      new AgentFilesRejected(ChatsErrorCode.MemoryChanged),
+      new CommandRejected(ChatsErrorCode.MemoryChanged),
       ChatsErrorCode.MemoryChanged,
     ],
     [new Error('the disk is full'), ChatsErrorCode.StorageFailed],

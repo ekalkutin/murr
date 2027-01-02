@@ -6,6 +6,7 @@ import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 
 import { AgentsMemory } from '../../../agents/index.js';
 import { ChatStorage } from '../../../chats/index.js';
+import { McpServers } from '../../../mcp/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
@@ -49,6 +50,7 @@ export class PairMachineUseCase {
     private readonly lock: DaemonLock,
     private readonly chats: ChatStorage,
     private readonly agents: AgentsMemory,
+    private readonly mcpServers: McpServers,
   ) {}
 
   public async execute(params: PairMachineParams): Promise<PairedMachine> {
@@ -160,6 +162,7 @@ export class PairMachineUseCase {
     try {
       this.chats.delete(this.lock);
       this.agents.forget();
+      this.mcpServers.forget();
     } catch (error) {
       this.logger.warn(
         `The chats of the previous pairing will be deleted when Murr starts: ${error instanceof Error ? error.message : error}`,

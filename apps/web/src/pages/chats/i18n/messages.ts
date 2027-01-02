@@ -13,4 +13,8 @@ export const chatsNamespaces = {
     en: () => import('./agent-skills.en'),
     ru: () => import('./agent-skills.ru'),
   },
+  agentMcp: {
+    en: () => import('./agent-mcp.en'),
+    ru: () => import('./agent-mcp.ru'),
+  },
 } satisfies NamespaceRegistry;

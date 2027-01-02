@@ -6,9 +6,13 @@ export const Routes = {
   NewChat: '/chats/:agentId/new',
   AgentMemory: '/chats/:agentId/memory',
   AgentSkills: '/chats/:agentId/skills',
+  /** `item` is the id of a server or `new`. */
+  AgentMcp: '/chats/:agentId/mcp/:item?',
   Chat: '/chats/:agentId/:chatId',
   AllChats: '/threads',
   ChatInAllChats: '/threads/:agentId/:chatId',
+  /** Where the sign-in page of an MCP server returns. */
+  McpCallback: '/mcp-callback',
   Agents: '/agents',
   NewAgent: '/agents/new',
   EditAgent: '/agents/:agentId/edit',

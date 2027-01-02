@@ -18,6 +18,13 @@ const ANSWERS = {
   [ChatCommand.LoadSkillFile]: ChatEvent.SkillFileLoaded,
   [ChatCommand.InstallSkill]: ChatEvent.SkillInstalled,
   [ChatCommand.RemoveSkill]: ChatEvent.SkillRemoved,
+  [ChatCommand.ListMcpServers]: ChatEvent.McpServersListed,
+  [ChatCommand.SaveMcpServer]: ChatEvent.McpServerUpdated,
+  [ChatCommand.RemoveMcpServer]: ChatEvent.McpServerRemoved,
+  [ChatCommand.CheckMcpServer]: ChatEvent.McpServerChecked,
+  [ChatCommand.StartMcpSignIn]: ChatEvent.McpSignInStarted,
+  [ChatCommand.FinishMcpSignIn]: ChatEvent.McpServerUpdated,
+  [ChatCommand.SignOutMcpServer]: ChatEvent.McpServerUpdated,
 } as const;
 
 export type AgentCommand = keyof typeof ANSWERS;
@@ -60,8 +67,8 @@ type Waiting = {
 };
 
 /**
- * The memory and the skills of an agent. Apart from the chats, whose state and
- * storage must not get them.
+ * The memory, the skills and the MCP servers. Apart from the chats, whose state
+ * and storage must not get them.
  */
 export class AgentRequests {
   private readonly waiting = new Map<string, Waiting>();

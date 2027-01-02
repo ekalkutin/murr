@@ -125,9 +125,9 @@ export const ChatsHeader: React.FC<Props> = (props) => {
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
             {SectionIcon ? (
-              <span className='flex items-center gap-1.5 px-2 text-sm'>
-                <SectionIcon aria-hidden className='size-3.5' />
-                {title}
+              <span className='flex min-w-0 items-center gap-1.5 px-2 text-sm'>
+                <SectionIcon aria-hidden className='size-3.5 shrink-0' />
+                <span className='truncate'>{title}</span>
               </span>
             ) : (
               <ChatMenu

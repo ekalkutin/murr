@@ -14,7 +14,7 @@ import {
   SkillException,
   SkillsFolder,
 } from '../../../skills/index.js';
-import { AgentFilesRejected } from '../../application/exceptions/index.js';
+import { CommandRejected } from '../../application/exceptions/index.js';
 import { AgentSkills } from '../../application/ports/index.js';
 
 @Injectable()
@@ -74,7 +74,7 @@ export class AgentSkillsImpl extends AgentSkills {
   private async folderOf(agentId: string): Promise<SkillsFolder> {
     // Папку удалённого агента создавать заново нельзя.
     if (!this.agents.find(agentId))
-      throw new AgentFilesRejected(ChatsErrorCode.AgentNotFound);
+      throw new CommandRejected(ChatsErrorCode.AgentNotFound);
     return new SkillsFolder(await this.folders.provide(agentId));
   }
 
@@ -86,7 +86,7 @@ export class AgentSkillsImpl extends AgentSkills {
     } catch (error) {
       if (!(error instanceof SkillException)) throw error;
       if (error.cause) this.logger.warn(`${error.message}. ${error.cause}`);
-      throw new AgentFilesRejected(error.code);
+      throw new CommandRejected(error.code);
     }
   }
 }

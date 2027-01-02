@@ -4,6 +4,7 @@ import type {
   AgentRuntime,
   AgentSkills,
   ChatStore,
+  MachineMcpServers,
 } from './ports/index.js';
 import {
   ConnectClientUseCase,
@@ -11,6 +12,7 @@ import {
   EraseDeletedChatsUseCase,
   ExecuteAgentFilesCommandUseCase,
   ExecuteChatCommandUseCase,
+  ExecuteMcpCommandUseCase,
   RestoreAgentUseCase,
   ShutDownChatsUseCase,
   StartChatsUseCase,
@@ -22,6 +24,7 @@ export const openChats = (
   runtime: AgentRuntime,
   memory: AgentMemory,
   skills: AgentSkills,
+  mcpServers: MachineMcpServers,
 ) => {
   const sessions = new AgentSessions(store, runtime);
   const eraseDeletedChats = new EraseDeletedChatsUseCase(store);
@@ -37,6 +40,8 @@ export const openChats = (
       sessions,
       new ExecuteChatCommandUseCase(store, sessions),
       new ExecuteAgentFilesCommandUseCase(memory, skills),
+      new ExecuteMcpCommandUseCase(mcpServers),
+      mcpServers,
       startChats,
     ),
     deleteAgentChats: new DeleteAgentChatsUseCase(

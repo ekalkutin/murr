@@ -13,7 +13,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export const SkillPane: React.FC<Props> = (props) => {
+export const SplitViewPane: React.FC<Props> = (props) => {
   const { title, backLabel, onBack, linkNotice, notice } = props;
   const { footer, children } = props;
 

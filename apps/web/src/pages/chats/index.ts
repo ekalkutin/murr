@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 
 export { chatsNamespaces } from './i18n/messages';
+export { captureMcpReturn } from './model/mcp-return';
 
 // The marks let a build without the page leave it out.
 
@@ -18,4 +19,16 @@ export const ChatsProvider = /* @__PURE__ */ lazy(async () => {
   }
   const { MachineChatsProvider } = await import('./ui/machine-chats-provider');
   return { default: MachineChatsProvider };
+});
+
+/** Inside `ChatsProvider`, for the person who is signed in. */
+export const McpReturnPage = /* @__PURE__ */ lazy(async () => {
+  const { McpReturnPage } = await import('./ui/mcp-return-page');
+  return { default: McpReturnPage };
+});
+
+/** For a browser without an account, which cannot reach the machine. */
+export const McpReturnAddress = /* @__PURE__ */ lazy(async () => {
+  const { McpReturnAddress } = await import('./ui/mcp-return-address');
+  return { default: McpReturnAddress };
 });

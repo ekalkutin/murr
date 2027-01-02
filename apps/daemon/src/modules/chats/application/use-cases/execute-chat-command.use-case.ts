@@ -46,11 +46,13 @@ import {
 import { ChatStore } from '../ports/index.js';
 
 import type { AgentFilesCommandDto } from './execute-agent-files-command.use-case.js';
+import type { McpCommandDto } from './execute-mcp-command.use-case.js';
 
 /** Команды, которые меняют чаты. */
 export type ChangingCommandDto = Exclude<
   ChatCommandDto,
   | AgentFilesCommandDto
+  | McpCommandDto
   | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
 >;
 
