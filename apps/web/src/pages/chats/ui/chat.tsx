@@ -152,12 +152,7 @@ export const Chat: React.FC<Props> = (props) => {
           ))}
       </div>
       <div className='mx-auto w-full max-w-chat shrink-0 px-1.5 pb-1.5'>
-        <ChatNotices
-          agent={agent}
-          machine={machine}
-          state={state}
-          chatId={chatId}
-        />
+        <ChatNotices machine={machine} state={state} chatId={chatId} />
         <div className='relative'>
           <Composer
             draftName={draftName(DraftKind.Message, agent.id, chatId)}

@@ -142,6 +142,14 @@ it('opens a session in the folder of the agent with its settings', async () => {
   );
 });
 
+it('tells the agent that its other chats share the folders', async () => {
+  await open();
+
+  const [, { instructions }] = openSession.mock.lastCall!;
+  expect(instructions).toContain('Read a file again before you change it');
+  expect(instructions).toContain('Do not switch branches');
+});
+
 it('tells the agent about its folders once in every session', async () => {
   const session = await open();
   await session.send('/compact');

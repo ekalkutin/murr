@@ -157,9 +157,6 @@ export default {
   questionsSkipped: 'Вы пропустили вопросы',
   questionsExpired: 'Агент больше не ждёт ответов',
 
-  parallelTitle: 'Агент уже работает в другом чате',
-  parallelText:
-    'Сейчас идёт «{{title}}». В общих папках правки могут затереть друг друга.',
   openChat: 'Открыть',
   connecting: 'Подключаемся к машине «{{machine}}»…',
   reconnecting: 'Связь прервалась, подключаемся снова…',

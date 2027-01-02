@@ -98,14 +98,3 @@ export const sideChatsOfAgent = (
   { id, mainChatId }: ChatAgent,
 ): ChatDto[] =>
   chatsOfAgent(state, id).filter((chat) => chat.id !== mainChatId);
-
-/** Other chats where the agent changes the same folder right now. */
-export const parallelChats = (
-  state: MachineChats,
-  agentId: string,
-  chatId: string | null,
-): ChatDto[] =>
-  chatsOfAgent(state, agentId).filter(
-    ({ id, latestRun }) =>
-      id !== chatId && latestRun.status === RunStatus.Running,
-  );
