@@ -4,16 +4,11 @@ import { join } from 'node:path';
 
 import { Logger } from '@nestjs/common';
 
+import type { AcpAdapter } from './acp-adapter.js';
 import { AdapterDownloadFailedException } from './adapter-download-failed.exception.js';
-import { downloadPackage, type NpmPackage } from './npm-package.js';
+import { downloadPackage } from './npm-package.js';
 
 const TEMPORARY_PREFIX = '.download-';
-
-export type AcpAdapter = Readonly<{
-  package: NpmPackage;
-  /** Все пакеты, которые адаптер загружает, включая зависимости зависимостей. */
-  dependencies: readonly NpmPackage[];
-}>;
 
 /** Скачивает ACP-адаптер, когда он понадобился впервые. */
 export class AdapterStore {

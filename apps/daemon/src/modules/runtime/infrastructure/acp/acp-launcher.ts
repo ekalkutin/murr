@@ -6,9 +6,10 @@ import {
 } from '../../application/ports/index.js';
 import type { Executables } from '../cli/executables.js';
 
+import type { AcpAdapter } from './acp-adapter.js';
 import { AcpSession } from './acp-session.js';
 import { AdapterProcess } from './adapter-process.js';
-import type { AcpAdapter, AdapterStore } from './adapter-store.js';
+import type { AdapterStore } from './adapter-store.js';
 
 /** Runtime, который работает через ACP-адаптер и CLI пользователя. */
 export abstract class AcpLauncher extends RuntimeLauncher {

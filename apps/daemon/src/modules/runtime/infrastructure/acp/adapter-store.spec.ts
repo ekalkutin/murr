@@ -16,8 +16,8 @@ import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { AdapterStore, type AcpAdapter } from './adapter-store.js';
-import type { NpmPackage } from './npm-package.js';
+import type { AcpAdapter, NpmPackage } from './acp-adapter.js';
+import { AdapterStore } from './adapter-store.js';
 
 const ADAPTER = '@scope/adapter';
 
@@ -70,6 +70,7 @@ const publish = async (
 };
 
 const publishAdapter = async (version?: string): Promise<AcpAdapter> => ({
+  minimumCliVersion: '1.0.0',
   package: await publish(ADAPTER, version),
   dependencies: [await publish('helper')],
 });

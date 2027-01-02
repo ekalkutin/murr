@@ -5,14 +5,9 @@ import { mkdir } from 'node:fs/promises';
 import { text } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 
-const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
+import type { NpmPackage } from './acp-adapter.js';
 
-export type NpmPackage = Readonly<{
-  name: string;
-  version: string;
-  /** SHA-512 в base64, в npm это `dist.integrity`. */
-  sha512: string;
-}>;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 
 /** Скачивает пакет и распаковывает его, npm для этого не нужен. */
 export const downloadPackage = async (
