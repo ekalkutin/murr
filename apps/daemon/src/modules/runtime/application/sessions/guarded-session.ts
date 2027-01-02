@@ -14,8 +14,11 @@ import {
 
 /** Runtime принимает сообщение раньше, чем сообщает о начале run. */
 const RUN_START_TIMEOUT_MS = 10_000;
-/** Закончив фоновую работу, агент сам начинает run, чтобы о ней рассказать. */
-const FOLLOW_UP_TIMEOUT_MS = 2_000;
+/**
+ * Закончив фоновую работу, агент сам начинает run, чтобы о ней рассказать.
+ * Claude сообщает о нём только с первым байтом ответа API.
+ */
+const FOLLOW_UP_TIMEOUT_MS = 60_000;
 /** Фоном может работать и dev-сервер, который сам не закончит. */
 const BACKGROUND_WORK_LIMIT_MS = 4 * 60 * 60_000;
 
@@ -27,6 +30,8 @@ export class GuardedSession extends RuntimeSession {
   private messagesInTransit = 0;
   private isRunning = false;
   private runStartTimer?: NodeJS.Timeout;
+  private runExpectedUntil = 0;
+  private isFollowUpExpected = false;
   private backgroundTimer?: NodeJS.Timeout;
   private hasBackgroundWork = false;
   private isEnded = false;
@@ -103,6 +108,8 @@ export class GuardedSession extends RuntimeSession {
         break;
       case RuntimeSessionEventType.RunFinished:
         this.isRunning = false;
+        if (this.isFollowUpExpected) this.expectRun(FOLLOW_UP_TIMEOUT_MS);
+        this.isFollowUpExpected = false;
         break;
       case RuntimeSessionEventType.ApprovalRequested:
         this.approvals.add(event.approval.id);
@@ -131,15 +138,20 @@ export class GuardedSession extends RuntimeSession {
           this.updateLock();
         })
       : undefined;
-    if (!isActive && !this.runStartTimer) this.expectRun(FOLLOW_UP_TIMEOUT_MS);
+    if (isActive) return;
+
+    this.isFollowUpExpected = this.isRunning;
+    this.expectRun(FOLLOW_UP_TIMEOUT_MS);
   }
 
   private expectRun(timeoutMs: number): void {
-    if (this.isRunning || this.isEnded) return;
+    const until = Date.now() + timeoutMs;
+    if (this.isRunning || this.isEnded || until < this.runExpectedUntil) return;
 
     this.stopExpectingRun();
+    this.runExpectedUntil = until;
     this.runStartTimer = this.startTimer(timeoutMs, () => {
-      this.runStartTimer = undefined;
+      this.stopExpectingRun();
       this.updateLock();
     });
   }
@@ -147,6 +159,7 @@ export class GuardedSession extends RuntimeSession {
   private stopExpectingRun(): void {
     clearTimeout(this.runStartTimer);
     this.runStartTimer = undefined;
+    this.runExpectedUntil = 0;
   }
 
   private startTimer(delayMs: number, onEnd: () => void): NodeJS.Timeout {
@@ -177,14 +190,21 @@ export class GuardedSession extends RuntimeSession {
   /** Run уже идёт, и ошибка здесь только уронила бы daemon. */
   private tryLock(): RuntimeLock | null {
     try {
-      return this.locks.lockForWork(this.kind);
+      const lock = this.locks.lockForWork(this.kind);
+      if (!lock) this.warnAboutUpdate('it is already running');
+      return lock;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `An update of ${this.kind} may interrupt its agent: ${reason}`,
+      this.warnAboutUpdate(
+        error instanceof Error ? error.message : String(error),
       );
       return null;
     }
+  }
+
+  private warnAboutUpdate(reason: string): void {
+    this.logger.warn(
+      `An update of ${this.kind} may interrupt its agent: ${reason}`,
+    );
   }
 
   private end(): void {

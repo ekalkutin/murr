@@ -1,9 +1,11 @@
 import type React from 'react';
 
-import type { RuntimeDto } from '@murr/contracts/server/machines';
+import {
+  RuntimeUpdateStatus,
+  type RuntimeDto,
+} from '@murr/contracts/server/machines';
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemMedia,
   ItemTitle,
@@ -12,8 +14,10 @@ import {
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { RuntimeLogo } from '../../../shared/ui';
+import { useUpdateRuntimeMutation } from '../api/runtime-api';
 
 import { RuntimeActions } from './runtime-actions';
+import { RuntimeStatus } from './runtime-status';
 
 type Props = {
   runtime: RuntimeDto;
@@ -23,32 +27,46 @@ type Props = {
 
 export const RuntimeRow: React.FC<Props> = (props) => {
   const { runtime, isKnown } = props;
-  const { kind, version } = runtime;
-  const name = RUNTIME_NAMES[kind];
+  const { id, kind, version, updateStatus } = runtime;
+  const [updateRuntime, { isError, isLoading }] = useUpdateRuntimeMutation();
+  const isUpdating = isLoading || updateStatus === RuntimeUpdateStatus.Updating;
+  const hasFailed = isError || updateStatus === RuntimeUpdateStatus.Failed;
   const t = useMessages('machinesPage');
 
   return (
-    <Item role='listitem' size='sm' className='flex-nowrap gap-x-4!'>
+    <Item
+      role='listitem'
+      size='sm'
+      className='flex-nowrap gap-x-4! max-sm:py-2!'
+    >
       <ItemMedia
-        className={`h-7 w-9 translate-y-0! self-start! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
+        className={`w-9 translate-y-0! self-center! max-sm:h-10.5 max-sm:self-start! [&>svg]:size-4.5 ${isKnown ? '' : 'opacity-50'}`}
       >
         <RuntimeLogo kind={kind} />
       </ItemMedia>
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5'>
-        <ItemContent className='min-h-7 min-w-min! flex-1! justify-center'>
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2'>
+        <ItemContent className='max-w-full shrink-0! grow-999! justify-center max-sm:min-h-10.5 sm:flex-row! sm:items-center sm:justify-between'>
           <ItemTitle
-            className={`flex-wrap items-baseline gap-x-2 gap-y-0 whitespace-nowrap ${isKnown ? '' : 'text-muted-foreground'}`}
+            className={`items-baseline gap-x-2 whitespace-nowrap ${isKnown ? '' : 'text-muted-foreground'}`}
           >
-            {name}
+            {RUNTIME_NAMES[kind]}
             <span className='text-[13px] text-muted-foreground tabular-nums'>
               {version ?? t('runtimeNotInstalled')}
             </span>
           </ItemTitle>
+          {isKnown && (
+            <RuntimeStatus
+              runtime={runtime}
+              isUpdating={isUpdating}
+              hasFailed={hasFailed}
+            />
+          )}
         </ItemContent>
-        {isKnown && (
-          <ItemActions className='flex-wrap'>
-            <RuntimeActions runtime={runtime} />
-          </ItemActions>
+        {isKnown && !isUpdating && (
+          <RuntimeActions
+            runtime={runtime}
+            onUpdate={() => void updateRuntime(id)}
+          />
         )}
       </div>
     </Item>

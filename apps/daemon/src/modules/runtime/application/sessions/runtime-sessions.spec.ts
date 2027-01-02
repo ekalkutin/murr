@@ -19,7 +19,8 @@ import { RuntimeSessions } from './runtime-sessions.js';
 
 const kind = RuntimeKind.Codex;
 const SECOND_MS = 1_000;
-const HOUR_MS = 60 * 60 * SECOND_MS;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
 
 const runStarted = { type: RuntimeSessionEventType.RunStarted } as const;
 const runFinished = {
@@ -141,7 +142,7 @@ it('works in the background, but not forever', async () => {
   runtimeEvents.next(runFinished);
   expect(locks.workers).toBe(1);
   runtimeEvents.next(backgroundWork(false));
-  vi.advanceTimersByTime(2 * SECOND_MS);
+  vi.advanceTimersByTime(MINUTE_MS);
   expect(locks.workers).toBe(0);
 
   runtimeEvents.next(backgroundWork(true));
@@ -151,17 +152,59 @@ it('works in the background, but not forever', async () => {
   expect(locks.workers).toBe(0);
 });
 
-it('keeps working between the work in the background and the run about it', async () => {
+it('keeps working until a slow answer starts the run about the background', async () => {
   await openIdleSession();
   runtimeEvents.next(backgroundWork(true));
 
   runtimeEvents.next(backgroundWork(false));
-  vi.advanceTimersByTime(SECOND_MS);
+  vi.advanceTimersByTime(MINUTE_MS - 1);
   expect(locks.lockForUpdate()).toBeNull();
 
   runtimeEvents.next(runStarted);
   vi.advanceTimersByTime(HOUR_MS);
   expect(locks.workers).toBe(1);
+  runtimeEvents.next(runFinished);
+  expect(locks.workers).toBe(0);
+});
+
+it('waits for the run about the background that ended during another run', async () => {
+  await openIdleSession();
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork(false));
+  vi.advanceTimersByTime(HOUR_MS);
+
+  runtimeEvents.next(runFinished);
+  vi.advanceTimersByTime(6 * SECOND_MS);
+  expect(locks.lockForUpdate()).toBeNull();
+
+  runtimeEvents.next(runStarted);
+  runtimeEvents.next(runFinished);
+  expect(locks.workers).toBe(0);
+});
+
+it('waits for the run about the background no less because of a message', async () => {
+  const session = await openSession();
+  runtimeEvents.next(backgroundWork(true));
+  runtimeEvents.next(backgroundWork(false));
+  await session.send('hi');
+
+  vi.advanceTimersByTime(MINUTE_MS - 1);
+  expect(locks.workers).toBe(1);
+  vi.advanceTimersByTime(1);
+  expect(locks.workers).toBe(0);
+});
+
+it('warns when the agent starts to work during an update', async () => {
+  const warn = vi.spyOn(Logger.prototype, 'warn');
+  await openIdleSession();
+  locks.lockForUpdate();
+
+  runtimeEvents.next(runStarted);
+
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    'An update of codex may interrupt its agent: it is already running',
+  );
 });
 
 it('survives a lock that fails in the middle of the work', async () => {
