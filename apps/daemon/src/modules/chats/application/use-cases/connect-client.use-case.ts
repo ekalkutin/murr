@@ -20,12 +20,12 @@ import {
 import { AgentSessions } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
-import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
 import {
-  ExecuteMemoryCommandUseCase,
-  isMemoryCommand,
-  type MemoryCommandDto,
-} from './execute-memory-command.use-case.js';
+  ExecuteAgentFilesCommandUseCase,
+  isAgentFilesCommand,
+  type AgentFilesCommandDto,
+} from './execute-agent-files-command.use-case.js';
+import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
 import { StartChatsUseCase } from './start-chats.use-case.js';
 
 type Send = (event: ChatEventDto) => void;
@@ -44,7 +44,7 @@ export class ConnectClientUseCase {
     private readonly store: ChatStore,
     private readonly sessions: AgentSessions,
     private readonly executeCommand: ExecuteChatCommandUseCase,
-    private readonly executeMemoryCommand: ExecuteMemoryCommandUseCase,
+    private readonly executeAgentFilesCommand: ExecuteAgentFilesCommandUseCase,
     private readonly startChats: StartChatsUseCase,
   ) {}
 
@@ -84,8 +84,8 @@ export class ConnectClientUseCase {
         if (!isSubscribed && !isSubscribing)
           return reject(ChatsErrorCode.NotSubscribed);
 
-        if (isMemoryCommand(command))
-          return void this.executeMemoryCommand.execute(command).then(send);
+        if (isAgentFilesCommand(command))
+          return void this.executeAgentFilesCommand.execute(command).then(send);
 
         const rejection = this.answer(command, input, send);
         if (rejection) return reject(rejection);
@@ -110,7 +110,7 @@ export class ConnectClientUseCase {
   }
 
   private answer(
-    command: Exclude<ChatCommandDto, MemoryCommandDto>,
+    command: Exclude<ChatCommandDto, AgentFilesCommandDto>,
     input: unknown,
     send: Send,
   ): ChatsErrorCode | null {
@@ -121,13 +121,6 @@ export class ConnectClientUseCase {
           return null;
         case ChatCommand.LoadItems:
           return this.loadItems(command.id, command.data, send);
-        case ChatCommand.ListSkills:
-        case ChatCommand.FindSkills:
-        case ChatCommand.PreviewSkill:
-        case ChatCommand.LoadSkillFile:
-        case ChatCommand.InstallSkill:
-        case ChatCommand.RemoveSkill:
-          return ChatsErrorCode.InvalidCommand;
         default:
           return this.executeCommand.execute(command, input);
       }

@@ -1,11 +1,16 @@
 import { AgentSessions } from './agent-sessions/index.js';
-import type { AgentMemory, AgentRuntime, ChatStore } from './ports/index.js';
+import type {
+  AgentMemory,
+  AgentRuntime,
+  AgentSkills,
+  ChatStore,
+} from './ports/index.js';
 import {
   ConnectClientUseCase,
   DeleteAgentChatsUseCase,
   EraseDeletedChatsUseCase,
+  ExecuteAgentFilesCommandUseCase,
   ExecuteChatCommandUseCase,
-  ExecuteMemoryCommandUseCase,
   RestoreAgentUseCase,
   ShutDownChatsUseCase,
   StartChatsUseCase,
@@ -16,6 +21,7 @@ export const openChats = (
   store: ChatStore,
   runtime: AgentRuntime,
   memory: AgentMemory,
+  skills: AgentSkills,
 ) => {
   const sessions = new AgentSessions(store, runtime);
   const eraseDeletedChats = new EraseDeletedChatsUseCase(store);
@@ -30,7 +36,7 @@ export const openChats = (
       store,
       sessions,
       new ExecuteChatCommandUseCase(store, sessions),
-      new ExecuteMemoryCommandUseCase(memory),
+      new ExecuteAgentFilesCommandUseCase(memory, skills),
       startChats,
     ),
     deleteAgentChats: new DeleteAgentChatsUseCase(

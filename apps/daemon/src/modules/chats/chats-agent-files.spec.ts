@@ -11,7 +11,7 @@ import {
   ChatsErrorCode,
 } from '@murr/contracts/daemon/chats';
 
-import { MemoryRejected } from './application/exceptions/index.js';
+import { AgentFilesRejected } from './application/exceptions/index.js';
 import { settle, TestDaemon } from './testing/chats-harness.js';
 
 const agentId = crypto.randomUUID();
@@ -59,7 +59,7 @@ it('says why the memory was not saved', async () => {
   const client = daemon.openClient();
   for (const [error, code] of [
     [
-      new MemoryRejected(ChatsErrorCode.MemoryChanged),
+      new AgentFilesRejected(ChatsErrorCode.MemoryChanged),
       ChatsErrorCode.MemoryChanged,
     ],
     [new Error('the disk is full'), ChatsErrorCode.StorageFailed],
@@ -88,4 +88,63 @@ it('waits for a subscription and keeps the text out of the database', async () =
     readFileSync(join(directory, name), 'latin1'),
   );
   expect(files.join()).not.toMatch(new RegExp(`lapsang|${id}`));
+});
+
+it('answers the commands of the skills', async () => {
+  const client = daemon.openClient();
+  const source = {
+    owner: 'ann',
+    repo: 'kit',
+    commit: 'a'.repeat(40),
+    path: 'pdf',
+  };
+  const found = { name: 'pdf', description: 'Reads PDF', source };
+  const permissions = { allowedTools: [], hasHooks: false };
+  const preview = { ...found, ...permissions, instructions: 'a', files: [] };
+  const installedAt = new Date().toISOString();
+  const installed = { ...found, ...permissions, installedAt };
+  daemon.skills.list.mockResolvedValue([installed]);
+  daemon.skills.find.mockResolvedValue([found]);
+  daemon.skills.preview.mockResolvedValue(preview);
+  daemon.skills.readFile.mockResolvedValue(null);
+  daemon.skills.install.mockResolvedValue(installed);
+
+  const link = 'github.com/ann/kit';
+  client.send({ command: ChatCommand.ListSkills, data: { agentId } }, id);
+  client.send({ command: ChatCommand.FindSkills, data: { link } }, id);
+  client.send({ command: ChatCommand.PreviewSkill, data: { source } }, id);
+  client.send(
+    { command: ChatCommand.LoadSkillFile, data: { source, file: 'a' } },
+    id,
+  );
+  client.send(
+    { command: ChatCommand.InstallSkill, data: { agentId, source } },
+    id,
+  );
+  client.send(
+    { command: ChatCommand.RemoveSkill, data: { agentId, name: 'pdf' } },
+    id,
+  );
+  await settle();
+
+  const commandId = id;
+  const answers = client.events.slice(-6);
+  expect(answers).toHaveLength(6);
+  expect(answers).toEqual(
+    expect.arrayContaining([
+      {
+        event: ChatEvent.SkillsListed,
+        data: { commandId, skills: [installed] },
+      },
+      { event: ChatEvent.SkillsFound, data: { commandId, skills: [found] } },
+      { event: ChatEvent.SkillPreviewed, data: { commandId, skill: preview } },
+      { event: ChatEvent.SkillFileLoaded, data: { commandId, text: null } },
+      {
+        event: ChatEvent.SkillInstalled,
+        data: { commandId, skill: installed },
+      },
+      { event: ChatEvent.SkillRemoved, data: { commandId } },
+    ]),
+  );
+  expect(daemon.skills.remove).toHaveBeenCalledWith({ agentId, name: 'pdf' });
 });

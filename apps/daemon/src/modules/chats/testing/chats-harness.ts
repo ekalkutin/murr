@@ -13,7 +13,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { openChats, type OpenChats } from '../application/open-chats.js';
-import type { AgentMemory } from '../application/ports/index.js';
+import type { AgentMemory, AgentSkills } from '../application/ports/index.js';
 import type { ConnectClientUseCase } from '../application/use-cases/index.js';
 import { ChatStoreImpl } from '../infrastructure/persistence/chat-store.impl.js';
 import { openDatabase } from '../infrastructure/persistence/open-database.js';
@@ -116,6 +116,14 @@ export class TestDaemon {
     load: vi.fn<AgentMemory['load']>(),
     save: vi.fn<AgentMemory['save']>(),
   };
+  public readonly skills = {
+    list: vi.fn<AgentSkills['list']>(),
+    find: vi.fn<AgentSkills['find']>(),
+    preview: vi.fn<AgentSkills['preview']>(),
+    readFile: vi.fn<AgentSkills['readFile']>(),
+    install: vi.fn<AgentSkills['install']>(),
+    remove: vi.fn<AgentSkills['remove']>(),
+  };
   public readonly chats: OpenChats;
   /** Без сбоев записи всё готово сразу, ждать не нужно. */
   public readonly started: Promise<void>;
@@ -130,6 +138,7 @@ export class TestDaemon {
       new ChatStoreImpl(database),
       this.runtime,
       this.memory,
+      this.skills,
     );
     this.started = this.startChats.execute();
   }

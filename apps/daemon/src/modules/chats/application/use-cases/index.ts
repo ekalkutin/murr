@@ -6,10 +6,10 @@ export {
 export { EraseDeletedChatsUseCase } from './erase-deleted-chats.use-case.js';
 export { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
 export {
-  ExecuteMemoryCommandUseCase,
-  isMemoryCommand,
-  type MemoryCommandDto,
-} from './execute-memory-command.use-case.js';
+  ExecuteAgentFilesCommandUseCase,
+  isAgentFilesCommand,
+  type AgentFilesCommandDto,
+} from './execute-agent-files-command.use-case.js';
 export { RestoreAgentUseCase } from './restore-agent.use-case.js';
 export { ShutDownChatsUseCase } from './shut-down-chats.use-case.js';
 export { StartChatsUseCase } from './start-chats.use-case.js';

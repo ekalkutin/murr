@@ -30,7 +30,7 @@ import { LocalClients } from '../infrastructure/local-socket/local-clients.js';
 import { FakeAgentRuntime } from '../testing/fake-agent-runtime.js';
 
 import { Chats } from './chats.js';
-import type { AgentFolder, AgentMemory } from './ports/index.js';
+import type { AgentFolder, AgentMemory, AgentSkills } from './ports/index.js';
 
 const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
@@ -48,6 +48,7 @@ const createChats = () => {
     runtime,
     new AgentFoldersImpl(join(home, 'Murr'), new KnownAgents()),
     {} as AgentMemory,
+    {} as AgentSkills,
   );
 };
 
@@ -190,6 +191,7 @@ describe('when the server brings back an agent that is being deleted', () => {
       runtime,
       { delete: deleteFolder },
       {} as AgentMemory,
+      {} as AgentSkills,
     );
     chats.open(machineId, lock);
   });
