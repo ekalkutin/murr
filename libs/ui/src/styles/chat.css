@@ -1,0 +1,207 @@
+/* Everything about the look of chats that may still change is here. */
+@theme {
+  --color-chat-accent: var(--chat-accent);
+  --color-chat-accent-text: var(--chat-accent-text);
+  --color-chat-agent: var(--chat-agent);
+  --color-chat-selected: var(--chat-selected);
+  --radius-chat-bubble: 20px;
+  --radius-composer: 24px;
+  --container-chat: clamp(1440px, 65vw, 1920px);
+  --container-chat-bubble: min(80%, 720px);
+  --container-chat-card: min(440px, 100%);
+
+  --animate-chat-entry: chat-entry 240ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-chat-own-entry: chat-own-entry 280ms
+    cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --animate-chat-started: chat-started 1.6s ease-out;
+  --animate-chat-panel: chat-panel 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-chat-dot: chat-dot 1.2s ease-in-out infinite;
+
+  @keyframes chat-entry {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+
+  @keyframes chat-own-entry {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+      scale: 0.97;
+    }
+  }
+
+  @keyframes chat-started {
+    from {
+      background: var(--control-active);
+    }
+  }
+
+  @keyframes chat-panel {
+    from {
+      opacity: 0;
+      translate: 12px 0;
+    }
+  }
+
+  @keyframes chat-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+    }
+    30% {
+      opacity: 1;
+    }
+  }
+}
+
+/* `inline`, because a chat sets the color of its agent below the root. */
+@theme inline {
+  --color-chat-own: var(--agent-color, var(--chat-own));
+  --color-chat-own-foreground: var(
+    --agent-color-foreground,
+    var(--chat-own-foreground)
+  );
+}
+
+:root,
+:root.light {
+  --chat-accent: #007cf7;
+  --chat-accent-text: #0064c8;
+  --chat-own: #1c1c1e;
+  --chat-own-foreground: #fff;
+  --chat-agent: #fff;
+}
+
+:root.dark {
+  --chat-accent: #007cf7;
+  --chat-accent-text: #42a0ff;
+  --chat-own: #3a3a3c;
+  --chat-own-foreground: #fff;
+  --chat-agent: #212121;
+}
+
+:root:is(.light, .dark) {
+  --chat-selected: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+/* The tab is 28px high and stands in the middle of the header. */
+.chat-tab-shape {
+  --curve: var(--radius-md);
+
+  position: absolute;
+  z-index: -1;
+  inset: calc(50% - 14px) 0 0;
+  border: 1px solid var(--border);
+  border-block-end: 0;
+  border-radius: var(--curve) var(--curve) 0 0;
+  background: var(--background);
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset-block-end: 0;
+    width: calc(var(--curve) + 1px);
+    height: calc(var(--curve) + 1px);
+    background:
+      radial-gradient(
+        circle at var(--corner) 0,
+        transparent calc(var(--curve) - 0.2px),
+        var(--border) calc(var(--curve) + 0.2px) calc(var(--curve) + 0.8px),
+        transparent calc(var(--curve) + 1.2px)
+      ),
+      radial-gradient(
+        circle at var(--corner) 0,
+        transparent calc(var(--curve) - 0.2px),
+        var(--background) calc(var(--curve) + 0.2px)
+      );
+    content: '';
+  }
+
+  &::before {
+    --corner: 0%;
+
+    right: 100%;
+  }
+
+  &::after {
+    --corner: 100%;
+
+    left: 100%;
+  }
+}
+
+.chat-markdown {
+  > * + * {
+    margin-block-start: 10px;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+  }
+
+  :is(h1, h2) {
+    font-size: 17px;
+  }
+
+  :is(ul, ol) {
+    padding-inline-start: 22px;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li + li {
+    margin-block-start: 4px;
+  }
+
+  .contains-task-list {
+    padding-inline-start: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--chat-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  code:not(pre *) {
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    padding: 1px 5px;
+    font-size: 0.87em;
+  }
+
+  blockquote {
+    border-inline-start: 2px solid var(--dim-foreground);
+    padding-inline-start: 12px;
+    color: var(--muted-foreground);
+  }
+
+  hr {
+    border-color: var(--input);
+  }
+
+  table {
+    font-size: 14px;
+  }
+
+  :is(th, td) {
+    border-block-end: 1px solid var(--input);
+    padding: 6px 16px 6px 0;
+    text-align: start;
+  }
+
+  th {
+    font-weight: 600;
+  }
+}

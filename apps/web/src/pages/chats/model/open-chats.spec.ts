@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  ChatCommand,
+  ChatsErrorCode,
+  RunStatus,
+  type ChatDto,
+} from '@murr/contracts/daemon/chats';
+import { AvatarKind } from '@murr/contracts/server/agents';
+
+import { allChats, ChatSection, chatSections } from './all-chats';
+import type { ChatAgent } from './chats-source';
+import {
+  initialMachineChats,
+  type MachineChats,
+  type Request,
+} from './machine-chats';
+import {
+  chatToOpen,
+  closeChat,
+  noOpenChats,
+  showSelection,
+  withoutMissing,
+  type OpenChats,
+} from './open-chats';
+
+const MACHINE = { id: 'machine', name: 'Laptop' };
+const agent: ChatAgent = {
+  id: 'agent',
+  mainChatId: 'main',
+  name: 'Agent',
+  description: '',
+  avatar: {
+    kind: AvatarKind.Generated,
+    shape: 'squircle',
+    expression: 'curieux',
+    color: 'bleu',
+  },
+  machine: MACHINE,
+};
+
+const chat = (
+  id: string,
+  rest: Partial<ChatDto> = {},
+  status:
+    typeof RunStatus.Completed | typeof RunStatus.Running = RunStatus.Completed,
+): ChatDto => ({
+  id,
+  agentId: agent.id,
+  title: id,
+  latestRun: {
+    id: `run-${id}`,
+    chatId: id,
+    position: 0,
+    status,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    endedAt: null,
+  },
+  unknownMessageId: null,
+  readPosition: 0,
+  latestAgentMessagePosition: 0,
+  needsAnswer: false,
+  needsAnswerPosition: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...rest,
+});
+const unread = { latestAgentMessagePosition: 2 };
+const waiting = { needsAnswer: true, needsAnswerPosition: 1 };
+
+const show = (...chatIds: (string | null)[]): OpenChats =>
+  chatIds.reduce(
+    (openChats, chatId) =>
+      showSelection(openChats, { agentId: agent.id, chatId }, agent),
+    noOpenChats,
+  );
+
+describe('tabs', () => {
+  it('opens one for every chat but the main one', () => {
+    expect(show('a', 'main', 'b', 'a').byAgent[agent.id]).toEqual({
+      chatIds: ['a', 'b'],
+      shownId: 'a',
+    });
+  });
+
+  it('remembers the last chat while a new one is written', () => {
+    expect(show('a', null).byAgent[agent.id]?.shownId).toBe('a');
+  });
+
+  it('shows the previous tab after a closed one, then the main chat', () => {
+    const openChats = closeChat(show('a', 'b'), agent, 'b');
+    expect(openChats.byAgent[agent.id]).toEqual({
+      chatIds: ['a'],
+      shownId: 'a',
+    });
+    expect(closeChat(openChats, agent, 'a').byAgent[agent.id]?.shownId).toBe(
+      'main',
+    );
+  });
+});
+
+it('skips tabs of chats that the machine no longer has', () => {
+  const openChats = show('kept', 'deleted');
+  const state = {
+    ...initialMachineChats,
+    chats: { kept: chat('kept') },
+  };
+  const restore = (isLoaded: boolean) =>
+    withoutMissing(openChats, [agent], {
+      [MACHINE.id]: { ...state, isLoaded },
+    }).byAgent[agent.id];
+
+  expect(restore(false)).toEqual(openChats.byAgent[agent.id]);
+  expect(restore(true)).toEqual({ chatIds: ['kept'], shownId: 'main' });
+});
+
+describe('chatToOpen', () => {
+  it('opens the main chat at first and the last open one later', () => {
+    const chats = [chat('a'), chat('main')];
+    expect(chatToOpen(agent, chats, undefined, false)).toBe('main');
+    expect(chatToOpen(agent, chats, 'a', false)).toBe('a');
+  });
+
+  it('returns to the main chat when the agent is on screen', () => {
+    expect(chatToOpen(agent, [chat('a'), chat('main')], 'a', true)).toBe(
+      'main',
+    );
+  });
+
+  it('prefers a chat that waits for an answer, unless the main one does', () => {
+    const side = [chat('a'), chat('b', waiting)];
+    expect(chatToOpen(agent, [...side, chat('main')], 'a', false)).toBe('b');
+    expect(chatToOpen(agent, [...side, chat('main')], 'b', true)).toBe('main');
+    expect(
+      chatToOpen(agent, [...side, chat('main', waiting)], undefined, false),
+    ).toBe('main');
+  });
+
+  it('opens an unread chat when nothing in the main one is new', () => {
+    const side = [chat('a'), chat('b', unread)];
+    expect(chatToOpen(agent, [...side, chat('main')], 'main', true)).toBe('b');
+    expect(
+      chatToOpen(agent, [...side, chat('main', unread)], undefined, false),
+    ).toBe('main');
+  });
+});
+
+const listedIds = (rest: Partial<MachineChats>) =>
+  chatSections(
+    allChats([agent], { [MACHINE.id]: { ...initialMachineChats, ...rest } }),
+  ).map(({ section, chats }) => [section, chats.map(({ id }) => id)]);
+
+it('lists side chats by what they want from the user, the latest first', () => {
+  const chats = [
+    chat('main', unread),
+    chat('old', { updatedAt: '2026-01-01T00:00:00.000Z' }),
+    chat('new', { updatedAt: '2026-01-02T00:00:00.000Z' }),
+    chat('works', unread, RunStatus.Running),
+    chat('unread', unread),
+  ];
+  expect(
+    listedIds({
+      chats: Object.fromEntries(chats.map((each) => [each.id, each])),
+    }),
+  ).toEqual([
+    [ChatSection.NeedsYou, ['unread']],
+    [ChatSection.Working, ['works']],
+    [ChatSection.Rest, ['new', 'old']],
+  ]);
+});
+
+it('lists a chat before its machine creates it', () => {
+  const request = (
+    chatId: string,
+    rejection: Request['rejection'] = null,
+  ): Request => ({
+    command: {
+      id: `create-${chatId}`,
+      command: ChatCommand.CreateChat,
+      data: {
+        chatId,
+        agentId: agent.id,
+        message: { id: `message-${chatId}`, text: 'Do it' },
+      },
+    },
+    sentAt: '2026-01-01T00:00:00.000Z',
+    rejection,
+  });
+  expect(
+    listedIds({
+      chats: { created: chat('created') },
+      requests: {
+        main: request('main'),
+        created: request('created'),
+        sent: request('sent'),
+        refused: request('refused', ChatsErrorCode.StorageFailed),
+      },
+    }),
+  ).toEqual([
+    [ChatSection.NeedsYou, ['refused']],
+    [ChatSection.Waiting, ['sent']],
+    [ChatSection.Rest, ['created']],
+  ]);
+});

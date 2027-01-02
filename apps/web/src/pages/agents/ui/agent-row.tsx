@@ -14,10 +14,9 @@ import {
 
 import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { RuntimeLogo } from '../../../shared/ui';
+import { AgentAvatar, RuntimeLogo } from '../../../shared/ui';
 import { findRuntime } from '../model/usable-runtimes';
 
-import { AgentAvatar } from './agent-avatar';
 import { AgentMenu } from './agent-menu';
 
 type Props = {

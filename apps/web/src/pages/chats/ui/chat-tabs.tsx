@@ -1,0 +1,93 @@
+import { MessageCircleIcon, XIcon } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
+import { generatePath, NavLink } from 'react-router';
+
+import type { ChatDto } from '@murr/contracts/daemon/chats';
+
+import { Routes } from '../../../shared/config';
+import { useMessages } from '../../../shared/i18n';
+import { chatMark } from '../model/chat-status';
+
+import { MarkBadge } from './mark-badge';
+import { TabShape } from './tab-shape';
+
+type Props = {
+  agentId: string;
+  /** `null` is a new chat. */
+  tabs: (ChatDto | null)[];
+  openChatId: string | null;
+  onClose: (chatId: string | null) => void;
+};
+
+const MIDDLE_BUTTON = 1;
+
+export const ChatTabs: React.FC<Props> = (props) => {
+  const { agentId, tabs, openChatId, onClose } = props;
+  const t = useMessages('chats');
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[aria-current=page]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [openChatId, tabs.length]);
+
+  return (
+    <nav aria-label={t('openChats')} className='-ml-1 h-full min-w-0'>
+      <ul
+        ref={listRef}
+        className='flex h-full scroll-fade-x scrollbar-none gap-1 overflow-x-auto px-2.25'
+      >
+        {tabs.map((chat) => {
+          const chatId = chat?.id ?? null;
+          const title = chat?.title ?? t('newChat');
+          const mark = chat && chatMark(chat);
+
+          return (
+            <li
+              key={chatId ?? 'new'}
+              className='group/tab relative isolate flex w-35 min-w-24 shrink items-center'
+            >
+              {chatId === openChatId && <TabShape />}
+              <NavLink
+                to={
+                  chatId
+                    ? generatePath(Routes.Chat, { agentId, chatId })
+                    : generatePath(Routes.NewChat, { agentId })
+                }
+                title={title}
+                onAuxClick={(event) => {
+                  if (event.button !== MIDDLE_BUTTON) return;
+                  event.preventDefault();
+                  onClose(chatId);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Delete') onClose(chatId);
+                }}
+                className='flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-muted-foreground transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
+              >
+                <span className='grid w-5 shrink-0 place-items-center group-focus-within/tab:invisible group-hover/tab:invisible'>
+                  {mark ? (
+                    <MarkBadge mark={mark} />
+                  ) : (
+                    <MessageCircleIcon aria-hidden className='size-3.5' />
+                  )}
+                </span>
+                <span className='truncate'>{title}</span>
+              </NavLink>
+              <button
+                type='button'
+                aria-label={t('closeTab', { title })}
+                onClick={() => onClose(chatId)}
+                className='absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected'
+              >
+                <XIcon aria-hidden className='size-3' />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+};
