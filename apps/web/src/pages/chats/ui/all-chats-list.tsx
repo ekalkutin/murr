@@ -12,7 +12,11 @@ import { AllChatsRow } from './all-chats-row';
 import { AllChatsSectionTitle } from './all-chats-section-title';
 import { STATUS_VIEWS } from './listed-status-view';
 
-const REST_SHOWN = 5;
+/** How many chats of a long section are on screen at first. */
+const SHOWN_AT_FIRST: Partial<Record<ChatSection, number>> = {
+  [ChatSection.Rest]: 5,
+  [ChatSection.Archived]: 2,
+};
 
 export const listedChatElementId = (chatId: string): string =>
   `listed-chat-${chatId}`;
@@ -28,14 +32,16 @@ export const AllChatsList: React.FC<Props> = (props) => {
   const { chats, selectedId, startedId } = props;
   const t = useMessages('chats');
   const headingId = useId();
-  const [showsAllRest, setShowsAllRest] = useState(false);
+  const [expanded, setExpanded] = useState<ChatSection[]>([]);
 
   return chatSections(chats).map(({ section, chats: all }) => {
-    const isLong = section === ChatSection.Rest && all.length > REST_SHOWN;
-    const shown =
-      isLong && !showsAllRest
-        ? all.filter(({ id }, index) => index < REST_SHOWN || id === selectedId)
-        : all;
+    const limit = SHOWN_AT_FIRST[section] ?? Infinity;
+    const isLong = all.length > limit;
+    const isExpanded = expanded.includes(section);
+    const shown = isExpanded
+      ? all
+      : all.filter(({ id }, index) => index < limit || id === selectedId);
+    const isQuiet = section === ChatSection.Archived;
 
     return (
       <section
@@ -71,7 +77,7 @@ export const AllChatsList: React.FC<Props> = (props) => {
                     status: t(STATUS_VIEWS[status].label),
                   })}
                   aria-current={isSelected || undefined}
-                  className={`block rounded-md transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : 'hover:bg-control'} ${id === startedId ? 'animate-chat-started' : ''}`}
+                  className={`block rounded-md transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : `hover:bg-control ${isQuiet ? 'opacity-55' : ''}`} ${id === startedId ? 'animate-chat-started' : ''}`}
                 >
                   <AllChatsRow title={title} agent={agent} status={status} />
                 </Link>
@@ -84,10 +90,16 @@ export const AllChatsList: React.FC<Props> = (props) => {
             variant='ghost'
             size='sm'
             className='self-start text-muted-foreground'
-            aria-expanded={showsAllRest}
-            onClick={() => setShowsAllRest(!showsAllRest)}
+            aria-expanded={isExpanded}
+            onClick={() =>
+              setExpanded(
+                isExpanded
+                  ? expanded.filter((other) => other !== section)
+                  : [...expanded, section],
+              )
+            }
           >
-            {showsAllRest ? t('showLess') : t('showAll', { count: all.length })}
+            {isExpanded ? t('showLess') : t('showAll', { count: all.length })}
           </Button>
         )}
       </section>

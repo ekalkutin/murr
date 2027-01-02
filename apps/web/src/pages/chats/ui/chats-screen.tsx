@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { generatePath, Link, Navigate } from 'react-router';
 
 import { LinkStatus } from '@murr/link/client';
@@ -9,7 +9,7 @@ import { useMessages } from '../../../shared/i18n';
 import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
-import { chatOfAgent } from '../model/chat-status';
+import { chatOfAgent, isArchived } from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
@@ -38,6 +38,24 @@ export const ChatsScreen: React.FC<Props> = (props) => {
   const state =
     (agent?.machine && machines[agent.machine.id]) ?? initialMachineChats;
 
+  const chat = agent && chatId ? chatOfAgent(state, agent, chatId) : undefined;
+  const isInArchive = !!chat && isArchived(chat);
+  const [lastOpenId, setLastOpenId] = useState<string | null>(null);
+
+  if (chat && !isInArchive && lastOpenId !== chat.id) setLastOpenId(chat.id);
+  // Archived while on screen, here or on another device. One that was opened
+  // from the archive stays.
+  if (agent && isInArchive && lastOpenId === chat.id)
+    return (
+      <Navigate
+        replace
+        to={generatePath(Routes.Chat, {
+          agentId: agent.id,
+          chatId: openChats.byAgent[agent.id]?.shownId ?? agent.mainChatId,
+        })}
+      />
+    );
+
   // A phone has the list here instead.
   if (isWide && !agentId) {
     const last = agents.find(({ id }) => id === openChats.lastAgentId);
@@ -60,9 +78,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
       );
   }
 
-  const chatTitle =
-    (agent && chatId && chatOfAgent(state, agent, chatId)?.title) ||
-    t('newChat');
+  const chatTitle = chat?.title || t('newChat');
   const isMain = !!agent && chatId === agent.mainChatId;
   const title = isMain ? agent.name : agent ? chatTitle : t('title');
 

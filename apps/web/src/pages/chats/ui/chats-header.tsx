@@ -9,7 +9,12 @@ import { useMessages } from '../../../shared/i18n';
 import { useMediaQuery } from '../../../shared/lib';
 import { AgentAvatar, AvatarMotion, PageHeader } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
-import { chatMark, chatOfAgent, sideChatsOfAgent } from '../model/chat-status';
+import {
+  archivedChatsOfAgent,
+  chatMark,
+  chatOfAgent,
+  sideChatsOfAgent,
+} from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
@@ -41,6 +46,7 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   const main = chatOfAgent(state, agent, agent.mainChatId);
   const mainMark = main && !isMain ? chatMark(main) : null;
   const sideChats = sideChatsOfAgent(state, agent);
+  const archived = archivedChatsOfAgent(state, agent);
   const openIds = new Set(openChats.byAgent[agent.id]?.chatIds);
   // Another window may have closed the tab of the chat that is open here.
   if (chatId && !isMain) openIds.add(chatId);
@@ -104,7 +110,8 @@ export const ChatsHeader: React.FC<Props> = (props) => {
         </div>
         {isWide && tabs.length > 0 && (
           <ChatTabs
-            agentId={agent.id}
+            agent={agent}
+            state={state}
             tabs={tabs}
             openChatId={chatId}
             onClose={closeTab}
@@ -114,8 +121,10 @@ export const ChatsHeader: React.FC<Props> = (props) => {
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
             <ChatMenu
-              agentId={agent.id}
+              agent={agent}
+              state={state}
               chats={sideChats}
+              archived={archived}
               shownIds={shownIds}
               openChatId={chatId}
               openTitle={title}
@@ -135,10 +144,12 @@ export const ChatsHeader: React.FC<Props> = (props) => {
         >
           <PlusIcon />
         </Button>
-        {(isWide || isMain) && sideChats.length > 0 && (
+        {(isWide || isMain) && sideChats.length + archived.length > 0 && (
           <ChatMenu
-            agentId={agent.id}
+            agent={agent}
+            state={state}
             chats={sideChats}
+            archived={archived}
             shownIds={shownIds}
             openChatId={chatId}
           />

@@ -2,6 +2,7 @@ import {
   ActionStatus,
   ApprovalStatus,
   ChatItemKind,
+  mainChatIdOf,
   MessageAuthor,
   MessageStatus,
   QuestionFormStatus,
@@ -9,6 +10,7 @@ import {
   type ActionDto,
   type AgentMessageDto,
   type ApprovalDto,
+  type ChatDto,
   type ChatItemDto,
   type QuestionAnswerDto,
   type QuestionFormDto,
@@ -51,6 +53,15 @@ export type UnansweredForm = Exclude<
 
 export const isWorking = ({ status }: RunDto): boolean =>
   status === RunStatus.Running || status === RunStatus.Waiting;
+
+/** Иначе работа или вопрос агента пропали бы из виду. Главный чат есть всегда. */
+export const isArchivable = ({
+  id,
+  agentId,
+  latestRun,
+  needsAnswer,
+}: ChatDto): boolean =>
+  id !== mainChatIdOf(agentId) && !isWorking(latestRun) && !needsAnswer;
 
 export const isContinuable = ({ status }: RunDto): boolean =>
   status === RunStatus.Interrupted || status === RunStatus.Failed;

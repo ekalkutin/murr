@@ -1,20 +1,34 @@
-import { MessageCircleIcon, XIcon } from 'lucide-react';
-import type React from 'react';
-import { useEffect, useRef } from 'react';
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  MessageCircleIcon,
+  XIcon,
+} from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 import { generatePath, NavLink, useNavigate } from 'react-router';
 
 import type { ChatDto } from '@murr/contracts/daemon/chats';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@murr/ui/primitives/context-menu';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { IconPress, iconPress } from '../lib/icon-press';
-import { chatMark } from '../model/chat-status';
+import { chatMark, isArchived } from '../model/chat-status';
+import type { ChatAgent } from '../model/chats-source';
+import type { MachineChats } from '../model/machine-chats';
+import { useArchive } from '../model/use-archive';
 
 import { MarkBadge } from './mark-badge';
 import { TabShape } from './tab-shape';
 
 type Props = {
-  agentId: string;
+  agent: ChatAgent;
+  state: MachineChats;
   /** `null` is a new chat. */
   tabs: (ChatDto | null)[];
   openChatId: string | null;
@@ -24,9 +38,11 @@ type Props = {
 const MIDDLE_BUTTON = 1;
 
 export const ChatTabs: React.FC<Props> = (props) => {
-  const { agentId, tabs, openChatId, onClose } = props;
+  const { agent, state, tabs, openChatId, onClose } = props;
+  const agentId = agent.id;
   const t = useMessages('chats');
   const navigate = useNavigate();
+  const { archive, restore, canArchive, canRestore } = useArchive(agent, state);
   const listRef = useRef<HTMLUListElement>(null);
   const openedAt = useRef(0);
 
@@ -40,6 +56,28 @@ export const ChatTabs: React.FC<Props> = (props) => {
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [openChatId, tabs.length]);
 
+  const renderMenu = (chat: ChatDto) => (
+    <ContextMenuContent aria-label={t('chatActions')}>
+      {isArchived(chat) ? (
+        <ContextMenuItem
+          disabled={!canRestore(chat)}
+          onClick={() => restore(chat)}
+        >
+          <ArchiveRestoreIcon aria-hidden />
+          {t('restore')}
+        </ContextMenuItem>
+      ) : (
+        <ContextMenuItem
+          disabled={!canArchive(chat)}
+          onClick={() => archive(chat)}
+        >
+          <ArchiveIcon aria-hidden />
+          {t('archive')}
+        </ContextMenuItem>
+      )}
+    </ContextMenuContent>
+  );
+
   return (
     <nav aria-label={t('openChats')} className='-ml-1 h-full min-w-0'>
       <ul
@@ -49,17 +87,16 @@ export const ChatTabs: React.FC<Props> = (props) => {
         {tabs.map((chat) => {
           const chatId = chat?.id ?? null;
           const title = chat?.title ?? t('newChat');
-          const mark = chat && chatMark(chat);
+          const mark = chat && !isArchived(chat) ? chatMark(chat) : null;
+          const Icon =
+            chat && isArchived(chat) ? ArchiveIcon : MessageCircleIcon;
           const isOpen = chatId === openChatId;
           const path = chatId
             ? generatePath(Routes.Chat, { agentId, chatId })
             : generatePath(Routes.NewChat, { agentId });
 
-          return (
-            <li
-              key={chatId ?? 'new'}
-              className='group/tab relative isolate flex w-35 min-w-24 shrink items-center'
-            >
+          const content = (
+            <React.Fragment>
               {isOpen && <TabShape />}
               <NavLink
                 to={path}
@@ -80,7 +117,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
                   {mark ? (
                     <MarkBadge mark={mark} />
                   ) : (
-                    <MessageCircleIcon aria-hidden className='size-3.5' />
+                    <Icon aria-hidden className='size-3.5' />
                   )}
                 </span>
                 <span className='truncate'>{title}</span>
@@ -104,7 +141,24 @@ export const ChatTabs: React.FC<Props> = (props) => {
               >
                 <XIcon aria-hidden className='size-3' />
               </button>
-            </li>
+            </React.Fragment>
+          );
+          const className =
+            'group/tab relative isolate flex w-35 min-w-24 shrink items-center';
+
+          if (!chat)
+            return (
+              <li key='new' className={className}>
+                {content}
+              </li>
+            );
+          return (
+            <ContextMenu key={chat.id}>
+              <ContextMenuTrigger render={<li className={className} />}>
+                {content}
+              </ContextMenuTrigger>
+              {renderMenu(chat)}
+            </ContextMenu>
           );
         })}
       </ul>

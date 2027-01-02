@@ -322,7 +322,17 @@ const readChats = (): MockChat[] => {
   backups.setRunStatus(RunStatus.Completed);
   backups.markRead();
 
-  return [developer, editor, filters, payments, release, backups];
+  const icons = seedChat(DEVELOPER.id, 'Иконки для мобильной версии', {
+    minutesAgo: 4000,
+  });
+  icons.startRun();
+  icons.accountMessage('Собери иконки для мобильной версии.');
+  icons.agentMessage('Готово, все размеры лежат в public/icons.');
+  icons.setRunStatus(RunStatus.Completed);
+  icons.markRead();
+  icons.archive();
+
+  return [developer, editor, filters, payments, release, backups, icons];
 };
 
 const longChat = (): MockChat => {

@@ -95,4 +95,7 @@ export const MIGRATIONS: readonly string[] = [
   -- Каких инструкций: сессию продолжают с ними, а новые присылают с сообщением.
   ALTER TABLE chat ADD COLUMN instructions_hash TEXT;
   `,
+  `
+  ALTER TABLE chat ADD COLUMN archived_at TEXT;
+  `,
 ];
