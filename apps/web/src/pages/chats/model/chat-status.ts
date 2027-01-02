@@ -48,6 +48,14 @@ export const chatsOfAgent = (
     .filter((chat) => chat.agentId === agentId)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
+/** `undefined` also for a chat of another agent. */
+export const chatOfAgent = (
+  { chats }: MachineChats,
+  { id }: ChatAgent,
+  chatId: string,
+): ChatDto | undefined =>
+  chats[chatId]?.agentId === id ? chats[chatId] : undefined;
+
 /** All chats of the agent but the main one, the latest first. */
 export const sideChatsOfAgent = (
   state: MachineChats,

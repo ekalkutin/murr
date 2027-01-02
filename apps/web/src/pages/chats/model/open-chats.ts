@@ -1,6 +1,6 @@
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 
-import { agentMark, ChatMark, isUnread } from './chat-status';
+import { agentMark, ChatMark, chatOfAgent, isUnread } from './chat-status';
 import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 import type { ChatSelection } from './use-selection';
@@ -31,13 +31,18 @@ export const withoutMissing = (
   machines: Record<string, MachineChats>,
 ): OpenChats => {
   const byAgent = { ...openChats.byAgent };
-  for (const { id, mainChatId, machine } of agents) {
+  for (const agent of agents) {
+    const { id, mainChatId, machine } = agent;
     const tabs = byAgent[id];
     const state = machine && machines[machine.id];
     if (!tabs || !state?.isLoaded) continue;
     byAgent[id] = {
-      chatIds: tabs.chatIds.filter((chatId) => state.chats[chatId]),
-      shownId: state.chats[tabs.shownId] ? tabs.shownId : mainChatId,
+      chatIds: tabs.chatIds.filter((chatId) =>
+        chatOfAgent(state, agent, chatId),
+      ),
+      shownId: chatOfAgent(state, agent, tabs.shownId)
+        ? tabs.shownId
+        : mainChatId,
     };
   }
   return { ...openChats, byAgent };

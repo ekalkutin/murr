@@ -22,11 +22,12 @@ type Props = {
   agent: ChatAgent;
   onAgentChange: (agent: ChatAgent) => void;
   onStart: (chatId: string) => void;
+  takesFocus: boolean;
 };
 
-/** Starts a thread with any agent without leaving the list. */
+/** Starts a chat with any agent without leaving the list. */
 export const NewChatForm: React.FC<Props> = (props) => {
-  const { agent, onAgentChange, onStart } = props;
+  const { agent, onAgentChange, onStart, takesFocus } = props;
   const { agents, machines, send } = useChats();
   const t = useMessages('chats');
   const { machine } = agent;
@@ -99,6 +100,7 @@ export const NewChatForm: React.FC<Props> = (props) => {
               onChange={onAgentChange}
             />
           }
+          takesFocus={takesFocus}
           isOnline={isOnline}
           onSend={start}
           isStopping={false}
