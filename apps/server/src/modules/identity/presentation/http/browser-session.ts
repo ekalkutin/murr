@@ -30,7 +30,7 @@ export class BrowserSession {
 
   public async start(response: Response, session: SessionRef): Promise<void> {
     await this.cookie.set(response, session);
-    await this.knownBrowser.set(response, session.accountId);
+    await this.knownBrowser.set(response, session);
   }
 
   /** `null`, если вход уже закончился или его не было. */

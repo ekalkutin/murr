@@ -22,19 +22,13 @@ type Props = {
   sessionId: string;
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
-  onDone: () => void;
 };
 
 export const DisownDialog: React.FC<Props> = (props) => {
-  const { sessionId, isOpen, setIsOpen, onDone } = props;
+  const { sessionId, isOpen, setIsOpen } = props;
   const [disown, { error, isLoading }] = useDisownNewDeviceMutation();
   const t = useMessages('newDevice');
   const errorText = useErrorText();
-
-  const disconnect = async () => {
-    const { error: failure } = await disown(sessionId);
-    if (!failure) onDone();
-  };
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
@@ -61,7 +55,7 @@ export const DisownDialog: React.FC<Props> = (props) => {
             size='lg'
             variant='destructive'
             disabled={isLoading}
-            onClick={() => void disconnect()}
+            onClick={() => void disown(sessionId)}
           >
             {t('disconnect')}
           </Button>

@@ -75,14 +75,14 @@ export class SessionRepositoryImpl extends SessionRepository {
     return row ? restoreAggregate(() => Session.reconstitute(row)) : null;
   }
 
-  public override async findLaterThan(
+  public override async findSince(
     accountId: AccountId,
     time: Date,
   ): Promise<Session[]> {
     const rows = await this.database.reader.orm.identity.Session.where({
       accountId: accountId.value,
     })
-      .where((session) => session.createdAt.gt(time))
+      .where((session) => session.createdAt.gte(time))
       .orderBy((session) => session.createdAt.asc())
       .all();
 

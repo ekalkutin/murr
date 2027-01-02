@@ -27,7 +27,11 @@ import {
 } from '@murr/contracts/daemon/links';
 import { API_PREFIX } from '@murr/contracts/server/address';
 import { apiErrorSchema } from '@murr/contracts/server/errors';
-import { accountSchema, IdentityApi } from '@murr/contracts/server/identity';
+import {
+  accountSchema,
+  IdentityApi,
+  newDeviceSchema,
+} from '@murr/contracts/server/identity';
 import {
   authorizedDeviceSchema,
   LinksApi,
@@ -337,6 +341,24 @@ describe('devices', () => {
     const revoked = { publicKeys: [], revokedDeviceIds: [deviceId] };
     await vi.waitFor(() => expect(online.devices()).toEqual(revoked));
     expect((await connect(offline)).devices()).toEqual(revoked);
+  });
+
+  it('revokes the devices of everyone when a sign-in is disowned', async () => {
+    const machine = await connect(await pair());
+    const own = await authorizeNew();
+    const other = await authorizeNew(await signIn());
+    const response = await request('GET', IdentityApi.NewDevices);
+    const [device] = newDeviceSchema.array().parse(await response.json());
+
+    await request(
+      'POST',
+      IdentityApi.DisownNewDevice.replace(':sessionId', device!.sessionId),
+    );
+
+    await vi.waitFor(() => expect(machine.devices()?.publicKeys).toEqual([]));
+    expect(machine.devices()?.revokedDeviceIds.toSorted()).toEqual(
+      [own.deviceId, other.deviceId].toSorted(),
+    );
   });
 
   it('does not let a signed-out device to a machine paired again', async () => {
