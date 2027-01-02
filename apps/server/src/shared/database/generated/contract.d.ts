@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'251d83c2d0af904ba42cb7c29fec665455989d71d93e961cdb91bcb1f6a69fd6'>;
+  StorageHashBase<'2cb49cea9fffb5ab8971830f8e84719360126c4ee4bc7385e25133a5a7ee1b53'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -343,6 +343,7 @@ export namespace Models {
   };
   export type agents_AgentDeletion = {
     agentId: FieldOutputTypes['agents']['AgentDeletion']['agentId'];
+    folders: FieldOutputTypes['agents']['AgentDeletion']['folders'];
     machineId: FieldOutputTypes['agents']['AgentDeletion']['machineId'];
     machine: machines_Machine;
     readonly [RelationKeys]?: 'machine';
@@ -394,6 +395,12 @@ export namespace Models {
     machine: machines_Machine;
     readonly [RelationKeys]?: 'machine';
   };
+  export type machines_UnpairedMachine = {
+    id: FieldOutputTypes['machines']['UnpairedMachine']['id'];
+    publicKey: FieldOutputTypes['machines']['UnpairedMachine']['publicKey'];
+    unpairedAt: FieldOutputTypes['machines']['UnpairedMachine']['unpairedAt'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
@@ -409,6 +416,7 @@ export declare const models: {
     Machine: Models.machines_Machine;
     PairingCode: Models.machines_PairingCode;
     Runtime: Models.machines_Runtime;
+    UnpairedMachine: Models.machines_UnpairedMachine;
   };
 };
 
@@ -558,6 +566,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly folders: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/json@1', readonly []>;
+                  };
                   readonly many: false;
                 };
                 readonly machineId: {
@@ -891,6 +909,34 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly unpaired_machine: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly publicKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly unpairedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
         };
       };
@@ -923,6 +969,10 @@ type ContractBase = Omit<
       readonly model: 'PairingCode';
     };
     readonly runtime: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Runtime' };
+    readonly unpaired_machine: {
+      readonly namespace: 'machines' & NamespaceId;
+      readonly model: 'UnpairedMachine';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -1041,6 +1091,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly folders: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
               readonly machineId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -1065,6 +1119,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'agents';
               readonly fields: {
                 readonly agentId: { readonly column: 'agentId' };
+                readonly folders: { readonly column: 'folders' };
                 readonly machineId: { readonly column: 'machineId' };
               };
             };
@@ -1351,6 +1406,36 @@ type ContractBase = Omit<
                 readonly updateReportedAt: { readonly column: 'updateReportedAt' };
                 readonly updateStatus: { readonly column: 'updateStatus' };
                 readonly version: { readonly column: 'version' };
+              };
+            };
+          };
+          readonly UnpairedMachine: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly publicKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly unpairedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'unpaired_machine';
+              readonly namespaceId: 'machines';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly publicKey: { readonly column: 'publicKey' };
+                readonly unpairedAt: { readonly column: 'unpairedAt' };
               };
             };
           };

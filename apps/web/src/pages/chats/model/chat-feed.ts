@@ -69,7 +69,25 @@ const appendItem = (feed: FeedEntry[], item: ReceivedChatItemDto): void => {
   else feed.push({ kind: 'actions', id: item.id, actions: [item] });
 };
 
-export const buildFeed = (state: MachineChats, chatId: string): FeedEntry[] => {
+/** Known from the first message, before the machine creates the chat. */
+const agentIdOf = (state: MachineChats, chatId: string): string | undefined => {
+  if (state.chats[chatId]) return state.chats[chatId].agentId;
+  for (const { command } of Object.values(state.requests))
+    if (
+      command.command === ChatCommand.CreateChat &&
+      command.data.chatId === chatId
+    )
+      return command.data.agentId;
+  return undefined;
+};
+
+/** Empty for a chat of another agent. */
+export const buildFeed = (
+  state: MachineChats,
+  agentId: string,
+  chatId: string,
+): FeedEntry[] => {
+  if ((agentIdOf(state, chatId) ?? agentId) !== agentId) return [];
   const feed: FeedEntry[] = [];
   const runs = runsOf(state, chatId);
   const ended = runs.map((run, index) => ({

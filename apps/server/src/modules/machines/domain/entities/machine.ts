@@ -1,6 +1,5 @@
 import {
   MACHINE_UPDATE_LIMIT_MS,
-  machineAuthenticationText,
   MachineUpdateStatus,
 } from '@murr/contracts/server/machines';
 
@@ -84,9 +83,7 @@ export class Machine extends Aggregate<MachineId> {
 
   /** Проверяет, что строку `nonce` подписал ключ этой машины. */
   public hasSigned(nonce: string, signature: string): boolean {
-    const text = machineAuthenticationText(this.id.value, nonce);
-
-    return this.publicKey.verify(text, signature);
+    return this.publicKey.hasAuthenticated(this.id, nonce, signature);
   }
 }
 

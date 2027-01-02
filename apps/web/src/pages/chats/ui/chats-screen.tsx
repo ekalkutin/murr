@@ -8,6 +8,7 @@ import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
+import { chatOfAgent } from '../model/chat-status';
 import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
@@ -59,14 +60,18 @@ export const ChatsScreen: React.FC<Props> = (props) => {
       );
   }
 
-  const chatTitle = (chatId && state.chats[chatId]?.title) || t('newChat');
+  const chatTitle =
+    (agent && chatId && chatOfAgent(state, agent, chatId)?.title) ||
+    t('newChat');
   const isMain = !!agent && chatId === agent.mainChatId;
   const title = isMain ? agent.name : agent ? chatTitle : t('title');
 
   const renderMain = () => {
     if (!agent)
       return (
-        <ScreenState title={t('chooseTitle')}>{t('chooseText')}</ScreenState>
+        <ScreenState title={t('agentNotFoundTitle')}>
+          {t('agentNotFoundText')}
+        </ScreenState>
       );
     if (!agent.machine)
       return (
@@ -121,7 +126,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
       <PagePanel>
         <div className='flex min-h-0 flex-1'>
           <aside
-            className={`w-full shrink-0 border-input md:block md:w-70 md:border-r ${agentId ? 'hidden' : ''}`}
+            className={`w-full shrink-0 border-input md:block md:w-70 md:border-r ${agent ? 'hidden' : ''}`}
           >
             <AgentList
               selection={selection}
@@ -131,7 +136,7 @@ export const ChatsScreen: React.FC<Props> = (props) => {
           </aside>
           <section
             aria-label={title}
-            className={`min-w-0 flex-1 flex-col md:flex ${agentId ? 'flex' : 'hidden'}`}
+            className={`min-w-0 flex-1 flex-col md:flex ${agent ? 'flex' : 'hidden'}`}
           >
             {renderMain()}
           </section>

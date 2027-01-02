@@ -95,7 +95,7 @@ export const ChatMenu: React.FC<Props> = (props) => {
             >
               <span className='min-w-0 flex-1 truncate'>{chat.title}</span>
               {mark && <MarkBadge mark={mark} />}
-              <span className='min-w-11 text-right text-[13px] text-muted-foreground tabular-nums'>
+              <span className='min-w-11 text-right text-[13px] text-chat-quiet tabular-nums'>
                 {formatShortTime(chat.updatedAt, locale)}
               </span>
             </DropdownMenuItem>

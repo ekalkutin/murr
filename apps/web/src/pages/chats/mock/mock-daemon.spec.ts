@@ -70,7 +70,7 @@ const connect = (chats: MockChat[]) => {
       return state;
     },
     texts: (chatId: string) =>
-      buildFeed(state, chatId).flatMap((entry) =>
+      buildFeed(state, AGENT_ID, chatId).flatMap((entry) =>
         entry.kind === 'item' && entry.item.kind === ChatItemKind.Message
           ? [entry.item.text]
           : [],

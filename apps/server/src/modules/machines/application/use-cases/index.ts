@@ -5,7 +5,7 @@ export {
 } from './connect-machine.use-case.js';
 export { CreatePairingCodeUseCase } from './create-pairing-code.use-case.js';
 export { DisconnectMachineUseCase } from './disconnect-machine.use-case.js';
-export { FindMachineRuntimesUseCase } from './find-machine-runtimes.use-case.js';
+export { FindMachineUseCase } from './find-machine.use-case.js';
 export { FindOwnerMachinesUseCase } from './find-owner-machines.use-case.js';
 export { ListMachinesUseCase } from './list-machines.use-case.js';
 export { MarkMachineSeenUseCase } from './mark-machine-seen.use-case.js';
