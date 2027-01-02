@@ -15,7 +15,7 @@ export const SettingsSection: React.FC<Props> = (props) => {
   return (
     <section>
       <title>{pageTitle(title)}</title>
-      <h2 className='text-2xl/7.5 font-semibold select-none'>{title}</h2>
+      <h2 className='text-2xl/7.5 font-semibold'>{title}</h2>
       <ItemGroup className='mt-6'>{children}</ItemGroup>
     </section>
   );

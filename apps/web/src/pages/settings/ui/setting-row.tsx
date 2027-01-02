@@ -22,7 +22,7 @@ export const SettingRow: React.FC<Props> = (props) => {
   return (
     <Item role='listitem'>
       <ItemContent>
-        <ItemTitle className='select-none'>{title}</ItemTitle>
+        <ItemTitle>{title}</ItemTitle>
         <ItemDescription>{description}</ItemDescription>
       </ItemContent>
       {children && <ItemActions>{children}</ItemActions>}
