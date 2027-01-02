@@ -15,6 +15,16 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
     super();
   }
 
+  public override async lockByMachine(id: MachineId): Promise<void> {
+    const { writer } = this.database;
+    await writer.execute(
+      writer.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`runtimes:${id.value}`}, 0))`
+        .affectedCount()
+        .build(),
+    );
+  }
+
   public override async save(runtime: Runtime): Promise<void> {
     const {
       id,

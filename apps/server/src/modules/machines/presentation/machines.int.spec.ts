@@ -38,6 +38,7 @@ import { UnitOfWork } from '../../../shared/kernel/index.js';
 import {
   MachineRepository,
   PairingCodeRepository,
+  RuntimeRepository,
 } from '../application/ports/index.js';
 import { PairingCode } from '../domain/entities/index.js';
 import { MachineId } from '../domain/value-objects/index.js';
@@ -556,6 +557,54 @@ it('asks the machine to update a runtime and follows the progress', async () => 
   expect(await refusal.json()).toMatchObject({
     code: MachinesErrorCode.MachineOffline,
   });
+});
+
+it('keeps the last of two reports that come back to back', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  const report = (version: string, updateStatus: RuntimeUpdateStatus | null) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: {
+        runtimes: [
+          {
+            kind: RuntimeKind.Codex,
+            status: RuntimeStatus.Ready,
+            version,
+            availableVersion: null,
+            updateStatus,
+          },
+        ],
+      },
+    });
+  const saveRuntime = vi.spyOn(app.get(RuntimeRepository), 'save');
+
+  // Порядок записи зависит от базы, поэтому одной пары мало.
+  const rounds = 30;
+  for (let round = 1; round <= rounds; round += 1) {
+    const version = `1.0.${round}`;
+    report(version, RuntimeUpdateStatus.Updating);
+    report(version, null);
+    await vi.waitFor(() =>
+      expect(saveRuntime).toHaveBeenCalledTimes(round * 2),
+    );
+    await Promise.all(saveRuntime.mock.results.map(({ value }) => value));
+    await vi.waitFor(async () =>
+      expect((await findMachine(id))?.runtimes[0]?.version).toBe(version),
+    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+
+    expect((await findMachine(id))?.runtimes[0]).toMatchObject({
+      version,
+      updateStatus: null,
+    });
+  }
+
+  saveRuntime.mockRestore();
+  socket.close();
 });
 
 it('does not accept runtimes from a machine that has not proved its identity', async () => {

@@ -5,6 +5,9 @@ import { WebSocket } from 'ws';
 import {
   MACHINE_PROTOCOL_VERSION,
   MachineHeartbeat,
+  RuntimeKind,
+  RuntimeStatus,
+  RuntimeUpdateStatus,
 } from '@murr/contracts/server/machines';
 
 import {
@@ -20,6 +23,7 @@ import {
 import { MachinesGateway } from './machines.gateway.js';
 
 const markSeen = vi.fn<MarkMachineSeenUseCase['execute']>();
+const saveRuntimes = vi.fn<ReportMachineRuntimesUseCase['execute']>();
 
 const connect = () => {
   const gateway = new MachinesGateway(
@@ -28,7 +32,7 @@ const connect = () => {
     } as unknown as ConnectMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
     { execute: async () => {} } as unknown as ReportMachineUpdateUseCase,
-    { execute: async () => {} } as unknown as ReportMachineRuntimesUseCase,
+    { execute: saveRuntimes } as unknown as ReportMachineRuntimesUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { execute: () => {} } as unknown as DisconnectMachineUseCase,
   );
@@ -55,14 +59,27 @@ const connect = () => {
       gateway.ping(socket);
     }
   };
+  const reportCodex = (updateStatus: RuntimeUpdateStatus | null) =>
+    gateway.reportRuntimes(socket, {
+      runtimes: [
+        {
+          kind: RuntimeKind.Codex,
+          status: RuntimeStatus.Ready,
+          version: '1.0.0',
+          availableVersion: null,
+          updateStatus,
+        },
+      ],
+    });
 
-  return { authenticate, sendPings, terminate };
+  return { authenticate, reportCodex, sendPings, terminate };
 };
 
 beforeEach(() => {
   Logger.overrideLogger(false);
   vi.useFakeTimers();
   markSeen.mockReset().mockResolvedValue();
+  saveRuntimes.mockReset().mockResolvedValue();
 });
 
 afterEach(() => vi.useRealTimers());
@@ -103,4 +120,35 @@ it('keeps a machine online when the time is not saved', async () => {
   sendPings(2);
 
   expect(terminate).not.toHaveBeenCalled();
+});
+
+it('saves the reports of a machine in the order they came', async () => {
+  const { authenticate, reportCodex } = connect();
+  await authenticate();
+  const firstSave = Promise.withResolvers<void>();
+  saveRuntimes.mockReturnValueOnce(firstSave.promise);
+
+  const first = reportCodex(RuntimeUpdateStatus.Updating);
+  const second = reportCodex(null);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(saveRuntimes).toHaveBeenCalledOnce();
+
+  firstSave.resolve();
+  await Promise.all([first, second]);
+  expect(
+    saveRuntimes.mock.calls.map(([, [runtime]]) => runtime?.updateStatus),
+  ).toEqual([RuntimeUpdateStatus.Updating, null]);
+});
+
+it('saves the next report after a failed one', async () => {
+  const { authenticate, reportCodex } = connect();
+  await authenticate();
+  saveRuntimes.mockRejectedValueOnce(new Error('database is down'));
+
+  const first = reportCodex(RuntimeUpdateStatus.Updating);
+  const second = reportCodex(null);
+
+  await expect(first).rejects.toThrow('database is down');
+  await second;
+  expect(saveRuntimes).toHaveBeenCalledTimes(2);
 });

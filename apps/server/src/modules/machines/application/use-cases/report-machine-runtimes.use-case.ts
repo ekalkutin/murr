@@ -19,6 +19,7 @@ export class ReportMachineRuntimesUseCase {
     reports: ReportedRuntimeDto[],
   ): Promise<void> {
     await this.unitOfWork.run(async () => {
+      await this.runtimes.lockByMachine(machineId);
       const known = await this.runtimes.findByMachines([machineId]);
 
       for (const report of reports) {

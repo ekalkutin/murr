@@ -7,6 +7,7 @@ import {
   type AccountId,
   type RuntimeId,
 } from '../../../../shared/kernel/index.js';
+import type { Runtime } from '../../domain/entities/index.js';
 import { MachineNotFound, MachineOffline } from '../exceptions/index.js';
 import {
   MachineConnections,
@@ -24,27 +25,38 @@ export class UpdateRuntimeUseCase {
   ) {}
 
   public async execute(accountId: AccountId, id: RuntimeId): Promise<void> {
-    const runtime = await this.runtimes.findById(id);
-    // Runtime исчезает только вместе с машиной.
-    if (!runtime) throw new MachineNotFound();
+    const { kind, machineId } = await this.findRuntime(id);
 
-    const machine = await this.machines.findById(runtime.machineId);
+    const machine = await this.machines.findById(machineId);
     if (!machine?.isOwnedBy(accountId)) throw new MachineNotFound();
-
-    const connection = this.connections.find(machine.id);
-    if (!connection) throw new MachineOffline();
+    if (!this.connections.find(machineId)) throw new MachineOffline();
 
     // До команды: иначе эта запись затёрла бы ответ машины.
-    await this.unitOfWork.run(() =>
-      this.runtimes.save(
+    await this.unitOfWork.run(async () => {
+      await this.runtimes.lockByMachine(machineId);
+      const runtime = await this.findRuntime(id);
+
+      await this.runtimes.save(
         runtime.update({
           status: runtime.status,
           version: runtime.version,
           availableVersion: runtime.availableVersion,
           updateStatus: RuntimeUpdateStatus.Updating,
         }),
-      ),
-    );
-    connection.updateRuntime(runtime.kind);
+      );
+    });
+
+    // Пока шла запись, машина могла подключиться заново.
+    const connection = this.connections.find(machineId);
+    if (!connection) throw new MachineOffline();
+    connection.updateRuntime(kind);
+  }
+
+  /** Runtime исчезает только вместе с машиной. */
+  private async findRuntime(id: RuntimeId): Promise<Runtime> {
+    const runtime = await this.runtimes.findById(id);
+    if (!runtime) throw new MachineNotFound();
+
+    return runtime;
   }
 }
