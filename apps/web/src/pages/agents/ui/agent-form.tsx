@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import React from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import type { z } from 'zod';
@@ -28,6 +28,8 @@ import { setApiError, useErrorText } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { AgentAvatar, PageHeader, PagePanel } from '../../../shared/ui';
+import { findRuntime } from '../model/usable-runtimes';
+import { useFolderDraft } from '../model/use-folder-draft';
 
 import { AccessField } from './access-field';
 import { AgentTemplates } from './agent-templates';
@@ -92,17 +94,13 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
     name: ['avatar', 'name', 'description', 'instructions'],
   });
   const name = draftName.trim();
-  const [folderDraft, setFolderDraft] = useState('');
 
   const changeFolders = (folders: string[]) =>
     setValue('folders', folders, { shouldDirty: true, shouldValidate: true });
-  const addFolder = () => {
-    const folder = folderDraft.trim();
-    if (!folder) return;
-    const folders = getValues('folders') ?? [];
-    if (!folders.includes(folder)) changeFolders([...folders, folder]);
-    setFolderDraft('');
-  };
+  const folderDraft = useFolderDraft(
+    () => getValues('folders') ?? [],
+    changeFolders,
+  );
 
   const submit = async (agent: Agent) => {
     try {
@@ -144,8 +142,8 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
             noValidate
             onSubmit={(event) => {
               // A typed folder is easy to forget to add.
-              addFolder();
-              void handleSubmit(submit)(event);
+              if (folderDraft.add()) void handleSubmit(submit)(event);
+              else event.preventDefault();
             }}
             className='grid w-[min(420px,calc(100%-2rem))] content-center gap-3 justify-self-center py-4 md:py-6'
           >
@@ -256,6 +254,10 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
                     savedMode={
                       isExisting ? defaultValues.permissionMode : undefined
                     }
+                    savedRuntime={
+                      findRuntime(machines, defaultValues.runtimeId)?.runtime
+                        .kind
+                    }
                   />
                 )}
               />
@@ -268,8 +270,6 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
                     value={field.value ?? []}
                     onChange={changeFolders}
                     draft={folderDraft}
-                    setDraft={setFolderDraft}
-                    onAdd={addFolder}
                     error={errors.folders?.find?.(Boolean) ?? errors.folders}
                     isChanged={isExisting && !!dirtyFields.folders}
                   />

@@ -1,128 +1,116 @@
-import { FolderIcon, PlusIcon, XIcon } from 'lucide-react';
-import type React from 'react';
+import { PlusIcon } from 'lucide-react';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 
-import { AgentsLimits } from '@murr/contracts/server/agents';
+import { AgentsLimits, AgentsValidation } from '@murr/contracts/server/agents';
 import { Button } from '@murr/ui/primitives/button';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@murr/ui/primitives/field';
-import { Input } from '@murr/ui/primitives/input';
+import { FieldDescription, FieldError } from '@murr/ui/primitives/field';
 
 import { useErrorText, type FormError } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
 import { splitPath } from '../lib/split-path';
+import type { FolderDraft } from '../model/use-folder-draft';
+
+import { FolderDraftRow } from './folder-draft-row';
+import { FolderRow } from './folder-row';
 
 type Props = {
-  ref?: React.Ref<HTMLInputElement>;
+  ref?: React.Ref<{ focus: () => void }>;
   value: string[];
   onChange: (folders: string[]) => void;
-  /** A path that is still being typed. */
-  draft: string;
-  setDraft: (draft: string) => void;
-  /** Moves the draft to the folders. */
-  onAdd: () => void;
+  draft: FolderDraft;
   error?: FormError;
   /** The agent exists and keeps working with the former folders for a while. */
   isChanged: boolean;
 };
 
 const ElementId = {
-  Input: 'agent-folder',
-  Message: 'agent-folder-message',
+  Title: 'agent-folders-title',
+  Message: 'agent-folders-message',
 } as const;
 
 export const FoldersField: React.FC<Props> = (props) => {
-  const { ref, value, onChange, draft, setDraft, onAdd, error, isChanged } =
-    props;
+  const { ref, value, onChange, draft, error, isChanged } = props;
+  const { path, problem } = draft;
   const t = useMessages('agentForm');
   const errorText = useErrorText();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const isAdding = path !== null;
+  const wasAdding = useRef(isAdding);
+  const isFull = value.length >= AgentsLimits.foldersMaxCount;
+  const highlighted = problem && 'coveredBy' in problem && problem.coveredBy;
 
-  const addOnEnter = (event: React.KeyboardEvent) => {
-    if (event.key !== 'Enter' || !draft.trim()) return;
-    event.preventDefault();
-    onAdd();
+  const focus = () => (input.current ?? addButton.current)?.focus();
+  useImperativeHandle(ref, () => ({ focus }));
+
+  // The row that had the focus is gone, and the keyboard would start over.
+  useEffect(() => {
+    if (wasAdding.current && !isAdding) addButton.current?.focus();
+    wasAdding.current = isAdding;
+  }, [isAdding]);
+
+  const remove = (folder: string) => {
+    onChange(value.filter((it) => it !== folder));
+    focus();
   };
 
   return (
-    <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={ElementId.Input}>
+    <div
+      role='group'
+      aria-labelledby={ElementId.Title}
+      aria-describedby={ElementId.Message}
+      className='grid gap-2'
+    >
+      <p
+        id={ElementId.Title}
+        className='text-[13px]/4.5 font-medium text-description'
+      >
         {t('folders')}
-        <span className='font-normal text-muted-foreground'>
-          {t('optional')}
-        </span>
-      </FieldLabel>
-      {value.length > 0 && (
-        <ul className='grid gap-1'>
-          {value.map((folder) => {
-            const { name, parent } = splitPath(folder);
+      </p>
+      <ul className='divide-y divide-input overflow-hidden rounded-md border border-input bg-(--control)'>
+        <FolderRow name={t('ownFolder')} note={t('ownFolderNote')} />
+        {value.map((folder) => {
+          const { name, parent } = splitPath(folder);
 
-            return (
-              <li
-                key={folder}
-                className='murr-field flex min-h-11 items-center gap-2.5 rounded-md border py-1 pr-1 pl-3'
-              >
-                <FolderIcon
-                  aria-hidden
-                  className='size-4 shrink-0 text-muted-foreground'
-                />
-                <span className='grid min-w-0 flex-1 text-[13px]/4.5'>
-                  <span className='truncate'>{name}</span>
-                  {parent && (
-                    <span className='truncate text-xs text-muted-foreground'>
-                      {parent}
-                    </span>
-                  )}
-                </span>
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('removeFolder', { name: folder })}
-                  onClick={() => onChange(value.filter((it) => it !== folder))}
-                  className='text-muted-foreground pointer-coarse:size-9'
-                >
-                  <XIcon />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className='flex gap-2'>
-        <Input
-          ref={ref}
-          className='murr-field min-w-0 flex-1 pointer-coarse:h-11'
-          id={ElementId.Input}
-          value={draft}
-          maxLength={AgentsLimits.folderMaxLength}
-          placeholder={t('folderPlaceholder')}
-          autoComplete='off'
-          autoCapitalize='none'
-          spellCheck={false}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={addOnEnter}
-          aria-invalid={!!error}
-          aria-describedby={ElementId.Message}
-        />
-        <Button
-          variant='secondary'
-          size='icon'
-          aria-label={t('addFolder')}
-          disabled={!draft.trim()}
-          onClick={onAdd}
-        >
-          <PlusIcon />
-        </Button>
+          return (
+            <FolderRow
+              key={folder}
+              name={name}
+              note={parent}
+              path={folder}
+              isHighlighted={folder === highlighted}
+              onRemove={() => remove(folder)}
+            />
+          );
+        })}
+        {isAdding ? (
+          <FolderDraftRow ref={input} draft={draft} />
+        ) : (
+          <li>
+            <Button
+              ref={addButton}
+              variant='ghost'
+              disabled={isFull}
+              onClick={draft.open}
+              className='h-10 w-full justify-start gap-2 rounded-t-none rounded-b-md px-3 text-[13px] focus-visible:ring-inset pointer-coarse:h-11'
+            >
+              <PlusIcon aria-hidden className='text-description' />
+              {t('addFolder')}
+            </Button>
+          </li>
+        )}
+      </ul>
+      <div id={ElementId.Message} className='empty:hidden'>
+        {error && <FieldError>{errorText(error)}</FieldError>}
+        {isFull && !error && (
+          <FieldDescription>
+            {errorText({ message: AgentsValidation.TooManyFolders })}
+          </FieldDescription>
+        )}
+        {isChanged && !error && (
+          <FieldDescription>{t('foldersChanged')}</FieldDescription>
+        )}
       </div>
-      {error ? (
-        <FieldError id={ElementId.Message}>{errorText(error)}</FieldError>
-      ) : (
-        <FieldDescription id={ElementId.Message}>
-          {t(isChanged ? 'foldersChanged' : 'foldersNote')}
-        </FieldDescription>
-      )}
-    </Field>
+    </div>
   );
 };

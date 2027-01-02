@@ -2,6 +2,7 @@ import { ShieldAlertIcon } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { PermissionMode } from '@murr/contracts/server/agents';
+import { RuntimeKind } from '@murr/contracts/server/machines';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -30,6 +31,7 @@ type Props = {
   onChange: (mode: PermissionMode) => void;
   /** The mode of an agent that may be working right now. */
   savedMode?: PermissionMode;
+  savedRuntime?: RuntimeKind;
 };
 
 const NOTE_ID = 'agent-access-note';
@@ -50,9 +52,16 @@ const CHANGE_NOTES = {
 } as const satisfies Record<PermissionMode, string>;
 
 export const AccessField: React.FC<Props> = (props) => {
-  const { ref, value, onChange, savedMode } = props;
+  const { ref, value, onChange, savedMode, savedRuntime } = props;
   const t = useMessages('agentForm');
   const [isConfirming, setIsConfirming] = useState(false);
+
+  const isChanged = !!savedMode && savedMode !== value;
+  // Only Codex has to be started again to ask.
+  const stopsWork =
+    isChanged &&
+    value === PermissionMode.Ask &&
+    savedRuntime === RuntimeKind.Codex;
 
   const choose = (mode: PermissionMode) => {
     if (mode === PermissionMode.Auto && value !== mode) setIsConfirming(true);
@@ -87,7 +96,8 @@ export const AccessField: React.FC<Props> = (props) => {
       </Select>
       <FieldDescription id={NOTE_ID}>
         {t(NOTES[value])}
-        {savedMode && savedMode !== value && ` ${t(CHANGE_NOTES[value])}`}
+        {isChanged && ` ${t(CHANGE_NOTES[value])}`}
+        {stopsWork && ` ${t('codexStops')}`}
       </FieldDescription>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent>
