@@ -9,6 +9,7 @@ import { ChatsUnavailable } from './exceptions/index.js';
 import { openChats, type OpenChats } from './open-chats.js';
 import {
   AgentFolder,
+  AgentMemory,
   AgentRuntime,
   ChatStorage,
   type AcquiredLock,
@@ -41,6 +42,7 @@ export class Chats {
     private readonly storage: ChatStorage,
     private readonly runtime: AgentRuntime,
     private readonly folder: AgentFolder,
+    private readonly memory: AgentMemory,
   ) {}
 
   /** Не ждёт, пока чаты будут готовы: на полном диске это может быть нескоро. */
@@ -126,7 +128,7 @@ export class Chats {
     const { signal } = this.closing;
     try {
       const store = this.storage.open(machineId, lock);
-      const chats = openChats(store, this.runtime);
+      const chats = openChats(store, this.runtime, this.memory);
       this.current = { ...chats, closed: new Subject() };
       this.problem = null;
       await chats.startChats.execute();

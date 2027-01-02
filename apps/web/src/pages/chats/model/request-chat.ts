@@ -9,6 +9,9 @@ export const chatIdOf = (
 ): string | null => {
   switch (command.command) {
     case ChatCommand.Subscribe:
+    case ChatCommand.ListMemory:
+    case ChatCommand.LoadMemory:
+    case ChatCommand.SaveMemory:
       return null;
     case ChatCommand.StopRun:
     case ChatCommand.ContinueRun: {

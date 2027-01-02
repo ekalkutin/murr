@@ -256,6 +256,10 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
         },
       };
     }
+    case ChatEvent.MemoryListed:
+    case ChatEvent.MemoryLoaded:
+    case ChatEvent.MemorySaved:
+      return state;
   }
 };
 

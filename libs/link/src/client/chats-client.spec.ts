@@ -185,3 +185,30 @@ it('tells which side has to be updated', async () => {
   });
   client.stop();
 });
+
+it('does not save the memory again once the machine has saved it', async () => {
+  const { client, received, accept, answer, reconnect } = createClient();
+  client.start();
+  await wait();
+  await answer(snapshot(5));
+  await accept(received[0]!.id);
+  const id = crypto.randomUUID();
+  const data = {
+    agentId: crypto.randomUUID(),
+    file: 'MEMORY.md',
+    text: 'Likes tea',
+    baseHash: null,
+  };
+  client.send({ id, command: ChatCommand.SaveMemory, data });
+  await answer({
+    event: ChatEvent.MemorySaved,
+    data: { commandId: id, hash: 'abc' },
+  });
+  await reconnect();
+  await accept(received[0]!.id);
+
+  expect(received).toHaveLength(1);
+  // The memory has no place among the changes of the chats.
+  expect(received[0]!.data).toMatchObject({ cursor: { seq: 5 } });
+  client.stop();
+});

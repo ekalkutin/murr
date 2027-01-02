@@ -25,6 +25,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { MockChat } from './mock-chat';
+import type { MockMemory } from './mock-memory';
 
 export type WorkStep =
   | { kind: 'think'; ms: number }
@@ -46,6 +47,8 @@ export type Replies = {
 type Options = {
   replies: Replies;
   rejectsMessages?: boolean;
+  /** Missing in a Murr that is too old for it. */
+  memory?: MockMemory;
 };
 
 const PAGE_SIZE = 20;
@@ -172,6 +175,33 @@ export class MockDaemon {
         const chat = this.#chat(command.data.chatId);
         chat.restore();
         return this.#emitChat(chat);
+      }
+      case ChatCommand.ListMemory:
+        return this.#emit({
+          event: ChatEvent.MemoryListed,
+          data: {
+            commandId: command.id,
+            files: this.#memory().list(command.data.agentId),
+          },
+        });
+      case ChatCommand.LoadMemory: {
+        const { agentId, file } = command.data;
+        return this.#emit({
+          event: ChatEvent.MemoryLoaded,
+          data: {
+            commandId: command.id,
+            ...this.#memory().load(agentId, file),
+          },
+        });
+      }
+      case ChatCommand.SaveMemory: {
+        const hash = this.#memory().save(command.data);
+        if (hash === undefined)
+          throw new Rejection(ChatsErrorCode.MemoryChanged);
+        return this.#emit({
+          event: ChatEvent.MemorySaved,
+          data: { commandId: command.id, hash },
+        });
       }
     }
   }
@@ -458,6 +488,12 @@ export class MockDaemon {
     chat.setRunStatus(RunStatus.Waiting);
     this.#emitRun(chat);
     this.#emitChat(chat);
+  }
+
+  #memory(): MockMemory {
+    const { memory } = this.#options;
+    if (!memory) throw new Rejection(ChatsErrorCode.InvalidCommand);
+    return memory;
   }
 
   #checkMessages(): void {

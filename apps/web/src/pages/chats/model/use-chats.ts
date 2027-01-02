@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import type { AccountStorage } from '../../../shared/session';
 
 import type { ChatAgent, ChatAgents } from './chats-source';
-import type { NewCommand } from './connected-machines';
+import type { ConnectedMachines, NewCommand } from './connected-machines';
 import type { MachineChats } from './machine-chats';
 
 export type Chats = ChatAgents & {
@@ -12,6 +12,7 @@ export type Chats = ChatAgents & {
   send: (machineId: string, command: NewCommand) => void;
   /** What was left unconfirmed when the page closed. */
   sendHeld: (machineId: string, commandId: string) => void;
+  askMemory: ConnectedMachines['askMemory'];
   dismissRejection: (machineId: string, commandId: string) => void;
   reconnect: (machineId: string) => void;
 };

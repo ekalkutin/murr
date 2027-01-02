@@ -57,7 +57,9 @@ export type AcpProfile = Readonly<{
   permissionModes: Record<PermissionMode, string>;
   /** Начатая работа закончится в прежнем режиме. */
   appliesModeToNextRun?: boolean;
-  setup?: Pick<NewSessionRequest, 'mcpServers' | '_meta'>;
+  setup?: (
+    options: OpenRuntimeSessionOptions,
+  ) => Pick<NewSessionRequest, 'mcpServers' | '_meta'>;
 }>;
 
 const OPEN_TIMEOUT_MS = 60_000;
@@ -246,7 +248,7 @@ export class AcpSession extends RuntimeSession {
       );
 
     const setup = {
-      ...this.profile.setup,
+      ...this.profile.setup?.(options),
       cwd: folder,
       additionalDirectories: [...(additionalFolders ?? [])],
       configOptions: [

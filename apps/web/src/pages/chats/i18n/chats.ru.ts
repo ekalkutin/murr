@@ -5,6 +5,9 @@ export default {
   agents: 'Агенты',
   backToList: 'Назад к списку',
   newChat: 'Новый тред',
+  agentMenu: 'Меню агента {{name}}',
+  memory: 'Память',
+  agentSettings: 'Настройки агента',
   mainChat: 'Главный чат',
   openMainChat: 'Открыть главный чат',
   unreadInChats: 'Новое в тредах: {{count}}',
@@ -163,7 +166,7 @@ export default {
   machineOutdatedTitle: 'Обновите Murr на машине «{{machine}}»',
   serverUnreachable: 'Сервер Murr не отвечает. Проверьте интернет.',
   signedOut: 'Вы вышли из аккаунта. Войдите ещё раз.',
-  machineOffline: 'Когда она включится, чаты откроются сами.',
+  machineOffline: 'Murr подключится сам, когда она включится.',
   machineNotFound: 'Её больше нет в вашем аккаунте.',
   machineNotAnswering:
     'Возможно, на ней старый Murr. Выполните там «murr update».',

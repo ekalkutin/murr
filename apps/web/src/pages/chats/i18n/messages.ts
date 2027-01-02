@@ -5,4 +5,8 @@ export const chatsNamespaces = {
     en: () => import('./chats.en'),
     ru: () => import('./chats.ru'),
   },
+  agentMemory: {
+    en: () => import('./agent-memory.en'),
+    ru: () => import('./agent-memory.ru'),
+  },
 } satisfies NamespaceRegistry;

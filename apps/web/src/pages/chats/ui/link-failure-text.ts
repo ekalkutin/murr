@@ -36,23 +36,30 @@ const NO_PATH_TEXTS = {
   [NoPathReason.PacketsBlocked]: 'useVpn',
 } as const;
 
+type FailureText = { title: string; text: string };
+
+export const useLinkFailureTexts = () => {
+  const t = useMessages('chats');
+
+  return (failure: LinkFailure, machine: string): FailureText => {
+    const { problem } = failure;
+    const title =
+      problem in TITLES
+        ? TITLES[problem as keyof typeof TITLES]
+        : 'linkFailedTitle';
+    const text = (): string => {
+      if (problem === LinkProblem.NoDirectPath)
+        return t(NO_PATH_TEXTS[failure.reason]);
+      if (problem !== LinkProblem.MachineUdpPortBusy) return t(TEXTS[problem]);
+      const { machineUdpPort: port } = failure;
+      return t('machineUdpPortBusy', { port, freePort: port + 1 });
+    };
+
+    return { title: t(title, { machine }), text: text() };
+  };
+};
+
 export const useLinkFailureText = (
   failure: LinkFailure,
   machine: string,
-): { title: string; text: string } => {
-  const t = useMessages('chats');
-  const { problem } = failure;
-  const title =
-    problem in TITLES
-      ? TITLES[problem as keyof typeof TITLES]
-      : 'linkFailedTitle';
-  const text = (): string => {
-    if (problem === LinkProblem.NoDirectPath)
-      return t(NO_PATH_TEXTS[failure.reason]);
-    if (problem !== LinkProblem.MachineUdpPortBusy) return t(TEXTS[problem]);
-    const { machineUdpPort: port } = failure;
-    return t('machineUdpPortBusy', { port, freePort: port + 1 });
-  };
-
-  return { title: t(title, { machine }), text: text() };
-};
+): FailureText => useLinkFailureTexts()(failure, machine);

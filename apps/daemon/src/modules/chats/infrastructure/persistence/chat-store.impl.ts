@@ -525,7 +525,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public findRuntimeSession(chatId: string): SavedSession | null {
     const row = this.get(
-      `SELECT runtime_session_id, instructions_hash FROM chat
+      `SELECT runtime_session_id, instructions_hash, memory_hash FROM chat
        WHERE id = ? AND is_deleted = 0 AND runtime_session_id IS NOT NULL`,
       chatId,
     );
@@ -533,19 +533,21 @@ export class ChatStoreImpl extends ChatStore {
       ? {
           id: String(row.runtime_session_id),
           instructionsHash: row.instructions_hash as string | null,
+          memoryHash: row.memory_hash as string | null,
         }
       : null;
   }
 
   public saveRuntimeSession(
     chatId: string,
-    { id, instructionsHash }: SavedSession,
+    { id, instructionsHash, memoryHash }: SavedSession,
   ): void {
     this.run(
       `UPDATE chat SET runtime_session_id = ?, instructions_hash = ?,
-         needs_digest = 0 WHERE id = ?`,
+         memory_hash = ?, needs_digest = 0 WHERE id = ?`,
       id,
       instructionsHash,
+      memoryHash,
       chatId,
     );
   }

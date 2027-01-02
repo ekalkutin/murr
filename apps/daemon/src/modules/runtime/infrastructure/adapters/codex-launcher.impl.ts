@@ -3,11 +3,14 @@ import { Injectable } from '@nestjs/common';
 import { PermissionMode } from '@murr/contracts/server/agents';
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
-import { murrProgram } from '../../../../shared/murr-program.js';
+import type { OpenRuntimeSessionOptions } from '../../application/ports/index.js';
 import { AcpLauncher } from '../acp/acp-launcher.js';
 import { AdapterStore } from '../acp/adapter-store.js';
 import { CODEX_ADAPTER } from '../acp/adapters.js';
-import { ASK_USER_COMMAND, ASK_USER_SERVER } from '../ask-user/ask-user.js';
+import {
+  AGENT_TOOLS_SERVER,
+  agentToolsServers,
+} from '../agent-tools/agent-tools.js';
 import { Executables } from '../cli/executables.js';
 
 /** Сколько бы пользователь ни думал над ответом, вызов не должен оборваться. */
@@ -26,20 +29,21 @@ export class CodexLauncher extends AcpLauncher {
       [PermissionMode.Auto]: 'agent',
     },
     appliesModeToNextRun: true,
-    setup: {
-      mcpServers: [
-        {
-          type: 'stdio' as const,
-          name: ASK_USER_SERVER,
-          ...murrProgram(ASK_USER_COMMAND),
-        },
-      ],
-    },
+    setup: ({ folder, hasMemory }: OpenRuntimeSessionOptions) => ({
+      mcpServers: agentToolsServers({
+        asksUser: true,
+        memoryOf: hasMemory ? folder : undefined,
+      }),
+    }),
   };
   protected override readonly environment = {
     CODEX_CONFIG: JSON.stringify({
+      // Своя память Codex общая для всех агентов, а у каждого агента она отдельная.
+      features: { memories: false },
+      // Без этого Codex из терминала запомнил бы и чаты агентов.
+      memories: { use_memories: false, generate_memories: false },
       mcp_servers: {
-        [ASK_USER_SERVER]: {
+        [AGENT_TOOLS_SERVER]: {
           tool_timeout_sec: ANSWER_TIMEOUT_SECONDS,
           default_tools_approval_mode: 'approve',
         },

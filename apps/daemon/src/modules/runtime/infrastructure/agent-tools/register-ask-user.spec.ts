@@ -4,7 +4,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { expect, it } from 'vitest';
 
-import { createAskUserServer } from './ask-user-server.js';
+import { createAgentToolsServer } from './agent-tools-server.js';
 
 /** Codex вызывает инструмент и на вопросы отвечает `answer`. */
 const askThrough = async (answer: object, questions: object[]) => {
@@ -27,7 +27,7 @@ const askThrough = async (answer: object, questions: object[]) => {
       });
     } else if ('result' in message) called.resolve(message.result as never);
   };
-  await createAskUserServer().connect(transport);
+  await createAgentToolsServer({ asksUser: true }).connect(transport);
   await codex.start();
   await send({
     id: 1,

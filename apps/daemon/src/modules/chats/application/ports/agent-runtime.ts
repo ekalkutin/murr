@@ -64,7 +64,7 @@ export type AgentEvent = Readonly<
     }
   /** Агенту ответ больше не нужен. */
   | { type: typeof AgentEventType.QuestionsClosed; formId: string }
-  /** `instructionsHash` изменился, сохраните его. */
+  /** `instructionsHash` и `memoryHash` изменились, сохраните их. */
   | { type: typeof AgentEventType.InstructionsForgotten }
 >;
 
@@ -73,6 +73,8 @@ export abstract class AgentSession {
   public abstract readonly id: string;
   /** Последних инструкций, которые агент получил. Сохраните вместе с `id`. */
   public abstract readonly instructionsHash: string | null;
+  /** То же для памяти агента. `null`, если сессия о ней не знает. */
+  public abstract readonly memoryHash: string | null;
   /**
    * Завершается, когда сессию закрыли, чтобы обновить runtime: следующее
    * сообщение продолжит её по `id`. Если runtime упал, завершается ошибкой.
@@ -125,6 +127,7 @@ export type OpenSessionOptions = Readonly<{
   sessionId: string | null;
   /** Сохранённый вместе с `sessionId`: новые инструкции агент получит один раз. */
   instructionsHash: string | null;
+  memoryHash: string | null;
   /**
    * Срабатывает, если сессия не открылась или не закрылась вовремя: сразу
    * завершите её процессы.

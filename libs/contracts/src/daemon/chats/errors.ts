@@ -28,6 +28,14 @@ export const ChatsErrorCode = {
   QuestionFormClosed: 'QUESTION_FORM_CLOSED',
   /** A question or an option is not in the form, or it does not allow this answer. */
   AnswerInvalid: 'ANSWER_INVALID',
+  /** The agent or another client has changed the file. Load it again. */
+  MemoryChanged: 'MEMORY_CHANGED',
+  /** See `maxMemorySizeOf()`. */
+  MemoryTooLarge: 'MEMORY_TOO_LARGE',
+  /** The agent already has `topicsMaxCount` topics. */
+  MemoryFull: 'MEMORY_FULL',
+  /** Something else is in place of the file or folder, for example a link. */
+  MemoryUnreadable: 'MEMORY_UNREADABLE',
 } as const;
 export type ChatsErrorCode =
   (typeof ChatsErrorCode)[keyof typeof ChatsErrorCode];
