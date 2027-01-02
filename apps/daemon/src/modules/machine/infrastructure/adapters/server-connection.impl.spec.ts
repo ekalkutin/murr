@@ -33,6 +33,7 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
+import { outgoingAddress } from '../../../../shared/outgoing-address.js';
 import {
   MachineConnectedElsewhere,
   MachineUnpaired,
@@ -44,6 +45,8 @@ import { ConnectionLost } from '../connection/connection-lost.exception.js';
 
 import { ServerConnectionImpl } from './server-connection.impl.js';
 
+vi.mock('../../../../shared/outgoing-address.js');
+
 let server: WebSocketServer;
 let machine: Machine;
 let subscription: Subscription | undefined;
@@ -54,6 +57,7 @@ let runtimes: ReplaySubject<ReportedRuntimeDto[]>;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
+  vi.mocked(outgoingAddress).mockResolvedValue('192.168.1.2');
   updateStatus.next(null);
   runtimes = new ReplaySubject(1);
   onUnsupportedProtocol.mockReset();
@@ -438,6 +442,26 @@ it('pings the server and reconnects when it stays silent', async () => {
 
   const reconnected = once(server, 'connection');
   await vi.advanceTimersByTimeAsync(15_000 + 1000);
+  await reconnected;
+});
+
+it('connects again as soon as the machine gets another address', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+  const { onOnline, socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  while (!onOnline.mock.calls.length) await new Promise(setImmediate);
+  const onConnection = vi.fn<() => void>();
+  server.on('connection', onConnection);
+
+  vi.mocked(outgoingAddress).mockResolvedValueOnce(null);
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect(onConnection).not.toHaveBeenCalled();
+
+  const reconnected = once(server, 'connection');
+  vi.mocked(outgoingAddress).mockResolvedValue('100.100.1.2');
+  await vi.advanceTimersByTimeAsync(3_000 + 1_000);
   await reconnected;
 });
 

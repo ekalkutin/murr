@@ -186,7 +186,12 @@ const open = (machineId: string, offer: object, session = cookie) =>
 const accepted: LinkAnswerDto = {
   status: 'accepted',
   sdp: 'v=0 answer',
-  network: { hasExternalAddress: true, portMapping: PortMapping.Stable },
+  network: {
+    hasExternalAddress: true,
+    portMapping: PortMapping.Stable,
+    isPublic: false,
+    udpPort: null,
+  },
 };
 
 beforeAll(async () => {

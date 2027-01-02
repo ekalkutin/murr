@@ -3,10 +3,13 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-type Library = Pick<typeof import('node-datachannel'), 'PeerConnection'>;
+type Library = Pick<
+  typeof import('node-datachannel'),
+  'PeerConnection' | 'cleanup'
+>;
 
 /** Его кладёт рядом с программой install.sh. */
-const FILE_NAME = 'node_datachannel.node';
+const FILE = 'webrtc/node_datachannel.node';
 
 let library: Library | null = null;
 
@@ -18,7 +21,13 @@ let library: Library | null = null;
 export const loadWebRtc = (): Library => {
   if (library) return library;
   const require = createRequire(import.meta.url);
-  const file = join(dirname(fileURLToPath(import.meta.url)), FILE_NAME);
+  const file = join(dirname(fileURLToPath(import.meta.url)), FILE);
   library = require(existsSync(file) ? file : 'node-datachannel') as Library;
   return library;
+};
+
+/** Иначе потоки библиотеки ещё несколько секунд не дают процессу завершиться. */
+export const unloadWebRtc = (): void => {
+  library?.cleanup();
+  library = null;
 };

@@ -4,7 +4,7 @@ import type { PacketChannel, PacketListener } from '@murr/link';
 
 const DRAINED_BYTES = 64 * 1024;
 /** Чтобы успел уйти последний пакет. */
-const CLOSING_MS = 500;
+export const CLOSING_MS = 500;
 
 /** Пакеты, пришедшие до `listen()`, ждут его. */
 export const toPacketChannel = (

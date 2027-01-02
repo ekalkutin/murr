@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 
+import type { OnModuleDestroy } from '@nestjs/common';
 import type { PeerConnection } from 'node-datachannel';
 
 import { LinkLimits } from '@murr/contracts/daemon/links';
@@ -21,8 +22,8 @@ import {
 } from '../webrtc/candidates.js';
 import { isWsl } from '../webrtc/is-wsl.js';
 import { resolveMdns } from '../webrtc/mdns.js';
-import { loadWebRtc } from '../webrtc/native-library.js';
-import { toPacketChannel } from '../webrtc/packet-channel.js';
+import { loadWebRtc, unloadWebRtc } from '../webrtc/native-library.js';
+import { CLOSING_MS, toPacketChannel } from '../webrtc/packet-channel.js';
 import type { StunServers } from '../webrtc/stun-servers.js';
 
 const GATHERING_MS = 2_000;
@@ -36,12 +37,24 @@ const CONNECTING_MS = 30_000;
 
 type Opened = Awaited<Peer['opened']>;
 
-export class PeerConnectorImpl extends PeerConnector {
+export class PeerConnectorImpl
+  extends PeerConnector
+  implements OnModuleDestroy
+{
+  private isUsed = false;
+
   constructor(
     private readonly stunServers: StunServers,
     private readonly udpPort: UdpPort,
   ) {
     super();
+  }
+
+  /** Каналы к этому времени закрыты, осталось дать уйти последним пакетам. */
+  public async onModuleDestroy(): Promise<void> {
+    if (!this.isUsed) return;
+    await wait(CLOSING_MS);
+    unloadWebRtc();
   }
 
   public override load(): void {
@@ -50,6 +63,7 @@ export class PeerConnectorImpl extends PeerConnector {
 
   public override async connect(offerSdp: string): Promise<Peer> {
     const { PeerConnection } = loadWebRtc();
+    this.isUsed = true;
     fingerprintOf(offerSdp);
     const { server, network } = await this.stunServers.find();
 

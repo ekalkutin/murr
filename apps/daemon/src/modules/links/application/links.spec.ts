@@ -174,6 +174,13 @@ it('does not let one device in on the offer of another', async () => {
   expect(chats.connect).not.toHaveBeenCalled();
 });
 
+it('keeps a verified link for longer than the proof may take', async () => {
+  vi.useFakeTimers();
+  const stream = await connect();
+  await vi.advanceTimersByTimeAsync(LinkLimits.verificationMs * 3);
+  expect(stream.closeReason).toBeNull();
+});
+
 it('does not wait for a proof forever', async () => {
   vi.useFakeTimers();
   const { stream } = await openDevice();

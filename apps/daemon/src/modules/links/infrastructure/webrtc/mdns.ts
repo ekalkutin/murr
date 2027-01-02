@@ -71,6 +71,8 @@ export const resolveMdns = (name: string): Promise<string | null> => {
   };
   const limit = setTimeout(() => finish(null), TIMEOUT_MS);
   const repeat = setInterval(ask, REPEAT_MS);
+  // Остановке daemon поиск не мешает.
+  for (const handle of [socket, limit, repeat]) handle.unref();
 
   socket.once('error', () => finish(null));
   socket.on('message', (message) => {

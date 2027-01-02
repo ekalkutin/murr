@@ -16,11 +16,13 @@ import {
   mergeMap,
   Observable,
   of,
+  pairwise,
   skipWhile,
   take,
   tap,
   throwError,
   timeout,
+  timer,
 } from 'rxjs';
 
 import {
@@ -36,6 +38,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
+import { outgoingAddress } from '../../../../shared/outgoing-address.js';
 import { MachineUnpaired } from '../../application/exceptions/index.js';
 import {
   ServerConnection,
@@ -51,6 +54,7 @@ import { splitOffer } from '../connection/split-offer.js';
 import { UnsupportedProtocol } from '../connection/unsupported-protocol.exception.js';
 
 const UNPAIR_TIMEOUT_MS = 15_000;
+const NETWORK_CHECK_MS = 3_000;
 
 /** Что делать, когда сервер подтвердил машину. */
 type OnAuthenticated = (socket: ServerSocket) => Observable<void>;
@@ -85,6 +89,7 @@ export class ServerConnectionImpl extends ServerConnection {
         merge(
           of(undefined),
           this.sendPings(socket),
+          this.watchNetwork(),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
           this.confirmDeletions(socket, deletedAgents),
@@ -316,6 +321,24 @@ export class ServerConnectionImpl extends ServerConnection {
   private sendPings(socket: ServerSocket): Observable<never> {
     return interval(MachineHeartbeat.pingIntervalMs).pipe(
       tap(() => socket.send({ event: DaemonEvent.Ping })),
+      ignoreElements(),
+    );
+  }
+
+  /**
+   * После смены сети или включения VPN прежнее соединение молчит, а закрылось бы
+   * только через `silenceLimitMs`. Всё это время до машины не дозвониться.
+   */
+  private watchNetwork(): Observable<never> {
+    return timer(0, NETWORK_CHECK_MS).pipe(
+      exhaustMap(outgoingAddress),
+      // Без сети подождём: она может вернуться прежней.
+      filter((address) => address !== null),
+      pairwise(),
+      tap(([previous, current]) => {
+        if (previous !== current)
+          throw new ConnectionLost('The network has changed');
+      }),
       ignoreElements(),
     );
   }

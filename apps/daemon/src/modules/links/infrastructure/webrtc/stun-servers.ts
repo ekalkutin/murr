@@ -9,6 +9,8 @@ import {
   type MachineNetworkDto,
 } from '@murr/contracts/daemon/links';
 
+import { outgoingAddress } from '../../../../shared/outgoing-address.js';
+
 import { isPublicAddress } from './addresses.js';
 
 const TIMEOUT_MS = 2_000;
@@ -89,20 +91,6 @@ const portMappingOf = (answers: readonly Answer[]): PortMapping => {
   return new Set(answers.map(({ mapped }) => mapped)).size === 1
     ? PortMapping.Stable
     : PortMapping.PerAddress;
-};
-
-/** С какого адреса система отправила бы пакет наружу. Ничего не отправляет. */
-const outgoingAddress = async (): Promise<string | null> => {
-  const socket = createSocket('udp4');
-  try {
-    socket.connect(9, '1.1.1.1');
-    await once(socket, 'connect');
-    return socket.address().address;
-  } catch {
-    return null;
-  } finally {
-    socket.close();
-  }
 };
 
 /** Библиотека пробует один STUN-сервер, поэтому отвечающий выбираем сами. */

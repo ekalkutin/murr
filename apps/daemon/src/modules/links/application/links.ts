@@ -147,6 +147,7 @@ export class Links {
         (id) => (id === link.deviceId ? this.devices.keyOf(id) : null),
         { sessionId, machine, channelBinding },
       );
+      clearTimeout(limit);
       stream.allow({
         receiveBytes: LinkLimits.commandBytes,
         unsentBytes: LinkLimits.unsentBytes,
