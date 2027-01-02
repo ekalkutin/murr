@@ -20,7 +20,7 @@
 - **Runtime:** `ready`, `not-installed`, `outdated`, `signed-out`, `failed` (не удалось проверить).
 - **Устройство:** `authorize` / `revoke`, «разрешить доступ» / «отозвать доступ».
 - **Действие агента:** `approve` / `reject`, «одобрить» / «отклонить».
-- **Run:** `queued`, `running`, `waiting` (ждёт ответа или одобрения), `completed`, `failed`, `cancelled`.
+- **Run:** `queued`, `running`, `waiting` (ждёт ответа или одобрения), `completed`, `failed`, `cancelled`, `interrupted` (daemon остановился посреди работы), «прервано». Сам он её не продолжает: `continue`, «продолжить».
 - `connect` / `disconnect` — только про соединение.
 
 ## Похожие слова
