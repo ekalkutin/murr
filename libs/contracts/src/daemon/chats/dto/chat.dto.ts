@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+import { runSchema } from './run.dto.ts';
+
+export const chatSchema = z.object({
+  id: z.uuid(),
+  agentId: z.uuid(),
+  title: z.string(),
+  latestRun: runSchema,
+  /**
+   * The chat is unread while `latestAgentMessagePosition` is greater than
+   * `readPosition`. All devices share the mark. Both are 0 until there is
+   * something to read: position 0 always belongs to the first run.
+   */
+  readPosition: z.int().nonnegative(),
+  /**
+   * The latest message of the agent that has no streaming ones up to it. So a
+   * message becomes unread when it ends, not while it is being written.
+   */
+  latestAgentMessagePosition: z.int().nonnegative(),
+  /** An approval or questions are pending. Reading the chat does not change it. */
+  needsAnswer: z.boolean(),
+  /** Of the earliest pending approval or questions, `null` if there are none. */
+  needsAnswerPosition: z.int().nonnegative().nullable(),
+  createdAt: z.iso.datetime(),
+  /**
+   * Changes when a run starts or changes its status. Messages sent during a run,
+   * items and reading do not change it.
+   */
+  updatedAt: z.iso.datetime(),
+});
+export type ChatDto = z.infer<typeof chatSchema>;

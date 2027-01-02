@@ -1,0 +1,26 @@
+export const ChatsErrorCode = {
+  /** The daemon does not know this command, or its data is wrong. */
+  InvalidCommand: 'INVALID_COMMAND',
+  /** `subscribe` has to come first. */
+  NotSubscribed: 'NOT_SUBSCRIBED',
+  /** Nothing was saved, the disk may be full. The same command can be sent again. */
+  StorageFailed: 'STORAGE_FAILED',
+  /** A new chat or message needs an id that has never been used. */
+  IdTaken: 'ID_TAKEN',
+  AgentNotFound: 'AGENT_NOT_FOUND',
+  ChatNotFound: 'CHAT_NOT_FOUND',
+  RunNotFound: 'RUN_NOT_FOUND',
+  /** Only the latest run of a chat can be continued, if it failed or was interrupted. */
+  RunNotContinuable: 'RUN_NOT_CONTINUABLE',
+  /** Also for an option the approval does not have. */
+  ApprovalNotFound: 'APPROVAL_NOT_FOUND',
+  /** Another client has answered it, or its run is over. */
+  ApprovalClosed: 'APPROVAL_CLOSED',
+  QuestionFormNotFound: 'QUESTION_FORM_NOT_FOUND',
+  /** It has been answered or skipped, or the agent does not wait for it anymore. */
+  QuestionFormClosed: 'QUESTION_FORM_CLOSED',
+  /** A question or an option is not in the form, or it does not allow this answer. */
+  AnswerInvalid: 'ANSWER_INVALID',
+} as const;
+export type ChatsErrorCode =
+  (typeof ChatsErrorCode)[keyof typeof ChatsErrorCode];
