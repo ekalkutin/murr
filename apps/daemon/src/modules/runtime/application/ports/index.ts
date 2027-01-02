@@ -1,8 +1,4 @@
-export {
-  RUNTIME_DETECTORS,
-  RuntimeDetector,
-  type DetectedRuntime,
-} from './runtime-detector.js';
+export { RUNTIME_DETECTORS, RuntimeDetector } from './runtime-detector.js';
 export {
   RUNTIME_LAUNCHERS,
   RuntimeLauncher,

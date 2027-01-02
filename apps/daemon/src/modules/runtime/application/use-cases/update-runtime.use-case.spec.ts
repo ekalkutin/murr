@@ -8,11 +8,11 @@ import {
   type ReportedRuntimeDto,
 } from '@murr/contracts/server/machines';
 
-import type {
-  DetectedRuntime,
-  RuntimeDetector,
-  RuntimeUpdater,
-} from '../ports/index.js';
+import {
+  RuntimeStates,
+  type DetectedRuntime,
+} from '../../domain/entities/index.js';
+import type { RuntimeDetector, RuntimeUpdater } from '../ports/index.js';
 
 import { UpdateRuntimeUseCase } from './update-runtime.use-case.js';
 import { WatchRuntimesUseCase } from './watch-runtimes.use-case.js';
@@ -41,14 +41,19 @@ beforeEach(async () => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   detect.mockResolvedValue(outdated);
-  watchRuntimes = new WatchRuntimesUseCase([{ kind, detect }]);
-  updateRuntime = new UpdateRuntimeUseCase([{ kind, update }], watchRuntimes);
+  const states = new RuntimeStates();
+  watchRuntimes = new WatchRuntimesUseCase([{ kind, detect }], states);
+  updateRuntime = new UpdateRuntimeUseCase(
+    [{ kind, update }],
+    watchRuntimes,
+    states,
+  );
   reports = [];
   watchRuntimes.runtimes.subscribe(([runtime]) => reports.push(runtime!));
   await watchRuntimes.check();
 });
 
-it('reports the new version before it says the update is over', async () => {
+it('reports the new version and the end of the update as one change', async () => {
   update.mockImplementation(async () => {
     detect.mockResolvedValue(updated);
   });
@@ -59,7 +64,6 @@ it('reports the new version before it says the update is over', async () => {
   expect(reports).toEqual([
     { ...outdated, updateStatus: null },
     { ...outdated, updateStatus: Updating },
-    { ...updated, updateStatus: Updating },
     { ...updated, updateStatus: null },
   ]);
 });

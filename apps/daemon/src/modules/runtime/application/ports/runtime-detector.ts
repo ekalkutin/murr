@@ -1,10 +1,6 @@
-import type {
-  ReportedRuntimeDto,
-  RuntimeKind,
-} from '@murr/contracts/server/machines';
+import type { RuntimeKind } from '@murr/contracts/server/machines';
 
-/** Об обновлении знает не он, а тот, кто его запускает. */
-export type DetectedRuntime = Omit<ReportedRuntimeDto, 'updateStatus'>;
+import type { DetectedRuntime } from '../../domain/entities/index.js';
 
 /**
  * Узнаёт, готов ли к работе один вид runtime. Как он устроен, программа это или

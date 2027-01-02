@@ -1,5 +1,7 @@
 import type { Provider } from '@nestjs/common';
 
+import { RuntimeStates } from '../domain/entities/index.js';
+
 import {
   OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
@@ -7,6 +9,7 @@ import {
 } from './use-cases/index.js';
 
 export const APPLICATION_PROVIDERS: Provider[] = [
+  { provide: RuntimeStates, useFactory: () => new RuntimeStates() },
   OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,

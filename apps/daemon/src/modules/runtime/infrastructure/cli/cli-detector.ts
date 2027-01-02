@@ -1,10 +1,8 @@
 import { RuntimeStatus } from '@murr/contracts/server/machines';
 
 import { isNewerVersion } from '../../../../shared/is-newer-version.js';
-import {
-  RuntimeDetector,
-  type DetectedRuntime,
-} from '../../application/ports/index.js';
+import { RuntimeDetector } from '../../application/ports/index.js';
+import type { DetectedRuntime } from '../../domain/entities/index.js';
 
 import type { Executable } from './executable.js';
 import type { Executables } from './executables.js';
