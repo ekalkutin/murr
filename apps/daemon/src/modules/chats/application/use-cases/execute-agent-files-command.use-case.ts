@@ -3,13 +3,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   ChatCommand,
   ChatEvent,
-  ChatsErrorCode,
   type ChatCommandDto,
   type ChatEventDto,
 } from '@murr/contracts/daemon/chats';
 
-import { AgentFilesRejected } from '../exceptions/index.js';
 import { AgentMemory, AgentSkills } from '../ports/index.js';
+
+import { answerCommand } from './answer-command.js';
 
 const AGENT_FILES_COMMANDS = [
   ChatCommand.ListMemory,
@@ -43,24 +43,8 @@ export class ExecuteAgentFilesCommandUseCase {
     private readonly skills: AgentSkills,
   ) {}
 
-  /** Возвращает ответ клиенту, отказ тоже. */
-  public async execute(command: AgentFilesCommandDto): Promise<ChatEventDto> {
-    try {
-      return await this.answer(command);
-    } catch (error) {
-      if (!(error instanceof AgentFilesRejected))
-        this.logger.error(`Could not execute "${command.command}"`, error);
-      return {
-        event: ChatEvent.CommandRejected,
-        data: {
-          commandId: command.id,
-          code:
-            error instanceof AgentFilesRejected
-              ? error.code
-              : ChatsErrorCode.StorageFailed,
-        },
-      };
-    }
+  public execute(command: AgentFilesCommandDto): Promise<ChatEventDto> {
+    return answerCommand(command, () => this.answer(command), this.logger);
   }
 
   private async answer(command: AgentFilesCommandDto): Promise<ChatEventDto> {

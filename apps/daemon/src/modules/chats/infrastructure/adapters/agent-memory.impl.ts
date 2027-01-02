@@ -14,7 +14,7 @@ import {
   MemoryFolder,
   MemoryProblem,
 } from '../../../memory/index.js';
-import { AgentFilesRejected } from '../../application/exceptions/index.js';
+import { CommandRejected } from '../../application/exceptions/index.js';
 import { AgentMemory } from '../../application/ports/index.js';
 
 const CODES: Record<MemoryProblem, ChatsErrorCode> = {
@@ -67,14 +67,14 @@ export class AgentMemoryImpl extends AgentMemory {
   ): Promise<Result> {
     // Папку удалённого агента создавать заново нельзя.
     if (!this.agents.find(agentId))
-      throw new AgentFilesRejected(ChatsErrorCode.AgentNotFound);
+      throw new CommandRejected(ChatsErrorCode.AgentNotFound);
     try {
       return await action(
         new MemoryFolder(await this.folders.provide(agentId)),
       );
     } catch (error) {
       if (error instanceof MemoryException)
-        throw new AgentFilesRejected(CODES[error.problem]);
+        throw new CommandRejected(CODES[error.problem]);
       throw error;
     }
   }

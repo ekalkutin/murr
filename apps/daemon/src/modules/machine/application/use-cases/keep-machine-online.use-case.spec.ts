@@ -18,6 +18,7 @@ import {
 import type { AgentsMemory } from '../../../agents/index.js';
 import type { Chats, LocalClients } from '../../../chats/index.js';
 import type { AllowedDevices, Links } from '../../../links/index.js';
+import type { McpServers } from '../../../mcp/index.js';
 import type {
   RuntimeSessions,
   UpdateRuntimeUseCase,
@@ -92,6 +93,10 @@ const isWorking = new BehaviorSubject(false);
 const isRunning = new BehaviorSubject(false);
 const pause = vi.fn<RuntimeSessions['pause']>();
 const isUpdating = new BehaviorSubject(false);
+const mcpServers = {
+  open: vi.fn<McpServers['open']>(),
+  forget: vi.fn<McpServers['forget']>(),
+};
 const agents = {
   offers: NEVER,
   open: vi.fn<AgentsMemory['open']>(),
@@ -130,6 +135,7 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
   { isRunning, isWorking, pause } as unknown as RuntimeSessions,
   agents as unknown as AgentsMemory,
+  mcpServers as unknown as McpServers,
   chats as unknown as Chats,
   localClients as unknown as LocalClients,
   devices as unknown as AllowedDevices,
@@ -205,6 +211,7 @@ it('forgets the pairing once the server drops it', async () => {
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
   expect(chats.deleteAll).toHaveBeenCalledBefore(pairingStore.delete);
   expect(agents.forget).toHaveBeenCalledBefore(pairingStore.delete);
+  expect(mcpServers.forget).toHaveBeenCalledBefore(pairingStore.delete);
 });
 
 it('keeps the key of an unpaired machine until its chats are deleted', async () => {
@@ -439,6 +446,7 @@ describe('when the pairing changes under a running daemon', () => {
     expect(chats.deleteAll).not.toHaveBeenCalled();
     expect(chats.reopen).toHaveBeenCalledExactlyOnceWith(replacement.id, lock);
     expect(agents.open).toHaveBeenLastCalledWith(replacement.id);
+    expect(mcpServers.open).toHaveBeenLastCalledWith(replacement.id);
   });
 
   it('follows the server to a new address without touching the chats', async () => {

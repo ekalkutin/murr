@@ -20,7 +20,6 @@ export abstract class AcpLauncher extends RuntimeLauncher {
   /** Переменная, в которой адаптер ждёт путь к CLI. */
   protected abstract readonly cliPathVariable: string;
   protected abstract readonly profile: AcpProfile;
-  protected readonly environment: NodeJS.ProcessEnv = {};
 
   constructor(
     private readonly executables: Executables,
@@ -40,7 +39,8 @@ export abstract class AcpLauncher extends RuntimeLauncher {
     options.signal?.throwIfAborted();
     const adapterProcess = new AdapterProcess(adapterPath, {
       ...cli.environment(),
-      ...this.environment,
+      ...this.environmentFor(options),
+      ...withoutProxy(cli.environment()),
       [this.cliPathVariable]: cli.path,
     });
     options.signal?.addEventListener('abort', () => adapterProcess.kill(), {
@@ -48,4 +48,17 @@ export abstract class AcpLauncher extends RuntimeLauncher {
     });
     return AcpSession.open(adapterProcess, this.profile, options);
   }
+
+  protected abstract environmentFor(
+    options: OpenRuntimeSessionOptions,
+  ): NodeJS.ProcessEnv;
 }
+
+/** Серверы от Murr слушают на этой машине, и чужому прокси их ключи не нужны. */
+const withoutProxy = ({
+  NO_PROXY,
+  no_proxy = NO_PROXY,
+}: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
+  const value = [no_proxy, '127.0.0.1'].filter(Boolean).join(',');
+  return { NO_PROXY: value, no_proxy: value };
+};

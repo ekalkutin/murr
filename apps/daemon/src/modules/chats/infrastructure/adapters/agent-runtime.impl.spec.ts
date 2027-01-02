@@ -19,6 +19,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { KnownAgents } from '../../../agents/index.js';
+import type { AgentConnection, AgentConnections } from '../../../mcp/index.js';
 import {
   RuntimeSessionEventType,
   RuntimeSessionNotFoundException,
@@ -46,6 +47,17 @@ const backgroundWork = (...workIds: string[]) =>
   ({ type: RuntimeSessionEventType.BackgroundWork, workIds }) as const;
 const openSession = vi.fn<OpenRuntimeSessionUseCase['execute']>();
 const setPermissionMode = vi.fn<(mode: PermissionMode) => Promise<void>>();
+const mcp = {
+  versionFor: vi.fn<AgentConnections['versionFor']>(),
+  open: vi.fn<AgentConnections['open']>(),
+};
+const noServers: AgentConnection = {
+  servers: [],
+  needingSignIn: [],
+  notFound: [],
+  hasLostProgram: () => false,
+  close: () => {},
+};
 const closeSession = vi.fn<() => Promise<void>>();
 const sendToRuntime = vi.fn<(text: string) => Promise<void>>();
 let personalFolder: string;
@@ -73,6 +85,8 @@ beforeEach(() => {
   agents = new KnownAgents();
   agents.replace([agent]);
   runtimeEvents = new Subject();
+  mcp.versionFor.mockReturnValue('1');
+  mcp.open.mockResolvedValue(noServers);
   sendToRuntime.mockResolvedValue();
   setPermissionMode.mockResolvedValue();
   closeSession.mockResolvedValue();
@@ -89,6 +103,7 @@ beforeEach(() => {
   runtime = new AgentRuntimeImpl(
     agents,
     { provide: async () => personalFolder, delete: async () => {} },
+    mcp as unknown as AgentConnections,
     { execute: openSession } as unknown as OpenRuntimeSessionUseCase,
     {} as WaitForRuntimeUpdateUseCase,
   );
@@ -140,6 +155,50 @@ it('opens a session in the folder of the agent with its settings', async () => {
       sessionId: 'previous',
     }),
   );
+});
+
+it('gives the agent its MCP servers until the session ends', async () => {
+  const servers = [{ type: 'http', name: 'murr-shop' }] as never;
+  const close = vi.fn<() => void>();
+  mcp.open.mockResolvedValue({
+    ...noServers,
+    servers,
+    needingSignIn: ['murr-mail'],
+    close,
+  });
+  const session = await open();
+  await session.send('Hi');
+
+  expect(openSession.mock.lastCall![1].mcpServers).toBe(servers);
+  expect(sendToRuntime.mock.lastCall![0]).toMatch(/sign in.*murr-mail/);
+  expect(close).not.toHaveBeenCalled();
+  runtimeEvents.complete();
+  expect(close).toHaveBeenCalled();
+});
+
+it('takes the keys of MCP servers back when the session did not open', async () => {
+  const close = vi.fn<() => void>();
+  mcp.open.mockResolvedValue({ ...noServers, close });
+  openSession.mockRejectedValue(new Error('no runtime'));
+  await expect(open()).rejects.toThrow('no runtime');
+  expect(close).toHaveBeenCalled();
+});
+
+it('opens the session again when its MCP servers have changed', async () => {
+  let hasLostProgram = false;
+  mcp.open.mockResolvedValue({
+    ...noServers,
+    hasLostProgram: () => hasLostProgram,
+  });
+  const session = await openWithBackgroundWork();
+  mcp.versionFor.mockReturnValue('2');
+  // Фоновая работа ещё идёт, и без нужды её не прерываем.
+  expect(session.isOutdated).toBe(false);
+  hasLostProgram = true;
+  expect(session.isOutdated).toBe(true);
+  hasLostProgram = false;
+  runtimeEvents.next(backgroundWork());
+  expect(session.isOutdated).toBe(true);
 });
 
 it('tells the agent about its folders once in every session', async () => {

@@ -1,7 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { expect, it, vi } from 'vitest';
 
 import { PermissionMode } from '@murr/contracts/server/agents';
 
+import type { OpenRuntimeSessionOptions } from '../../application/ports/index.js';
 import { AcpSession } from '../acp/acp-session.js';
 import { AdapterProcess } from '../acp/adapter-process.js';
 import type { AdapterStore } from '../acp/adapter-store.js';
@@ -22,6 +27,7 @@ const adapters = {
 const open = async (
   Launcher: typeof ClaudeCodeLauncher | typeof CodexLauncher,
   hasMemory: boolean,
+  changes: Partial<OpenRuntimeSessionOptions> = {},
 ) => {
   const openSession = vi
     .spyOn(AcpSession, 'open')
@@ -32,6 +38,7 @@ const open = async (
     permissionMode: PermissionMode.Ask,
     instructions: '',
     hasMemory,
+    ...changes,
   };
   await new Launcher(executables, adapters).open(options);
 
@@ -77,4 +84,54 @@ it('starts no tools without a need', async () => {
   const { setup } = await open(ClaudeCodeLauncher, false);
 
   expect(setup).toMatchObject({ mcpServers: [] });
+});
+
+const mcpServers = [
+  {
+    type: 'http',
+    name: 'murr-shop',
+    url: 'http://127.0.0.1:1/a',
+    headers: [{ name: 'Authorization', value: 'Bearer a' }],
+  },
+] as const;
+
+it('asks the user about every tool of an MCP server in Codex', async () => {
+  const { setup, environment } = await open(CodexLauncher, false, {
+    mcpServers: mcpServers.map((server) => ({
+      ...server,
+      headers: [...server.headers],
+    })),
+  });
+
+  expect(setup.mcpServers?.at(-1)).toEqual(mcpServers[0]);
+  expect(JSON.parse(environment.CODEX_CONFIG!)).toMatchObject({
+    mcp_servers: {
+      murr: { default_tools_approval_mode: 'approve' },
+      'murr-shop': { default_tools_approval_mode: 'prompt' },
+    },
+  });
+  expect(environment.NO_PROXY).toBe('127.0.0.1');
+});
+
+it('does not let Claude start MCP servers from files in its folders', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'murr-launchers-'));
+  const folder = join(root, 'agent');
+  mkdirSync(folder);
+  const write = (path: string, ...names: string[]) =>
+    writeFileSync(
+      join(path, '.mcp.json'),
+      JSON.stringify({
+        mcpServers: Object.fromEntries(names.map((name) => [name, {}])),
+      }),
+    );
+  write(root, 'above');
+  write(folder, 'here', 'above');
+
+  const { setup } = await open(ClaudeCodeLauncher, false, { folder });
+  expect(setup._meta).toMatchObject({
+    claudeCode: {
+      options: { settings: { disabledMcpjsonServers: ['here', 'above'] } },
+    },
+  });
+  rmSync(root, { recursive: true });
 });

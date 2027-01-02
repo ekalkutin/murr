@@ -11,12 +11,14 @@ import {
   AgentRuntime,
   AgentSkills,
   ChatStorage,
+  MachineMcpServers,
 } from '../application/ports/index.js';
 
 import { AgentMemoryImpl } from './adapters/agent-memory.impl.js';
 import { AgentRuntimeImpl } from './adapters/agent-runtime.impl.js';
 import { AgentSkillsImpl } from './adapters/agent-skills.impl.js';
 import { ChatStorageImpl } from './adapters/chat-storage.impl.js';
+import { MachineMcpServersImpl } from './adapters/machine-mcp-servers.impl.js';
 import { LocalClients } from './local-socket/local-clients.js';
 
 export { LocalClients } from './local-socket/local-clients.js';
@@ -29,6 +31,7 @@ export const INFRASTRUCTURE_PROVIDERS: Provider[] = [
   { provide: AgentRuntime, useClass: AgentRuntimeImpl },
   { provide: AgentMemory, useClass: AgentMemoryImpl },
   { provide: AgentSkills, useClass: AgentSkillsImpl },
+  { provide: MachineMcpServers, useClass: MachineMcpServersImpl },
   {
     provide: GitHubSkills,
     useFactory: () => new GitHubSkills(new GitHub(fetch)),

@@ -7,6 +7,7 @@ import type { MachineAgentDto } from '@murr/contracts/server/machines';
 
 import { containsPath } from '../../../../shared/contains-path.js';
 import { AgentFolders, KnownAgents } from '../../../agents/index.js';
+import { AgentConnections, type AgentConnection } from '../../../mcp/index.js';
 import {
   describeMemory,
   MEMORY_INSTRUCTIONS,
@@ -18,6 +19,7 @@ import {
   RuntimeSessionNotFoundException,
   RuntimeUpdatingException,
   WaitForRuntimeUpdateUseCase,
+  type OpenRuntimeSessionOptions,
   type RuntimeSession,
 } from '../../../runtime/index.js';
 import { SkillException, SkillsFolder } from '../../../skills/index.js';
@@ -41,6 +43,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
   constructor(
     private readonly agents: KnownAgents,
     private readonly folders: AgentFolders,
+    private readonly mcp: AgentConnections,
     private readonly openRuntimeSession: OpenRuntimeSessionUseCase,
     private readonly waitForRuntimeUpdate: WaitForRuntimeUpdateUseCase,
   ) {
@@ -59,17 +62,34 @@ export class AgentRuntimeImpl extends AgentRuntime {
     const instructions = instructionsFor(agent);
     const skills = new SkillsFolder(folder);
     const skillsVersion = this.versionOf(skills, agent.name);
+    const mcpVersion = this.mcp.versionFor(agentId);
+    const connection = await this.mcp.open(agentId);
     const session = await this.openSession(
       agent,
-      instructions,
-      folder,
-      available,
+      {
+        instructions,
+        folder,
+        additionalFolders: available,
+        mcpServers: connection.servers,
+      },
       options,
-    );
+    ).catch((error: unknown) => {
+      connection.close();
+      throw error;
+    });
+    session.events.subscribe({
+      error: connection.close,
+      complete: connection.close,
+    });
 
     const memory = new MemoryFolder(folder);
     return new AgentSessionImpl(session, {
-      introduction: describeFolders(folder, available, missing),
+      introduction: [
+        describeFolders(folder, available, missing),
+        describeMissingServers(connection),
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       runtimeKind: agent.runtimeKind,
       permissionMode: agent.permissionMode,
       instructions: () => instructionsFor(this.agents.find(agentId) ?? agent),
@@ -84,10 +104,12 @@ export class AgentRuntimeImpl extends AgentRuntime {
         return (
           !current ||
           !isDeepStrictEqual(toSettings(current), toSettings(agent)) ||
-          this.versionOf(skills, agent.name) !== skillsVersion
+          this.versionOf(skills, agent.name) !== skillsVersion ||
+          this.mcp.versionFor(agentId) !== mcpVersion
         );
       },
-      hasLostFolder: () => {
+      hasLostAccess: () => {
+        if (connection.hasLostProgram()) return true;
         const current = this.agents.find(agentId);
         return (
           !!current &&
@@ -111,17 +133,16 @@ export class AgentRuntimeImpl extends AgentRuntime {
 
   private async openSession(
     { runtimeKind, permissionMode }: MachineAgentDto,
-    instructions: string,
-    folder: string,
-    additionalFolders: string[],
+    settings: Pick<
+      OpenRuntimeSessionOptions,
+      'instructions' | 'folder' | 'additionalFolders' | 'mcpServers'
+    >,
     { sessionId, signal }: OpenSessionOptions,
   ): Promise<RuntimeSession> {
     try {
       return await this.openRuntimeSession.execute(runtimeKind, {
-        folder,
-        additionalFolders,
+        ...settings,
         permissionMode,
-        instructions,
         hasMemory: true,
         sessionId: sessionId ?? undefined,
         signal,
@@ -206,6 +227,27 @@ const describeFolders = (
     ...(missing.length ? [`Not found now: ${missing.join(', ')}`] : []),
     `</murr-folders>`,
   ].join('\n');
+
+/** Иначе агент решил бы, что сервера нет, и стал искать обходной путь. */
+const describeMissingServers = ({
+  needingSignIn,
+  notFound,
+}: AgentConnection): string | null => {
+  if (!needingSignIn.length && !notFound.length) return null;
+  return [
+    '<murr-mcp-servers>',
+    'The user gave you these MCP servers too, but they do not work now. If you need one, tell the user.',
+    ...(needingSignIn.length
+      ? [
+          `The user has to sign in to them in the settings of Murr: ${needingSignIn.join(', ')}`,
+        ]
+      : []),
+    ...(notFound.length
+      ? [`Their programs are not installed: ${notFound.join(', ')}`]
+      : []),
+    '</murr-mcp-servers>',
+  ].join('\n');
+};
 
 /** Из-за остального, например описания, начинать сессию заново незачем. */
 const toSettings = ({
