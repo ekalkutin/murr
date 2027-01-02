@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 
 import type { NewDeviceDto } from '@murr/contracts/server/identity';
 import { Button } from '@murr/ui/primitives/button';
@@ -9,7 +9,7 @@ import {
   useConfirmNewDeviceMutation,
   useGetNewDevicesQuery,
 } from '../api/new-devices-api';
-import { endedSession } from '../model/ended-session';
+import { disownedDevice, endedSession } from '../model/sign-out-reasons';
 
 import { DisownDialog } from './disown-dialog';
 import { EndedSessionAdvice } from './ended-session-advice';
@@ -19,11 +19,10 @@ const POLLING_INTERVAL_MS = 60_000;
 
 type QuestionProps = {
   device: NewDeviceDto;
-  onDisowned: () => void;
 };
 
 const Question: React.FC<QuestionProps> = (props) => {
-  const { device, onDisowned } = props;
+  const { device } = props;
   const { sessionId, browser, system, signedInAt } = device;
   const [confirm, { isLoading }] = useConfirmNewDeviceMutation();
   const [isDisowning, setIsDisowning] = useState(false);
@@ -59,38 +58,22 @@ const Question: React.FC<QuestionProps> = (props) => {
         sessionId={sessionId}
         isOpen={isDisowning}
         setIsOpen={setIsDisowning}
-        onDone={onDisowned}
       />
     </React.Fragment>
   );
 };
 
-type DoneProps = {
-  onClose: () => void;
-};
-
-const Done: React.FC<DoneProps> = (props) => {
-  const { onClose } = props;
-  const t = useMessages('newDevice');
-
-  return (
-    <NoticeCard title={t('doneTitle')} description={t('doneDescription')}>
-      <Button size='lg' variant='secondary' onClick={onClose}>
-        {t('close')}
-      </Button>
-    </NoticeCard>
-  );
-};
-
-/** Asks about the devices that signed in after this one, one at a time. */
+/** Asks about the devices this one has not answered about, one at a time. */
 export const NewDeviceNotice: React.FC = () => {
-  const [isDone, setIsDone] = useState(false);
   const [wasEnded, setWasEnded] = useState(endedSession.isRemembered);
   const { data: [device] = [] } = useGetNewDevicesQuery(undefined, {
     pollingInterval: POLLING_INTERVAL_MS,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
   });
+
+  // Signed in again, so the reason is out of date.
+  useEffect(() => disownedDevice.forget(), []);
 
   const forgetEnded = () => {
     endedSession.forget();
@@ -99,17 +82,8 @@ export const NewDeviceNotice: React.FC = () => {
 
   return (
     <Suspense fallback={null}>
-      {isDone ? (
-        <Done onClose={() => setIsDone(false)} />
-      ) : device ? (
-        <Question
-          key={device.sessionId}
-          device={device}
-          onDisowned={() => {
-            forgetEnded();
-            setIsDone(true);
-          }}
-        />
+      {device ? (
+        <Question key={device.sessionId} device={device} />
       ) : (
         wasEnded && <EndedSessionAdvice onClose={forgetEnded} />
       )}

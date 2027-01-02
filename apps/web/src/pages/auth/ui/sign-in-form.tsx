@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   IdentityErrorCode,
@@ -7,7 +7,7 @@ import {
 } from '@murr/contracts/server/identity';
 import { Notice } from '@murr/ui/components/notice';
 
-import { endedSession } from '../../../features/new-device';
+import { disownedDevice, endedSession } from '../../../features/new-device';
 import { track } from '../../../shared/analytics';
 import { apiErrorOf } from '../../../shared/api';
 import { Routes } from '../../../shared/config';
@@ -24,6 +24,7 @@ export const SignInForm: React.FC<CredentialsFormState> = (props) => {
   const { error } = useGetAccountQuery();
   const isSessionEnded =
     apiErrorOf(error)?.code === IdentityErrorCode.SessionEnded;
+  const [isDeviceDisowned] = useState(disownedDevice.isRemembered);
 
   useEffect(() => {
     void track('sign_in_form_shown', Routes.SignIn);
@@ -42,9 +43,9 @@ export const SignInForm: React.FC<CredentialsFormState> = (props) => {
       passwordAutoComplete='current-password'
       submitLabel={t('submit')}
       notice={
-        isSessionEnded && (
+        (isDeviceDisowned || isSessionEnded) && (
           <Notice className='border-transparent bg-accent! *:[svg]:mt-px *:[svg]:self-start'>
-            {t('sessionEnded')}
+            {t(isDeviceDisowned ? 'deviceDisowned' : 'sessionEnded')}
           </Notice>
         )
       }

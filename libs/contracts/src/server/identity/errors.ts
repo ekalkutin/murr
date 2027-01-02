@@ -6,7 +6,7 @@ export const IdentityErrorCode = {
   EmailAlreadyTaken: 'EMAIL_ALREADY_TAKEN',
   /** `minutes` in `params` tells how long to wait. */
   TooManyAttempts: 'TOO_MANY_ATTEMPTS',
-  /** Another device has already answered or the session is older than this one. */
+  /** This device has already answered or does not have to. */
   NewDeviceNotFound: 'NEW_DEVICE_NOT_FOUND',
 } as const;
 export type IdentityErrorCode =

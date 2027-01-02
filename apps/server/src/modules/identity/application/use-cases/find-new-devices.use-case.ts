@@ -14,17 +14,17 @@ export class FindNewDevicesUseCase {
     private readonly activeSessions: ActiveSessions,
   ) {}
 
-  /** И тех, что уже вышли: чужой мог успеть и войти, и выйти. */
+  /** И тех, что успели выйти, пока этот вход действует. */
   public async execute(
     accountId: AccountId,
     sessionId: SessionId,
   ): Promise<NewDeviceDto[]> {
     const own = await this.activeSessions.get(accountId, sessionId);
-    const later = await this.sessions.findLaterThan(
+    const recent = await this.sessions.findSince(
       accountId,
       own.newDevicesSeenAt,
     );
-    return later
+    return recent
       .filter((other) => own.shouldAskAbout(other))
       .map(toNewDeviceDto);
   }
