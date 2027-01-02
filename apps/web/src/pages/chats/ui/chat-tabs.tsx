@@ -43,13 +43,14 @@ export const ChatTabs: React.FC<Props> = (props) => {
           const chatId = chat?.id ?? null;
           const title = chat?.title ?? t('newChat');
           const mark = chat && chatMark(chat);
+          const isOpen = chatId === openChatId;
 
           return (
             <li
               key={chatId ?? 'new'}
               className='group/tab relative isolate flex w-35 min-w-24 shrink items-center'
             >
-              {chatId === openChatId && <TabShape />}
+              {isOpen && <TabShape />}
               <NavLink
                 to={
                   chatId
@@ -65,9 +66,11 @@ export const ChatTabs: React.FC<Props> = (props) => {
                 onKeyDown={(event) => {
                   if (event.key === 'Delete') onClose(chatId);
                 }}
-                className='flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-muted-foreground transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
+                className='flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-chat-quiet transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
               >
-                <span className='grid w-5 shrink-0 place-items-center group-focus-within/tab:invisible group-hover/tab:invisible'>
+                <span
+                  className={`grid w-5 shrink-0 place-items-center pointer-fine:group-focus-within/tab:invisible pointer-fine:group-hover/tab:invisible ${isOpen ? 'pointer-coarse:invisible' : ''}`}
+                >
                   {mark ? (
                     <MarkBadge mark={mark} />
                   ) : (
@@ -80,7 +83,8 @@ export const ChatTabs: React.FC<Props> = (props) => {
                 type='button'
                 aria-label={t('closeTab', { title })}
                 onClick={() => onClose(chatId)}
-                className='absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected'
+                // Without a pointer to hover, a hidden button would close the tab by surprise.
+                className={`absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected ${isOpen ? 'pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5' : 'pointer-coarse:hidden'}`}
               >
                 <XIcon aria-hidden className='size-3' />
               </button>

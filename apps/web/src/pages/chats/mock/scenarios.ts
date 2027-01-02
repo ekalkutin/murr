@@ -128,11 +128,6 @@ const DEPLOY_APPROVAL: Pick<ApprovalDto, 'title' | 'description' | 'options'> =
       'Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
     options: [
       { id: 'reject', kind: ApprovalOptionKind.Reject, name: 'Запретить' },
-      {
-        id: 'always',
-        kind: ApprovalOptionKind.Approve,
-        name: 'Разрешать всегда',
-      },
       { id: 'once', kind: ApprovalOptionKind.Approve, name: 'Разрешить' },
     ],
   };

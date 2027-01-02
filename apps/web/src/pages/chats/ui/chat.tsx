@@ -15,7 +15,7 @@ import { AgentAvatar } from '../../../shared/ui';
 import { agentColorStyle } from '../lib/agent-color';
 import { buildFeed } from '../model/chat-feed';
 import { isRequested } from '../model/chat-requests';
-import { isActive } from '../model/chat-status';
+import { chatOfAgent, isActive } from '../model/chat-status';
 import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
@@ -42,10 +42,10 @@ export const Chat: React.FC<Props> = (props) => {
   const navigate = useNavigate();
   const { send, reconnect } = useChats();
   const { connection } = state;
-  const chat = chatId ? state.chats[chatId] : undefined;
+  const chat = chatId ? chatOfAgent(state, agent, chatId) : undefined;
   const feed = useMemo(
-    () => (chatId ? buildFeed(state, chatId) : []),
-    [state, chatId],
+    () => (chatId ? buildFeed(state, agent.id, chatId) : []),
+    [state, agent.id, chatId],
   );
   const isOnline = connection.status === ConnectionStatus.Online;
   // The main chat is always there, even before its first message.

@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, XIcon } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { MessageAuthor } from '@murr/contracts/daemon/chats';
@@ -20,24 +20,38 @@ type Props = {
   children?: React.ReactNode;
 };
 
-const COPIED_MS = 2000;
+const COPY_RESULT_MS = 2000;
+
+const CopyResult = { Copied: 'copied', Failed: 'copyFailed' } as const;
+type CopyResult = (typeof CopyResult)[keyof typeof CopyResult];
+
+const COPY_ICONS = {
+  [CopyResult.Copied]: CheckIcon,
+  [CopyResult.Failed]: XIcon,
+};
 
 export const MessageBubble: React.FC<Props> = React.memo((props) => {
   const { author, text, at, isPale = false, children } = props;
   const t = useMessages('chats');
   const { locale } = useLanguage();
-  const [isCopied, setIsCopied] = useState(false);
+  const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
+  const hasFailedToCopy = copyResult === CopyResult.Failed;
+  const CopyStateIcon = copyResult ? COPY_ICONS[copyResult] : CopyIcon;
   const isOwn = author === MessageAuthor.Account;
 
   useEffect(() => {
-    if (!isCopied) return;
-    const timer = setTimeout(() => setIsCopied(false), COPIED_MS);
+    if (!copyResult) return;
+    const timer = setTimeout(() => setCopyResult(null), COPY_RESULT_MS);
     return () => clearTimeout(timer);
-  }, [isCopied]);
+  }, [copyResult]);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(text);
-    setIsCopied(true);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyResult(CopyResult.Copied);
+    } catch {
+      setCopyResult(CopyResult.Failed);
+    }
   };
 
   return (
@@ -56,7 +70,7 @@ export const MessageBubble: React.FC<Props> = React.memo((props) => {
             <BubbleContent
               className={`rounded-chat-bubble! border-0 text-[15px]/relaxed ${
                 isOwn
-                  ? `bg-chat-own! whitespace-pre-wrap text-chat-own-foreground! transition-opacity ${isPale ? 'opacity-60' : ''}`
+                  ? `whitespace-pre-wrap transition-colors ${isPale ? 'animate-chat-pale bg-chat-own-pale! text-chat-own-pale-foreground!' : 'bg-chat-own! text-chat-own-foreground!'}`
                   : 'bg-chat-agent! text-foreground!'
               }`}
             >
@@ -65,17 +79,23 @@ export const MessageBubble: React.FC<Props> = React.memo((props) => {
             </BubbleContent>
           </Bubble>
           <div
-            className={`flex shrink-0 items-center gap-1 pb-1.5 text-xs text-muted-foreground opacity-0 transition-opacity group-focus-within/bubble-row:opacity-100 group-hover/bubble-row:opacity-100 pointer-coarse:hidden ${isOwn ? 'flex-row-reverse' : ''}`}
+            className={`flex shrink-0 items-center gap-1 pb-1.5 text-xs text-muted-foreground transition-opacity ${hasFailedToCopy ? '' : 'opacity-0'} group-focus-within/bubble-row:opacity-100 group-hover/bubble-row:opacity-100 pointer-coarse:hidden ${isOwn ? 'flex-row-reverse' : ''}`}
           >
             <Button
               variant='ghost'
               size='icon-sm'
-              aria-label={isCopied ? t('copied') : t('copy')}
+              aria-label={t(copyResult ?? 'copy')}
               onClick={() => void copy()}
             >
-              {isCopied ? <CheckIcon /> : <CopyIcon />}
+              <CopyStateIcon />
             </Button>
-            <time dateTime={at}>{formatTime(at, locale)}</time>
+            {hasFailedToCopy ? (
+              <span role='alert' className='text-destructive'>
+                {t('copyFailed')}
+              </span>
+            ) : (
+              <time dateTime={at}>{formatTime(at, locale)}</time>
+            )}
           </div>
         </div>
         {children}

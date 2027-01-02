@@ -26,6 +26,7 @@ import {
 } from './machine-chats';
 
 const CHAT_ID = 'chat';
+const AGENT_ID = 'agent';
 const START = Date.parse('2027-01-01T10:00:00.000Z');
 
 const at = (minutes: number) =>
@@ -46,7 +47,7 @@ const run = (id: string, position: number, status: RunStatus): RunDto => {
 
 const chat = (latestRun: RunDto, changes: Partial<ChatDto> = {}): ChatDto => ({
   id: CHAT_ID,
-  agentId: 'agent',
+  agentId: AGENT_ID,
   title: 'title',
   latestRun,
   unknownMessageId: null,
@@ -128,7 +129,7 @@ describe('machineChatsReducer', () => {
       event: ChatEvent.CommandAccepted,
       data: { commandId: 'command' },
     });
-    expect(buildFeed(accepted, CHAT_ID)).toMatchObject([
+    expect(buildFeed(accepted, AGENT_ID, CHAT_ID)).toMatchObject([
       { kind: 'outgoing', text: 'hi' },
     ]);
 
@@ -142,10 +143,9 @@ describe('machineChatsReducer', () => {
         text: 'hi',
       }),
     );
-    expect(buildFeed(received, CHAT_ID).map(({ kind }) => kind)).toEqual([
-      'time',
-      'item',
-    ]);
+    expect(
+      buildFeed(received, AGENT_ID, CHAT_ID).map(({ kind }) => kind),
+    ).toEqual(['time', 'item']);
     expect(received.requests).toEqual({});
   });
 
@@ -163,7 +163,7 @@ describe('machineChatsReducer', () => {
     expect(isRequested(state, CHAT_ID, ChatCommand.StopRun)).toBe(true);
 
     state = receive(state, rejected('command'), rejected('stop'));
-    expect(buildFeed(state, CHAT_ID)).toMatchObject([
+    expect(buildFeed(state, AGENT_ID, CHAT_ID)).toMatchObject([
       { request: { rejection: ChatsErrorCode.StorageFailed } },
     ]);
     expect(rejectedActions(state, CHAT_ID)).toHaveLength(1);
@@ -196,6 +196,24 @@ describe('machineChatsReducer', () => {
 });
 
 describe('buildFeed', () => {
+  it('has nothing for another agent, whose chat this is not', () => {
+    const state = receive(loaded, changed(agentMessage(1)));
+    expect(buildFeed(state, AGENT_ID, CHAT_ID)).not.toEqual([]);
+    expect(buildFeed(state, 'other', CHAT_ID)).toEqual([]);
+
+    const requested = sendCommand(initialMachineChats, {
+      id: 'create',
+      command: ChatCommand.CreateChat,
+      data: {
+        chatId: CHAT_ID,
+        agentId: AGENT_ID,
+        message: { id: 'message', text: 'hi' },
+      },
+    });
+    expect(buildFeed(requested, AGENT_ID, CHAT_ID)).toHaveLength(1);
+    expect(buildFeed(requested, 'other', CHAT_ID)).toEqual([]);
+  });
+
   it('ends every run where the next one starts', () => {
     const state = receive(
       initialMachineChats,
@@ -208,7 +226,7 @@ describe('buildFeed', () => {
         data: { seq: 3, run: run('first', 0, RunStatus.Cancelled) },
       },
     );
-    expect(buildFeed(state, CHAT_ID)).toMatchObject([
+    expect(buildFeed(state, AGENT_ID, CHAT_ID)).toMatchObject([
       { kind: 'time' },
       { kind: 'item', isGrouped: false },
       { kind: 'outcome', run: { id: 'first' }, isLatest: false },

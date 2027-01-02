@@ -50,7 +50,7 @@ export const AgentRow: React.FC<Props> = (props) => {
       type='button'
       aria-current={isSelected || undefined}
       onClick={onOpen}
-      className={`flex h-15.5 w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'bg-chat-selected' : 'hover:bg-control'}`}
+      className={`flex h-15.5 w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : 'hover:bg-control'}`}
     >
       <span className={`relative shrink-0 ${isOffline ? 'opacity-50' : ''}`}>
         <AgentAvatar avatar={agent.avatar} className='size-11.5' />
