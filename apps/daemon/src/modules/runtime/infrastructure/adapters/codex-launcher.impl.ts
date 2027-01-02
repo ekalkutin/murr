@@ -54,9 +54,13 @@ export class CodexLauncher extends AcpLauncher {
     }),
   };
   protected override readonly environmentFor = ({
+    folder,
     mcpServers = [],
   }: OpenRuntimeSessionOptions) => ({
     CODEX_CONFIG: JSON.stringify({
+      // Иначе `.codex` в папке, который мог создать и сам агент, запускал бы
+      // программы и разрешал команды без вопроса.
+      projects: { [folder]: { trust_level: 'untrusted' } },
       // Своя память Codex общая для всех агентов, а у каждого агента она отдельная.
       features: { memories: false },
       // Без этого Codex из терминала запомнил бы и чаты агентов.

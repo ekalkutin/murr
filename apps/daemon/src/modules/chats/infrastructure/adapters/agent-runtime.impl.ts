@@ -3,7 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { Injectable, Logger } from '@nestjs/common';
 
-import type { MachineAgentDto } from '@murr/contracts/server/machines';
+import {
+  RuntimeKind,
+  type MachineAgentDto,
+} from '@murr/contracts/server/machines';
 
 import { containsPath } from '../../../../shared/contains-path.js';
 import { AgentFolders, KnownAgents } from '../../../agents/index.js';
@@ -31,6 +34,7 @@ import {
   type AgentSession,
   type OpenSessionOptions,
 } from '../../application/ports/index.js';
+import { readAgentsMd } from '../agents-md.js';
 
 import { AgentSessionImpl, hashOf } from './agent-session.impl.js';
 
@@ -59,7 +63,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
 
     const folder = await this.folders.provide(agentId);
     const { available, missing } = await this.checkFolders(agent);
-    const instructions = instructionsFor(agent);
+    const instructions = instructionsFor(agent, folder);
     const skills = new SkillsFolder(folder);
     const skillsVersion = this.versionOf(skills, agent.name);
     const mcpVersion = this.mcp.versionFor(agentId);
@@ -92,7 +96,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
         .join('\n\n'),
       runtimeKind: agent.runtimeKind,
       permissionMode: agent.permissionMode,
-      instructions: () => instructionsFor(this.agents.find(agentId) ?? agent),
+      instructions: () =>
+        instructionsFor(this.agents.find(agentId) ?? agent, folder),
       instructionsHash: options.sessionId
         ? options.instructionsHash
         : hashOf(instructions),
@@ -201,10 +206,24 @@ const isFolder = async (path: string): Promise<boolean> => {
   }
 };
 
-const instructionsFor = ({ name, instructions }: MachineAgentDto): string =>
-  [introductionOf(name), MEMORY_INSTRUCTIONS, instructions]
+const instructionsFor = (
+  { name, instructions, runtimeKind }: MachineAgentDto,
+  folder: string,
+): string =>
+  [
+    introductionOf(name),
+    MEMORY_INSTRUCTIONS,
+    runtimeKind === RuntimeKind.Codex && describeAgentsMd(folder),
+    instructions,
+  ]
     .filter(Boolean)
     .join('\n\n');
+
+/** Личной папке Codex у нас не доверяет и её `AGENTS.md` сам не читает. */
+const describeAgentsMd = (folder: string): string => {
+  const text = readAgentsMd(folder);
+  return text && `The AGENTS.md of your folder:\n${text}`;
+};
 
 const introductionOf = (name: string): string =>
   `You are ${name}, an agent of Murr. You talk to one person, who reads only your replies.

@@ -291,6 +291,31 @@ it('sends changed instructions once, with the next message', async () => {
   expect(sendToRuntime.mock.lastCall![0]).toBe('Third');
 });
 
+describe('AGENTS.md of the personal folder', () => {
+  const write = (text: string, name = 'AGENTS.md') =>
+    writeFileSync(join(personalFolder, name), text);
+  const instructions = () => openSession.mock.lastCall![1].instructions;
+
+  it('comes to Codex with the instructions and again when it has changed', async () => {
+    write('Use tabs.');
+    const session = await open();
+    expect(instructions()).toMatch(/Use tabs\.[^]*Be brief\.$/);
+
+    await session.send('Hi');
+    expect(sendToRuntime.mock.lastCall![0]).not.toContain('Use tabs.');
+    write('Use spaces.');
+    await session.send('And now?');
+    expect(sendToRuntime.mock.lastCall![0]).toContain('Use spaces.');
+  });
+
+  it('is left to Claude, which reads its own files', async () => {
+    write('Use tabs.');
+    agents.replace([{ ...agent, runtimeKind: RuntimeKind.ClaudeCode }]);
+    await open();
+    expect(instructions()).not.toContain('Use tabs.');
+  });
+});
+
 it('repeats folders and instructions after the history was compacted', async () => {
   const session = await open();
   const received: AgentEvent[] = [];

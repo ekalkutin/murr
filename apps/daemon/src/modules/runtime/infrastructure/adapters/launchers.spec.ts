@@ -80,6 +80,28 @@ it('lets Codex change its memory in Murr without asking, and only there', async 
   });
 });
 
+it('lets no files in the folder of the agent start programs in Codex', async () => {
+  const { environment } = await open(CodexLauncher, false);
+
+  expect(JSON.parse(environment.CODEX_CONFIG!)).toMatchObject({
+    projects: { '/agent': { trust_level: 'untrusted' } },
+  });
+});
+
+it('makes Claude ask before it changes its own settings', async () => {
+  const { setup } = await open(ClaudeCodeLauncher, false);
+
+  expect(setup._meta).toMatchObject({
+    claudeCode: {
+      options: {
+        settings: {
+          permissions: { ask: ['Edit(//agent/.claude/settings*.json)'] },
+        },
+      },
+    },
+  });
+});
+
 it('starts no tools without a need', async () => {
   const { setup } = await open(ClaudeCodeLauncher, false);
 
