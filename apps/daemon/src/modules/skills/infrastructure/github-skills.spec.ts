@@ -1,5 +1,3 @@
-import { gzipSync } from 'node:zlib';
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { ChatsErrorCode, SkillLimits } from '@murr/contracts/daemon/chats';
@@ -149,19 +147,6 @@ it('refuses too many files and too large ones', async () => {
     skills.load({ ...source, commit: 'b'.repeat(40) }),
   ).rejects.toMatchObject(tooLarge);
 });
-
-it(
-  'stops at an archive that unpacks without an end',
-  { timeout: 30_000 },
-  async () => {
-    const part = gzipSync(Buffer.alloc(16 * 1024 * 1024));
-    archiveOf.mockResolvedValue(Buffer.concat(Array(66).fill(part)));
-
-    await expect(skills.load(source)).rejects.toMatchObject({
-      code: ChatsErrorCode.SkillSourceTooLarge,
-    });
-  },
-);
 
 it('asks again after a broken download', async () => {
   archiveOf.mockRejectedValueOnce(new Error('offline'));

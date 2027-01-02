@@ -13,6 +13,8 @@ import { SkillException } from '../domain/skill.exception.js';
 /** Маленький архив может развернуться в терабайты. */
 const MAX_UNPACKED_BYTES = 1024 * 1024 * 1024;
 const MAX_ENTRIES = 200_000;
+/** С обычными 16 КБ распаковка вдвое медленнее. */
+const CHUNK_BYTES = 256 * 1024;
 
 export type ArchiveEntry = PackedFile & Readonly<{ content: Buffer | null }>;
 
@@ -23,6 +25,7 @@ export type ArchiveEntry = PackedFile & Readonly<{ content: Buffer | null }>;
 export const readArchive = async (
   archive: Buffer,
   isWanted: (file: PackedFile) => boolean,
+  maxUnpackedBytes = MAX_UNPACKED_BYTES,
 ): Promise<ArchiveEntry[]> => {
   const entries: ArchiveEntry[] = [];
   const tar = extract();
@@ -56,7 +59,12 @@ export const readArchive = async (
   });
 
   try {
-    await pipeline([archive], createGunzip(), limitSize(), tar);
+    await pipeline(
+      [archive],
+      createGunzip({ chunkSize: CHUNK_BYTES }),
+      limitSize(maxUnpackedBytes),
+      tar,
+    );
   } catch (error) {
     if (error instanceof SkillException) throw error;
     throw new SkillException(ChatsErrorCode.SkillSourceUnavailable, {
@@ -69,12 +77,12 @@ export const readArchive = async (
 /** GitHub кладёт всё в одну папку с именем репозитория. */
 const withoutRoot = (name: string): string => name.slice(name.indexOf('/') + 1);
 
-const limitSize = (): Transform => {
+const limitSize = (maxBytes: number): Transform => {
   let size = 0;
   return new Transform({
     transform(chunk: Buffer, _, done) {
       size += chunk.length;
-      if (size > MAX_UNPACKED_BYTES) done(tooLarge());
+      if (size > maxBytes) done(tooLarge());
       else done(null, chunk);
     },
   });
