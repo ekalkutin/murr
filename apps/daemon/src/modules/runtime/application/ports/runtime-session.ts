@@ -2,6 +2,8 @@ import type { Observable } from 'rxjs';
 
 export const RuntimeSessionEventType = {
   RunStarted: 'run-started',
+  RunWaiting: 'run-waiting',
+  RunResumed: 'run-resumed',
   RunFinished: 'run-finished',
   MessageChunk: 'message-chunk',
   Message: 'message',
@@ -52,6 +54,9 @@ export type Approval = Readonly<{
 
 export type RuntimeSessionEvent = Readonly<
   | { type: typeof RuntimeSessionEventType.RunStarted }
+  /** Без ответа или одобрения run не продолжится. */
+  | { type: typeof RuntimeSessionEventType.RunWaiting }
+  | { type: typeof RuntimeSessionEventType.RunResumed }
   | {
       type: typeof RuntimeSessionEventType.RunFinished;
       result: RunResult;

@@ -196,9 +196,11 @@ it('reports a run once, even if its state is repeated', async () => {
       stopReason: 'end_turn',
     });
 
-  await vi.waitFor(() => expect(events).toHaveLength(3));
+  await vi.waitFor(() => expect(events).toHaveLength(5));
   expect(events).toEqual([
     { type: RuntimeSessionEventType.RunStarted },
+    { type: RuntimeSessionEventType.RunWaiting },
+    { type: RuntimeSessionEventType.RunResumed },
     {
       type: RuntimeSessionEventType.MessageChunk,
       messageId: 'answer',
@@ -212,18 +214,49 @@ it('reports a run once, even if its state is repeated', async () => {
   ]);
 });
 
+it('reports a run that starts by waiting for the user', async () => {
+  await open();
+  for (let count = 0; count < 2; count += 1)
+    await update({ sessionUpdate: 'state_update', state: 'requires_action' });
+  await update({
+    sessionUpdate: 'state_update',
+    state: 'idle',
+    stopReason: 'cancelled',
+  });
+
+  await vi.waitFor(() => expect(events).toHaveLength(3));
+  expect(events).toEqual([
+    { type: RuntimeSessionEventType.RunStarted },
+    { type: RuntimeSessionEventType.RunWaiting },
+    {
+      type: RuntimeSessionEventType.RunFinished,
+      result: RunResult.Cancelled,
+      reason: null,
+    },
+  ]);
+});
+
 it.each([
-  ['cancelled', RunResult.Cancelled, null],
-  ['refusal', RunResult.Failed, 'refusal'],
+  [{ stopReason: 'cancelled' }, RunResult.Cancelled, null],
+  [{ stopReason: 'refusal' }, RunResult.Failed, 'refusal'],
+  [{ stopReason: 'error' }, RunResult.Failed, 'error'],
+  [
+    {
+      stopReason: 'error',
+      error: { code: -32603, message: 'Usage limit reached' },
+    },
+    RunResult.Failed,
+    'Usage limit reached',
+  ],
 ] as const)(
-  'reports a run that ended with %s',
-  async (stopReason, result, reason) => {
+  'reports a run that ended with %j',
+  async (outcome, result, reason) => {
     await open();
     await update({ sessionUpdate: 'state_update', state: 'running' });
     await update({
       sessionUpdate: 'state_update',
       state: 'idle',
-      stopReason,
+      ...outcome,
     } as SessionUpdate);
 
     await vi.waitFor(() =>

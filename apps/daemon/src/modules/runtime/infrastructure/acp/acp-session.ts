@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   client,
   ContentBlock,
+  IdleStateUpdate,
   methods,
   PROTOCOL_VERSION,
   RequestError,
@@ -10,7 +11,6 @@ import {
   SessionUpdate,
   StateUpdate,
   type ClientConnection,
-  type IdleStateUpdate,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type ToolCallUpdate,
@@ -67,7 +67,7 @@ export class AcpSession extends RuntimeSession {
   private readonly actions = new Map<string, AgentAction>();
   private readonly approvals = new Map<string, (optionId: string) => void>();
   private sessionId?: string;
-  private isRunning = false;
+  private runStatus: 'running' | 'waiting' | null = null;
   private isClosing = false;
 
   private constructor(private readonly adapter: Adapter) {
@@ -206,16 +206,25 @@ export class AcpSession extends RuntimeSession {
 
   /** ACP присылает снимки состояния, и один и тот же может прийти дважды. */
   private handleState(update: StateUpdate): void {
+    const previous = this.runStatus;
+
     if (StateUpdate.isIdle(update)) {
-      if (!this.isRunning) return;
-      this.isRunning = false;
-      this.events.next(runFinished(update));
+      this.runStatus = null;
+      if (previous) this.events.next(runFinished(update));
       return;
     }
-    if (!StateUpdate.isRunning(update) || this.isRunning) return;
 
-    this.isRunning = true;
-    this.events.next({ type: RuntimeSessionEventType.RunStarted });
+    const isWaiting = StateUpdate.isRequiresAction(update);
+    if (!isWaiting && !StateUpdate.isRunning(update)) return;
+
+    this.runStatus = isWaiting ? 'waiting' : 'running';
+    // Run может начаться сразу с ожидания.
+    if (!previous)
+      this.events.next({ type: RuntimeSessionEventType.RunStarted });
+    if (isWaiting && previous !== 'waiting')
+      this.events.next({ type: RuntimeSessionEventType.RunWaiting });
+    if (!isWaiting && previous === 'waiting')
+      this.events.next({ type: RuntimeSessionEventType.RunResumed });
   }
 
   /** ACP присылает только изменившиеся поля. */
@@ -306,7 +315,9 @@ const runFinished = (update: IdleStateUpdate): RuntimeSessionEvent => {
     return { type, result: RunResult.Completed, reason: null };
   if (stopReason === 'cancelled')
     return { type, result: RunResult.Cancelled, reason: null };
-  return { type, result: RunResult.Failed, reason: stopReason };
+
+  const message = IdleStateUpdate.isError(update) && update.error?.message;
+  return { type, result: RunResult.Failed, reason: message || stopReason };
 };
 
 const toApproval = (request: RequestPermissionRequest): Approval => {
