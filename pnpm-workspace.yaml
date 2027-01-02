@@ -10,11 +10,6 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 
-# Адаптеры ACP запускают CLI пользователя, свои копии на сотни мегабайт им не нужны.
-overrides:
-  '@anthropic-ai/claude-agent-sdk-*:optional': '-'
-  '@openai/codex-*:optional': '-'
-
 catalog:
   '@nestjs/common': ^12.8.0
   '@nestjs/config': ^12.1.2
