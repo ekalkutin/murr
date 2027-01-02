@@ -16,6 +16,8 @@ export class DeleteAgentChatsUseCase {
    * Папку агента удаляйте только после этого, раньше в неё могут писать процессы.
    */
   public async execute(agentId: string): Promise<void> {
+    // Сначала копия: после сбоя посередине удалённые чаты остались бы в ней.
+    if (this.store.listAgentChatIds(agentId).length) this.store.deleteBackup();
     this.store.write(() => this.store.deleteAgent(agentId));
     const closed = this.sessions.discardDeleted();
     this.store.eraseDeleted();

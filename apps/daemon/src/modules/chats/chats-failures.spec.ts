@@ -1,4 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -654,4 +661,19 @@ it('erases deleted text once another program stops reading', async () => {
   other.close();
   await wait(30_000);
   expect(storedBytes()).not.toContain('Secret plan');
+});
+
+it('deletes the backup together with the chats in it', async () => {
+  const backup = `${path}.backup`;
+  await createChat();
+  writeFileSync(backup, 'chats');
+
+  await daemon.deleteAgentChats.execute(crypto.randomUUID());
+  expect(existsSync(backup)).toBe(true);
+  await daemon.deleteAgentChats.execute(agentId);
+  expect(existsSync(backup)).toBe(false);
+
+  writeFileSync(backup, 'chats');
+  await daemon.deleteAllChats.execute();
+  expect(existsSync(backup)).toBe(false);
 });

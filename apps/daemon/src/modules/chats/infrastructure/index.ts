@@ -1,5 +1,6 @@
 export { ChatStoreImpl } from './persistence/chat-store.impl.js';
 export {
+  ChatsBackupFailed,
   ChatsDatabaseMissing,
   ChatsDatabaseTooNew,
   ChatsOfAnotherMachine,

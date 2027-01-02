@@ -128,4 +128,6 @@ export abstract class ChatStore {
    * программа, повторит позже.
    */
   public abstract eraseDeleted(): void;
+  /** Копию, которую сделали перед миграцией. */
+  public abstract deleteBackup(): void;
 }

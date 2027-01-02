@@ -23,3 +23,12 @@ export class ChatsDatabaseMissing extends DaemonException {
     );
   }
 }
+
+export class ChatsBackupFailed extends DaemonException {
+  constructor(path: string, cause: unknown) {
+    super(
+      `Could not back up the chats in ${path} before updating them, so they were left as they are. Check the free disk space.`,
+      { cause },
+    );
+  }
+}

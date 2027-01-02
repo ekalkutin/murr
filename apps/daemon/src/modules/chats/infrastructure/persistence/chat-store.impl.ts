@@ -35,6 +35,7 @@ import {
   type UnansweredForm,
 } from '../../domain/chat-rules.js';
 
+import { deleteBackup } from './backup.js';
 import { inTransaction } from './in-transaction.js';
 import { toChat, toItem, toItemFields, toRun, type Row } from './rows.js';
 
@@ -498,6 +499,11 @@ export class ChatStoreImpl extends ChatStore {
     if (!this.get('PRAGMA wal_checkpoint(TRUNCATE)')?.busy) return;
     this.eraseTimer = setTimeout(() => this.eraseDeleted(), ERASE_RETRY_MS);
     this.eraseTimer.unref();
+  }
+
+  public deleteBackup(): void {
+    const path = this.database.location();
+    if (path) deleteBackup(path);
   }
 
   private inTransaction<T>(work: () => T): T {

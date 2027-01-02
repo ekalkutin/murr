@@ -16,6 +16,7 @@ export class DeleteAllChatsUseCase {
    * Ключ машины удаляйте только после этого: без него повторить будет не по чему.
    */
   public async execute(): Promise<void> {
+    this.store.deleteBackup();
     this.store.write(() => this.store.deleteAll());
     const closed = this.sessions.discardDeleted();
     this.store.eraseDeleted();

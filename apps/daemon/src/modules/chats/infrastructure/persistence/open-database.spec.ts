@@ -1,8 +1,10 @@
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -15,6 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import {
+  ChatsBackupFailed,
   ChatsDatabaseMissing,
   ChatsDatabaseTooNew,
   ChatsOfAnotherMachine,
@@ -188,6 +191,52 @@ it('does not replace a missing database while its latest changes are left', () =
 
   expect(existsSync(path)).toBe(false);
   expect(readFileSync(`${path}-wal`)).toEqual(wal);
+});
+
+it('keeps one backup from before the latest migration, with changes from WAL', () => {
+  const backup = `${path}.backup`;
+  const database = open();
+  expect(existsSync(backup)).toBe(false);
+  addChat(database);
+  // Как после падения: изменения остались только в WAL.
+  const crashed = join(folder, 'crashed', 'chats.db');
+  mkdirSync(dirname(crashed));
+  for (const suffix of ['', '-wal'])
+    copyFileSync(`${path}${suffix}`, `${crashed}${suffix}`);
+  database.close();
+
+  open(migrated, crashed).close();
+  const first = new DatabaseSync(`${crashed}.backup`);
+  expect(count(first, 'item')).toBe(1);
+  expect({ ...first.prepare('PRAGMA user_version').get() }).toEqual({
+    user_version: MIGRATIONS.length,
+  });
+  first.close();
+  expect(modeOf(`${crashed}.backup`)).toBe(0o600);
+
+  open([...migrated, 'DELETE FROM item'], crashed).close();
+  const second = new DatabaseSync(`${crashed}.backup`);
+  expect({ ...second.prepare('PRAGMA user_version').get() }).toEqual({
+    user_version: migrated.length,
+  });
+  second.close();
+  expect(
+    readdirSync(dirname(crashed)).filter((file) => file.includes('backup')),
+  ).toEqual(['chats.db.backup']);
+});
+
+it('does not migrate without a backup', () => {
+  createStore();
+  // Папку нельзя заменить файлом.
+  mkdirSync(join(`${path}.backup`, 'occupied'), { recursive: true });
+
+  expect(() => open(migrated)).toThrow(ChatsBackupFailed);
+
+  const database = open();
+  expect({ ...database.prepare('SELECT * FROM deleted_agent').get() }).toEqual({
+    id: 'kept',
+  });
+  database.close();
 });
 
 it('does not apply a migration that another process has just applied', () => {

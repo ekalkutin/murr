@@ -2,6 +2,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { createBackup, OWNER_ONLY_FILE } from './backup.js';
 import {
   ChatsDatabaseMissing,
   ChatsDatabaseTooNew,
@@ -11,7 +12,6 @@ import { inTransaction } from './in-transaction.js';
 import { MIGRATIONS } from './migrations.js';
 
 const OWNER_ONLY_FOLDER = 0o700;
-const OWNER_ONLY_FILE = 0o600;
 const OPENING_TIMEOUT_MS = 5000;
 /** Ожидание останавливает весь daemon, поэтому дальше пробуем снова сами. */
 const WRITING_TIMEOUT_MS = 50;
@@ -87,6 +87,7 @@ const migrate = (
     const version = readVersion(database);
     if (version > migrations.length) throw new ChatsDatabaseTooNew(path);
     if (version === migrations.length) return;
+    if (version > 0) createBackup(path);
 
     for (const sql of migrations.slice(version)) database.exec(sql);
     if (database.prepare('PRAGMA foreign_key_check').get())
