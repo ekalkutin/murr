@@ -12,40 +12,11 @@ import {
   SettingsPage,
 } from '../../pages/settings';
 import { Routes } from '../../shared/config';
-import { HAS_CHATS } from '../chats-availability';
 import { AppShell } from '../shell';
 
 import { AccountLayout } from './account-layout';
 import { GuestLayout } from './guest-layout';
 import { PageLoader } from './page-loader';
-
-/** Links to machines outlast a move between pages, so they wrap all of them. */
-const withChats = (pages: RouteObject[]): RouteObject[] =>
-  HAS_CHATS
-    ? [
-        {
-          element: (
-            <ChatsProvider>
-              <Outlet />
-            </ChatsProvider>
-          ),
-          children: [
-            {
-              // One page, so that open tabs survive a move.
-              Component: ChatsPage,
-              children: [
-                { path: Routes.Chats, element: null },
-                { path: Routes.AllChats, element: null },
-                { path: Routes.ChatInAllChats, element: null },
-                { path: Routes.NewChat, element: null },
-                { path: Routes.Chat, element: null },
-              ],
-            },
-            ...pages,
-          ],
-        },
-      ]
-    : pages;
 
 export const routes: RouteObject[] = [
   {
@@ -72,24 +43,53 @@ export const routes: RouteObject[] = [
           },
           {
             Component: AppShell,
-            children: withChats([
-              { path: Routes.Agents, Component: AgentsPage },
-              { path: Routes.NewAgent, Component: NewAgentPage },
-              { path: Routes.EditAgent, Component: EditAgentPage },
-              { path: Routes.Machines, Component: MachinesPage },
+            children: [
               {
-                path: Routes.Settings,
-                Component: SettingsPage,
+                // Links to machines outlast a move between pages.
+                element: (
+                  <ChatsProvider>
+                    <Outlet />
+                  </ChatsProvider>
+                ),
                 children: [
                   {
-                    index: true,
-                    element: <Navigate to={Routes.GeneralSettings} replace />,
+                    // One page, so that open tabs survive a move.
+                    Component: ChatsPage,
+                    children: [
+                      { path: Routes.Chats, element: null },
+                      { path: Routes.AllChats, element: null },
+                      { path: Routes.ChatInAllChats, element: null },
+                      { path: Routes.NewChat, element: null },
+                      { path: Routes.Chat, element: null },
+                    ],
                   },
-                  { path: Routes.GeneralSettings, Component: GeneralSettings },
-                  { path: Routes.AccountSettings, Component: AccountSettings },
+                  { path: Routes.Agents, Component: AgentsPage },
+                  { path: Routes.NewAgent, Component: NewAgentPage },
+                  { path: Routes.EditAgent, Component: EditAgentPage },
+                  { path: Routes.Machines, Component: MachinesPage },
+                  {
+                    path: Routes.Settings,
+                    Component: SettingsPage,
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <Navigate to={Routes.GeneralSettings} replace />
+                        ),
+                      },
+                      {
+                        path: Routes.GeneralSettings,
+                        Component: GeneralSettings,
+                      },
+                      {
+                        path: Routes.AccountSettings,
+                        Component: AccountSettings,
+                      },
+                    ],
+                  },
                 ],
               },
-            ]),
+            ],
           },
         ],
       },
