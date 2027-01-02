@@ -4,44 +4,33 @@ import { generatePath, useNavigate } from 'react-router';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
-import { chatsOfAgent } from '../model/chat-status';
+import { chatsOfAgent, sideChatsOfAgent } from '../model/chat-status';
 import { initialMachineChats } from '../model/machine-chats';
+import { chatToOpen, type OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
+import type { ChatSelection } from '../model/use-selection';
 
 import { AgentChats } from './agent-chats';
 import { AgentRow } from './agent-row';
 
 type Props = {
-  agentId: string | null;
-  chatId: string | null;
+  selection: ChatSelection;
+  openChats: OpenChats;
 };
 
 export const AgentList: React.FC<Props> = (props) => {
-  const { agentId, chatId } = props;
+  const { selection, openChats } = props;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
   const navigate = useNavigate();
-  const isWide = useMediaQuery(WIDE_SCREEN);
-  const [touched, setTouched] = useState<{
-    selection: string | null;
-    openId: string | null;
-  }>();
-  // Opening a chat of another agent shows the chats of that agent.
-  const openId =
-    touched && touched.selection === agentId ? touched.openId : agentId;
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
-  const choose = (id: string, latestChatId: string | undefined) => {
-    if (!isWide || id === agentId) {
-      setTouched({ selection: agentId, openId: openId === id ? null : id });
-      return;
-    }
-    void navigate(
-      latestChatId
-        ? generatePath(Routes.Chat, { agentId: id, chatId: latestChatId })
-        : generatePath(Routes.NewChat, { agentId: id }),
+  const toggle = (agentId: string) =>
+    setExpandedIds(
+      expandedIds.includes(agentId)
+        ? expandedIds.filter((id) => id !== agentId)
+        : [...expandedIds, agentId],
     );
-  };
 
   return (
     <nav
@@ -54,25 +43,42 @@ export const AgentList: React.FC<Props> = (props) => {
             (agent.machine && machines[agent.machine.id]) ??
             initialMachineChats;
           const chats = chatsOfAgent(state, agent.id);
-          const isOpen = openId === agent.id;
+          const sideChats = sideChatsOfAgent(state, agent);
+          const isSelected = selection.agentId === agent.id;
+          const isExpanded = expandedIds.includes(agent.id);
 
           return (
             <li key={agent.id}>
               <AgentRow
                 agent={agent}
+                state={state}
                 chats={chats}
-                connection={state.connection}
-                isSelected={agentId === agent.id}
-                isOpen={isOpen}
-                onClick={() => choose(agent.id, chats[0]?.id)}
+                openChatId={isSelected ? selection.chatId : null}
+                isSelected={isSelected}
+                hasSideChats={sideChats.length > 0}
+                isExpanded={isExpanded}
+                onToggle={() => toggle(agent.id)}
+                onOpen={() =>
+                  void navigate(
+                    generatePath(Routes.Chat, {
+                      agentId: agent.id,
+                      chatId: chatToOpen(
+                        agent,
+                        chats,
+                        isSelected
+                          ? (selection.chatId ?? undefined)
+                          : openChats.byAgent[agent.id]?.shownId,
+                        isSelected,
+                      ),
+                    }),
+                  )
+                }
               />
-              {isOpen && (
+              {isExpanded && sideChats.length > 0 && (
                 <AgentChats
                   agent={agent}
-                  chats={chats}
-                  isLoading={!!agent.machine && !state.isLoaded}
-                  connection={state.connection}
-                  openChatId={chatId}
+                  chats={sideChats}
+                  openChatId={selection.chatId}
                 />
               )}
             </li>

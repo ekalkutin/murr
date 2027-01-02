@@ -1,10 +1,11 @@
 import {
   BotIcon,
   MessageCircleIcon,
+  MessagesSquareIcon,
   MonitorIcon,
   SettingsIcon,
 } from 'lucide-react';
-import type React from 'react';
+import React from 'react';
 
 import { Separator } from '@murr/ui/primitives/separator';
 
@@ -24,11 +25,18 @@ export const Rail: React.FC = () => {
       className='col-span-full row-start-3 flex items-center justify-around gap-1 py-1.5 md:col-span-1 md:row-start-2 md:flex-col md:justify-start md:pt-1 md:pb-2'
     >
       {HAS_CHATS && (
-        <RailLink
-          to={Routes.Chats}
-          label={t('chats')}
-          icon={MessageCircleIcon}
-        />
+        <React.Fragment>
+          <RailLink
+            to={Routes.Chats}
+            label={t('chats')}
+            icon={MessageCircleIcon}
+          />
+          <RailLink
+            to={Routes.AllChats}
+            label={t('allChats')}
+            icon={MessagesSquareIcon}
+          />
+        </React.Fragment>
       )}
       <RailLink to={Routes.Agents} label={t('agents')} icon={BotIcon} />
       <RailLink to={Routes.Machines} label={t('machines')} icon={MonitorIcon} />

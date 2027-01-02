@@ -25,6 +25,7 @@ type Props = {
 };
 
 const ONE_LINE_HEIGHT = 40;
+const ROUND_BUTTON = 'size-7 rounded-full pointer-coarse:size-9';
 
 export const Composer: React.FC<Props> = (props) => {
   const { draftKey, placeholder, isOnline, onSend, onStop, isStopping } = props;
@@ -85,7 +86,7 @@ export const Composer: React.FC<Props> = (props) => {
         </p>
       )}
       <InputGroup
-        className={`min-h-12 items-end! border-input! bg-control! px-1.5 opacity-100! py-1 ring-0! transition-[border-color,border-radius] has-[textarea:focus-visible]:border-dim-foreground! ${isTall ? 'rounded-xl!' : 'rounded-composer!'}`}
+        className={`min-h-12 items-end! border-input! bg-control! p-0 opacity-100! ring-0! transition-[border-color,border-radius] has-[textarea:focus-visible]:border-dim-foreground! ${isTall ? 'rounded-xl!' : 'rounded-composer!'}`}
       >
         <InputGroupTextarea
           ref={textareaRef}
@@ -97,14 +98,17 @@ export const Composer: React.FC<Props> = (props) => {
           aria-invalid={isTooLong}
           placeholder={placeholder}
           enterKeyHint={isTouch ? 'enter' : 'send'}
-          className='max-h-[33dvh] min-h-10 px-2.5 py-2.5 text-[15px]/5! outline-none! max-md:text-base/5!'
+          className='max-h-[33dvh] my-0.75 min-h-10 py-2.5 pr-2 pl-4 placeholder:truncate text-[15px]/5! outline-none! max-md:text-base/5!'
         />
-        <InputGroupAddon align='inline-end' className='mr-0 py-1 pr-0.5'>
+        <InputGroupAddon
+          align='inline-end'
+          className='mr-0! p-2.25! pl-0! pointer-coarse:p-1.25! pointer-coarse:pl-0!'
+        >
           {onStop && isEmpty ? (
             <InputGroupButton
               variant='default'
               size='icon-sm'
-              className='rounded-full pointer-coarse:size-9'
+              className={ROUND_BUTTON}
               aria-label={t('stop')}
               disabled={!isOnline || isStopping}
               onClick={onStop}
@@ -116,9 +120,9 @@ export const Composer: React.FC<Props> = (props) => {
               type='submit'
               variant='default'
               size='icon-sm'
-              className='rounded-full pointer-coarse:size-9'
+              className={ROUND_BUTTON}
               aria-label={t('send')}
-              disabled={!canSend}
+              disabled={!isOnline || isTooLong}
             >
               <ArrowUpIcon />
             </InputGroupButton>

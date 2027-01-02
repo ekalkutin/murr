@@ -73,13 +73,7 @@ export const ScenarioSwitcher: React.FC<Props> = (props) => {
 
   const choose = (scenario: Scenario) => {
     const { open } = startScenario(scenario);
-    if (!open) return void navigate(Routes.Chats);
-    const { agentId, chatId } = open;
-    void navigate(
-      chatId
-        ? generatePath(Routes.Chat, { agentId, chatId })
-        : generatePath(Routes.NewChat, { agentId }),
-    );
+    void navigate(open ? generatePath(Routes.Chat, open) : Routes.Chats);
   };
 
   return (

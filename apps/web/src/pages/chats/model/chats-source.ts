@@ -29,6 +29,11 @@ export type ChatAgent = Pick<
   AgentDto,
   'id' | 'name' | 'description' | 'avatar'
 > & {
+  /**
+   * The chat that the agent always has. Known before its first message, which
+   * creates it with this id. The contract has no such chat yet.
+   */
+  mainChatId: string;
   /** Keeps the chats of the agent. `null` after it is unpaired. */
   machine: Pick<MachineDto, 'id' | 'name'> | null;
 };

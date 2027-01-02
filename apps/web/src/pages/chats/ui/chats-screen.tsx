@@ -6,11 +6,11 @@ import { Button } from '@murr/ui/primitives/button';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
-import { PagePanel } from '../../../shared/ui';
+import { PageHeader, PagePanel } from '../../../shared/ui';
 import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
-import { chatsOfAgent } from '../model/chat-status';
-import { ConnectionStatus } from '../model/chats-source';
+import type { ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
+import type { OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
 import type { ChatSelection } from '../model/use-selection';
 
@@ -21,48 +21,40 @@ import { ScreenState } from './screen-state';
 
 type Props = {
   selection: ChatSelection;
+  openChats: OpenChats;
+  onCloseChat: (agent: ChatAgent, chatId: string) => OpenChats;
   headerActions?: React.ReactNode;
 };
 
 export const ChatsScreen: React.FC<Props> = (props) => {
-  const { selection, headerActions } = props;
+  const { selection, openChats, onCloseChat, headerActions } = props;
   const { agentId, chatId } = selection;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
   const isWide = useMediaQuery(WIDE_SCREEN);
-  const [firstAgent] = agents;
   const agent = agents.find(({ id }) => id === agentId);
   const state =
     (agent?.machine && machines[agent.machine.id]) ?? initialMachineChats;
 
   // A phone has the list here instead.
-  if (isWide && !agentId && firstAgent) {
-    const first =
-      (firstAgent.machine && machines[firstAgent.machine.id]) ??
-      initialMachineChats;
-    const [latest] = chatsOfAgent(first, firstAgent.id);
-    const isWaiting =
-      firstAgent.machine !== null &&
-      !first.isLoaded &&
-      first.connection.status !== ConnectionStatus.Offline;
-    if (!isWaiting)
+  if (isWide && !agentId) {
+    const last = agents.find(({ id }) => id === openChats.lastAgentId);
+    const shown = last ?? agents[0];
+    if (shown)
       return (
         <Navigate
           replace
-          to={
-            latest
-              ? generatePath(Routes.Chat, {
-                  agentId: firstAgent.id,
-                  chatId: latest.id,
-                })
-              : generatePath(Routes.NewChat, { agentId: firstAgent.id })
-          }
+          to={generatePath(Routes.Chat, {
+            agentId: shown.id,
+            chatId: openChats.byAgent[shown.id]?.shownId ?? shown.mainChatId,
+          })}
         />
       );
   }
 
-  const chatTitle = chatId && state.chats[chatId]?.title;
-  const title = agent ? (chatTitle ?? t('newChat')) : t('title');
+  const chatTitle = (chatId && state.chats[chatId]?.title) || t('newChat');
+  const isMain = !!agent && chatId === agent.mainChatId;
+  const title = isMain ? agent.name : agent ? chatTitle : t('title');
 
   const renderMain = () => {
     if (!agent)
@@ -103,13 +95,28 @@ export const ChatsScreen: React.FC<Props> = (props) => {
   return (
     <React.Fragment>
       <title>{pageTitle(title)}</title>
-      <ChatsHeader agent={agent} title={title} actions={headerActions} />
+      {agent ? (
+        <ChatsHeader
+          agent={agent}
+          state={state}
+          selection={selection}
+          openChats={openChats}
+          onCloseChat={onCloseChat}
+          title={isMain ? t('mainChat') : title}
+          actions={headerActions}
+        />
+      ) : (
+        <PageHeader>
+          <h1 className='truncate text-sm font-medium'>{title}</h1>
+          {headerActions}
+        </PageHeader>
+      )}
       <PagePanel>
         <div className='flex min-h-0 flex-1'>
           <aside
             className={`w-full shrink-0 border-input md:block md:w-70 md:border-r ${agentId ? 'hidden' : ''}`}
           >
-            <AgentList agentId={agentId} chatId={chatId} />
+            <AgentList selection={selection} openChats={openChats} />
           </aside>
           <section
             aria-label={title}

@@ -4,6 +4,7 @@ import {
   type RunDto,
 } from '@murr/contracts/daemon/chats';
 
+import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 
 /** What a list shows about a chat, the most urgent first. */
@@ -46,6 +47,13 @@ export const chatsOfAgent = (
   Object.values(chats)
     .filter((chat) => chat.agentId === agentId)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+/** All chats of the agent but the main one, the latest first. */
+export const sideChatsOfAgent = (
+  state: MachineChats,
+  { id, mainChatId }: ChatAgent,
+): ChatDto[] =>
+  chatsOfAgent(state, id).filter((chat) => chat.id !== mainChatId);
 
 /** Other chats where the agent changes the same folder right now. */
 export const parallelChats = (state: MachineChats, chat: ChatDto): ChatDto[] =>

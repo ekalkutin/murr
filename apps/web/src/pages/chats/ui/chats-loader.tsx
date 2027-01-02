@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useMatch } from 'react-router';
 
 import { NightScene } from '@murr/ui/brand';
 import { Button } from '@murr/ui/primitives/button';
@@ -8,14 +8,13 @@ import { Skeleton } from '@murr/ui/primitives/skeleton';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
-import { PagePanel } from '../../../shared/ui';
+import { PageHeader, PagePanel } from '../../../shared/ui';
 import type { ChatAgent, ChatsSource } from '../model/chats-source';
-import { useSelection } from '../model/use-selection';
 
+import { AllChatsSkeleton } from './all-chats-skeleton';
 import { ChatSkeleton } from './chat-skeleton';
-import { ChatsHeader } from './chats-header';
 import { ChatsProvider } from './chats-provider';
-import { ChatsScreen } from './chats-screen';
+import { ChatsView } from './chats-view';
 import { ScreenState } from './screen-state';
 
 type Props = {
@@ -28,7 +27,8 @@ const SKELETON_ROWS = [1, 2, 3];
 export const ChatsLoader: React.FC<Props> = (props) => {
   const { source, headerActions } = props;
   const t = useMessages('chats');
-  const selection = useSelection();
+  const isAllChats = useMatch(Routes.AllChats) !== null;
+  const title = isAllChats ? t('allChats') : t('title');
   const [agents, setAgents] = useState<ChatAgent[]>();
   const [hasFailed, setHasFailed] = useState(false);
 
@@ -53,7 +53,7 @@ export const ChatsLoader: React.FC<Props> = (props) => {
   if (agents?.length)
     return (
       <ChatsProvider source={source} agents={agents}>
-        <ChatsScreen selection={selection} headerActions={headerActions} />
+        <ChatsView headerActions={headerActions} />
       </ChatsProvider>
     );
 
@@ -87,6 +87,7 @@ export const ChatsLoader: React.FC<Props> = (props) => {
           {t('noAgentsText')}
         </ScreenState>
       );
+    if (isAllChats) return <AllChatsSkeleton />;
     return (
       <div className='flex min-h-0 flex-1'>
         <div
@@ -112,8 +113,11 @@ export const ChatsLoader: React.FC<Props> = (props) => {
 
   return (
     <React.Fragment>
-      <title>{pageTitle(t('title'))}</title>
-      <ChatsHeader title={t('title')} actions={headerActions} />
+      <title>{pageTitle(title)}</title>
+      <PageHeader>
+        <h1 className='truncate text-sm font-medium'>{title}</h1>
+        {headerActions}
+      </PageHeader>
       <PagePanel>{renderState()}</PagePanel>
     </React.Fragment>
   );

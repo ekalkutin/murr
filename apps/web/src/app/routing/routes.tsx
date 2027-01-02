@@ -22,10 +22,11 @@ import { PageLoader } from './page-loader';
 const chatsRoutes: RouteObject[] = HAS_CHATS
   ? [
       {
-        path: Routes.Chats,
+        // One page, so that open tabs and the connection survive a move.
         Component: ChatsPage,
         children: [
-          { index: true, element: null },
+          { path: Routes.Chats, element: null },
+          { path: Routes.AllChats, element: null },
           { path: Routes.NewChat, element: null },
           { path: Routes.Chat, element: null },
         ],

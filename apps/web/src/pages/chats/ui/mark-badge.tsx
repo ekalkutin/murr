@@ -3,7 +3,7 @@ import type React from 'react';
 import { useMessages } from '../../../shared/i18n';
 import { ChatMark } from '../model/chat-status';
 
-const LABELS = {
+export const MARK_LABELS = {
   [ChatMark.NeedsAnswer]: 'markNeedsAnswer',
   [ChatMark.Broken]: 'markBroken',
   [ChatMark.Working]: 'markWorking',
@@ -32,7 +32,7 @@ export const MarkBadge: React.FC<Props> = (props) => {
   return (
     <span
       role='img'
-      aria-label={t(LABELS[mark])}
+      aria-label={t(MARK_LABELS[mark])}
       className={`grid h-4 min-w-4 shrink-0 place-items-center rounded-full px-1 text-[11px]/4 font-semibold ${COLORS[mark]} ${className}`}
     >
       {mark === ChatMark.NeedsAnswer && '?'}

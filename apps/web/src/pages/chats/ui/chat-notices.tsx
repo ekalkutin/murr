@@ -17,6 +17,7 @@ import { ComposerNotice } from './composer-notice';
 import { OFFLINE_TEXTS } from './offline-state';
 
 type Props = {
+  agent: ChatAgent;
   machine: NonNullable<ChatAgent['machine']>;
   state: MachineChats;
   chatId: string | null;
@@ -24,7 +25,7 @@ type Props = {
 };
 
 export const ChatNotices: React.FC<Props> = (props) => {
-  const { machine, state, chatId, chat } = props;
+  const { agent, machine, state, chatId, chat } = props;
   const { dismissRejection, reconnect } = useChats();
   const t = useMessages('chats');
   const { connection } = state;
@@ -103,7 +104,10 @@ export const ChatNotices: React.FC<Props> = (props) => {
             </Button>
           }
         >
-          {t('parallelText', { title: parallel.title })}
+          {t('parallelText', {
+            title:
+              parallel.id === agent.mainChatId ? t('mainChat') : parallel.title,
+          })}
         </ComposerNotice>
       )}
     </React.Fragment>

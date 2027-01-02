@@ -3,6 +3,7 @@ export default {
   back: 'Back',
   forward: 'Forward',
   chats: 'Chats',
+  allChats: 'All chats',
   agents: 'Agents',
   machines: 'Machines',
   settings: 'Settings',

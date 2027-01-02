@@ -39,7 +39,7 @@ export type ScenarioData = {
   agents: ChatAgent[];
   chats: MockChat[];
   /** What the scenario shows first. */
-  open: { agentId: string; chatId?: string } | null;
+  open: { agentId: string; chatId: string } | null;
   start?: (daemon: MockDaemon) => void;
   offlineReason?: OfflineReason;
   /** The connection is there at first and breaks after this time. */
@@ -59,6 +59,7 @@ const SERVER_MACHINE = {
 
 const DEVELOPER: ChatAgent = {
   id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d001',
+  mainChatId: '00000000-0000-4000-9000-000000000001',
   name: 'Разработчик',
   description: 'Пишет код и тесты, следит за сборкой.',
   avatar: {
@@ -71,6 +72,7 @@ const DEVELOPER: ChatAgent = {
 };
 const EDITOR: ChatAgent = {
   id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d002',
+  mainChatId: '00000000-0000-4000-9000-000000000002',
   name: 'Редактор',
   description: 'Правит тексты и документацию.',
   avatar: {
@@ -83,6 +85,7 @@ const EDITOR: ChatAgent = {
 };
 const ADMIN: ChatAgent = {
   id: '7f1f2a10-3c55-4a36-8f0a-51f6a2c4d003',
+  mainChatId: '00000000-0000-4000-9000-000000000003',
   name: 'Администратор',
   description: 'Присматривает за сервером и резервными копиями.',
   avatar: {
@@ -107,6 +110,16 @@ const seedChat = (
     minutesAgo,
     id: `00000000-0000-4000-8000-${String(++seededChats).padStart(12, '0')}`,
   });
+
+const mainChat = (
+  { id, mainChatId }: ChatAgent,
+  { minutesAgo }: { minutesAgo: number },
+): MockChat => new MockChat(id, '', { minutesAgo, id: mainChatId });
+
+const openMainChat = ({ id, mainChatId }: ChatAgent): ScenarioData['open'] => ({
+  agentId: id,
+  chatId: mainChatId,
+});
 
 const DEPLOY_APPROVAL: Pick<ApprovalDto, 'title' | 'description' | 'options'> =
   {
@@ -232,6 +245,28 @@ const STREAMED_WORK: WorkStep[] = [
 ];
 
 const readChats = (): MockChat[] => {
+  const developer = mainChat(DEVELOPER, { minutesAgo: 75 });
+  developer.startRun();
+  developer.accountMessage('Привет! С чего сегодня начнём?');
+  developer.agentMessage(
+    'Доброе утро. Сборка зелёная, но в списке заказов теряется фильтр. Могу начать с него.',
+  );
+  developer.setRunStatus(RunStatus.Completed);
+  developer.startRun();
+  developer.accountMessage('Давай. А что ещё в очереди?');
+  developer.agentMessage(
+    'Ещё обновление библиотеки платежей и дата доставки в карточке заказа. Под каждое дело удобно завести отдельный чат.',
+  );
+  developer.setRunStatus(RunStatus.Completed);
+  developer.markRead();
+
+  const editor = mainChat(EDITOR, { minutesAgo: 320 });
+  editor.startRun();
+  editor.accountMessage('Пиши короче и без канцелярита.');
+  editor.agentMessage('Понял. Так и буду писать во всех текстах.');
+  editor.setRunStatus(RunStatus.Completed);
+  editor.markRead();
+
   const filters = seedChat(DEVELOPER.id, 'Фильтры в списке заказов', {
     minutesAgo: 190,
   });
@@ -277,16 +312,14 @@ const readChats = (): MockChat[] => {
   );
   release.setRunStatus(RunStatus.Completed);
 
-  const backups = seedChat(ADMIN.id, 'Резервные копии', {
-    minutesAgo: 3000,
-  });
+  const backups = mainChat(ADMIN, { minutesAgo: 3000 });
   backups.startRun();
   backups.accountMessage('Проверь, что резервные копии делаются каждый день.');
   backups.agentMessage('Да, за последние 30 дней пропусков нет.');
   backups.setRunStatus(RunStatus.Completed);
   backups.markRead();
 
-  return [filters, payments, release, backups];
+  return [developer, editor, filters, payments, release, backups];
 };
 
 const longChat = (): MockChat => {
@@ -332,11 +365,11 @@ const withChat = (
 
 const SCENARIOS: Record<Scenario, () => ScenarioData> = {
   [Scenario.Normal]: () => {
-    const [filters, ...rest] = readChats();
+    const chats = readChats();
     return {
       agents: AGENTS,
-      chats: [filters!, ...rest, longChat()],
-      open: { agentId: DEVELOPER.id, chatId: filters!.id },
+      chats: [...chats, longChat()],
+      open: openMainChat(DEVELOPER),
     };
   },
   [Scenario.Streaming]: () => {
@@ -437,7 +470,7 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
     return {
       agents: AGENTS,
       chats,
-      open: { agentId: DEVELOPER.id },
+      open: openMainChat(DEVELOPER),
       offlineReason: OfflineReason.NetworkBlocked,
     };
   },
@@ -460,18 +493,18 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
     return withChat(chat);
   },
   [Scenario.SendRejected]: () => {
-    const [filters, ...rest] = readChats();
+    const chats = readChats();
     return {
       agents: AGENTS,
-      chats: [filters!, ...rest],
-      open: { agentId: DEVELOPER.id, chatId: filters!.id },
+      chats,
+      open: openMainChat(DEVELOPER),
       rejectsMessages: true,
     };
   },
   [Scenario.NoChats]: () => ({
     agents: AGENTS,
     chats: [],
-    open: { agentId: DEVELOPER.id },
+    open: openMainChat(DEVELOPER),
   }),
   [Scenario.NoAgents]: () => ({ agents: [], chats: [], open: null }),
   [Scenario.Loading]: () => ({

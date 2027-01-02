@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router';
 
 import {
@@ -14,11 +14,12 @@ import { useMessages } from '../../../shared/i18n';
 import { AgentAvatar } from '../../../shared/ui';
 import { agentColorStyle } from '../lib/agent-color';
 import { buildFeed } from '../model/chat-feed';
-import { isRequested, rejectedActions } from '../model/chat-requests';
+import { isRequested } from '../model/chat-requests';
 import { isActive } from '../model/chat-status';
 import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import { useChats } from '../model/use-chats';
+import { useLatestItems } from '../model/use-latest-items';
 
 import { ChatFeed } from './chat-feed';
 import { ChatNotices } from './chat-notices';
@@ -47,22 +48,11 @@ export const Chat: React.FC<Props> = (props) => {
     [state, chatId],
   );
   const isOnline = connection.status === ConnectionStatus.Online;
-  const needsHistory =
-    isOnline &&
-    !!chat &&
-    !state.histories[chat.id] &&
-    !isRequested(state, chat.id, ChatCommand.LoadItems) &&
-    !rejectedActions(state, chat.id).some(
-      ({ command }) => command.command === ChatCommand.LoadItems,
-    );
+  // The main chat is always there, even before its first message.
+  const isNew =
+    !chatId || (chatId === agent.mainChatId && !chat && !feed.length);
 
-  useEffect(() => {
-    if (needsHistory && chatId)
-      send(machine.id, {
-        command: ChatCommand.LoadItems,
-        data: { chatId, beforePosition: null },
-      });
-  }, [needsHistory, chatId, machine.id, send]);
+  useLatestItems(state, machine.id, chat);
 
   if (state.isUnsupported)
     return (
@@ -80,7 +70,7 @@ export const Chat: React.FC<Props> = (props) => {
     ) : (
       <ChatSkeleton />
     );
-  if (chatId && !chat && !feed.length)
+  if (!isNew && !chat && !feed.length)
     return (
       <ScreenState
         title={t('notFoundTitle')}
@@ -108,15 +98,16 @@ export const Chat: React.FC<Props> = (props) => {
       });
       return;
     }
-    const newChatId = crypto.randomUUID();
+    const newChatId = chatId ?? crypto.randomUUID();
     send(machine.id, {
       command: ChatCommand.CreateChat,
       data: { chatId: newChatId, agentId: agent.id, message },
     });
-    void navigate(
-      generatePath(Routes.Chat, { agentId: agent.id, chatId: newChatId }),
-      { replace: true },
-    );
+    if (!chatId)
+      void navigate(
+        generatePath(Routes.Chat, { agentId: agent.id, chatId: newChatId }),
+        { replace: true },
+      );
   };
 
   const asksQuestions = feed.some(
@@ -133,7 +124,7 @@ export const Chat: React.FC<Props> = (props) => {
       style={agentColorStyle(agent.avatar)}
     >
       <div className='flex min-h-0 flex-1 flex-col'>
-        {!chatId && (
+        {isNew && (
           <div className='flex flex-1 flex-col items-center justify-center gap-2 overflow-y-auto p-6 text-center'>
             <AgentAvatar avatar={agent.avatar} isAlive className='size-16' />
             <p className='mt-2 text-[15px] text-muted-foreground'>
@@ -147,7 +138,7 @@ export const Chat: React.FC<Props> = (props) => {
             </p>
           </div>
         )}
-        {chatId &&
+        {!isNew &&
           (feed.length ? (
             <ChatFeed
               agent={agent}
@@ -163,6 +154,7 @@ export const Chat: React.FC<Props> = (props) => {
       </div>
       <div className='mx-auto w-full max-w-chat shrink-0 px-1.5 pb-1.5'>
         <ChatNotices
+          agent={agent}
           machine={machine}
           state={state}
           chatId={chatId}
@@ -177,7 +169,7 @@ export const Chat: React.FC<Props> = (props) => {
                 : t('messageTo', { name: agent.name })
             }
             // Until the daemon has the chat, a second message has nowhere to go.
-            isOnline={isOnline && (!chatId || !!chat)}
+            isOnline={isOnline && (isNew || !!chat)}
             onSend={sendMessage}
             isStopping={
               !!chatId && isRequested(state, chatId, ChatCommand.StopRun)
