@@ -21,7 +21,7 @@ export default {
   signOutEverywhere: 'Выйти везде',
   signOutEverywhereTitle: 'Выйти на всех устройствах?',
   signOutEverywhereDescription:
-    'Везде, и здесь тоже, придётся войти заново. Кто знает пароль, сможет войти снова.',
+    'И на этом тоже. Кто знает пароль, сможет войти снова.',
   cancel: 'Отмена',
   signOutFailed: 'Не удалось выйти. Попробуйте ещё раз.',
 } satisfies typeof en;

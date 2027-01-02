@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 
 import {
   IdentityErrorCode,
@@ -6,6 +7,7 @@ import {
 } from '@murr/contracts/server/identity';
 import { Notice } from '@murr/ui/components/notice';
 
+import { endedSession } from '../../../features/new-device';
 import { track } from '../../../shared/analytics';
 import { apiErrorOf } from '../../../shared/api';
 import { Routes } from '../../../shared/config';
@@ -34,23 +36,26 @@ export const SignInForm: React.FC<CredentialsFormState> = (props) => {
   };
 
   return (
-    <React.Fragment>
-      {isSessionEnded && <Notice className='mt-6'>{t('sessionEnded')}</Notice>}
-      <CredentialsForm
-        {...props}
-        schema={signInSchema}
-        passwordAutoComplete='current-password'
-        submitLabel={t('submit')}
-        onManualInput={() => void trackStart()}
-        onSubmit={(credentials) => {
-          // An autofilled form may be submitted without typing. Send the start
-          // first so the funnel keeps its order.
-          void trackStart().then(() =>
-            track('sign_in_submitted', Routes.SignIn),
-          );
-          return signIn(credentials).unwrap();
-        }}
-      />
-    </React.Fragment>
+    <CredentialsForm
+      {...props}
+      schema={signInSchema}
+      passwordAutoComplete='current-password'
+      submitLabel={t('submit')}
+      notice={
+        isSessionEnded && (
+          <Notice className='border-transparent bg-accent! *:[svg]:mt-px *:[svg]:self-start'>
+            {t('sessionEnded')}
+          </Notice>
+        )
+      }
+      onManualInput={() => void trackStart()}
+      onSubmit={async (credentials) => {
+        // An autofilled form may be submitted without typing. Send the start
+        // first so the funnel keeps its order.
+        void trackStart().then(() => track('sign_in_submitted', Routes.SignIn));
+        await signIn(credentials).unwrap();
+        if (isSessionEnded) endedSession.remember();
+      }}
+    />
   );
 };

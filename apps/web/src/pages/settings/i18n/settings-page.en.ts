@@ -19,7 +19,7 @@ export default {
   signOutEverywhere: 'Sign out everywhere',
   signOutEverywhereTitle: 'Sign out on all devices?',
   signOutEverywhereDescription:
-    'You will have to sign in again everywhere, here too. Anyone who knows the password can sign in again.',
+    'This one too. Anyone who knows the password can sign in again.',
   cancel: 'Cancel',
   signOutFailed: 'Couldn’t sign out. Please try again.',
 };

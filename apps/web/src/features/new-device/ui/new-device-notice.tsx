@@ -9,8 +9,10 @@ import {
   useConfirmNewDeviceMutation,
   useGetNewDevicesQuery,
 } from '../api/new-devices-api';
+import { endedSession } from '../model/ended-session';
 
 import { DisownDialog } from './disown-dialog';
+import { EndedSessionAdvice } from './ended-session-advice';
 import { NoticeCard } from './notice-card';
 
 const POLLING_INTERVAL_MS = 60_000;
@@ -83,24 +85,33 @@ const Done: React.FC<DoneProps> = (props) => {
 /** Asks about the devices that signed in after this one, one at a time. */
 export const NewDeviceNotice: React.FC = () => {
   const [isDone, setIsDone] = useState(false);
+  const [wasEnded, setWasEnded] = useState(endedSession.isRemembered);
   const { data: [device] = [] } = useGetNewDevicesQuery(undefined, {
     pollingInterval: POLLING_INTERVAL_MS,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
   });
 
+  const forgetEnded = () => {
+    endedSession.forget();
+    setWasEnded(false);
+  };
+
   return (
     <Suspense fallback={null}>
       {isDone ? (
         <Done onClose={() => setIsDone(false)} />
+      ) : device ? (
+        <Question
+          key={device.sessionId}
+          device={device}
+          onDisowned={() => {
+            forgetEnded();
+            setIsDone(true);
+          }}
+        />
       ) : (
-        device && (
-          <Question
-            key={device.sessionId}
-            device={device}
-            onDisowned={() => setIsDone(true)}
-          />
-        )
+        wasEnded && <EndedSessionAdvice onClose={forgetEnded} />
       )}
     </Suspense>
   );
