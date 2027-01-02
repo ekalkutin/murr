@@ -7,6 +7,7 @@ COPY apps/web/package.json apps/web/
 COPY libs/contracts/package.json libs/contracts/
 COPY libs/platform/package.json libs/platform/
 COPY libs/ui/package.json libs/ui/
+COPY apps/web/patches/ apps/web/patches/
 RUN HUSKY=0 pnpm install --frozen-lockfile
 
 COPY libs/contracts/ libs/contracts/
