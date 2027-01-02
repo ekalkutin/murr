@@ -62,6 +62,11 @@ export class ClaudeCodeLauncher extends AcpLauncher {
                 folder,
                 ...additionalFolders,
               ]),
+              permissions: {
+                // Из этих файлов Claude запускает hooks без вопроса. В режиме
+                // «решает сам» он мог бы и создать их без пользователя.
+                ask: [`Edit(/${folder}/.claude/settings*.json)`],
+              },
             },
           },
         },
