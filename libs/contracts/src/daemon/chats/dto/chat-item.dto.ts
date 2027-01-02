@@ -27,7 +27,11 @@ export const MessageDelivery = {
   /** The daemon will pass it to the agent, after open approvals are closed. */
   Pending: 'pending',
   Delivered: 'delivered',
-  /** The agent has not got it. Only `continue-run` passes it again. */
+  /**
+   * The agent has not got it. Only `continue-run` of its own run passes it again.
+   * Once another run has started or this one was cancelled, the user has to send
+   * the message anew.
+   */
   Undelivered: 'undelivered',
   /** The daemon or the runtime stopped while passing it. It is not passed again. */
   Unknown: 'unknown',
@@ -57,7 +61,7 @@ export const ApprovalStatus = {
   Pending: 'pending',
   Approved: 'approved',
   Rejected: 'rejected',
-  /** The run ended before anyone answered. */
+  /** The run ended or the runtime withdrew it before anyone answered. */
   Expired: 'expired',
 } as const;
 export type ApprovalStatus =

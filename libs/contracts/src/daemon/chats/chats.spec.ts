@@ -20,6 +20,7 @@ const chat = {
   readPosition: 0,
   latestAgentMessagePosition: 2,
   needsAnswer: false,
+  needsAnswerPosition: null,
   createdAt: date,
   updatedAt: date,
 };
@@ -207,6 +208,15 @@ describe('events', () => {
     [
       'answered questions without answers',
       { ...questionForm, status: 'answered' },
+    ],
+    [
+      'a question that cannot be answered',
+      {
+        ...questionForm,
+        questions: [
+          { ...questionForm.questions[0], options: [], allowsOwnAnswer: false },
+        ],
+      },
     ],
     [
       'two questions with one id',

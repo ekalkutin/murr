@@ -20,7 +20,13 @@ export const chatSchema = z.object({
   latestAgentMessagePosition: z.int().nonnegative(),
   /** An approval or questions are pending. Reading the chat does not change it. */
   needsAnswer: z.boolean(),
+  /** Of the earliest pending approval or questions, `null` if there are none. */
+  needsAnswerPosition: z.int().nonnegative().nullable(),
   createdAt: z.iso.datetime(),
+  /**
+   * Changes when a run starts or changes its status. Messages sent during a run,
+   * items and reading do not change it.
+   */
   updatedAt: z.iso.datetime(),
 });
 export type ChatDto = z.infer<typeof chatSchema>;

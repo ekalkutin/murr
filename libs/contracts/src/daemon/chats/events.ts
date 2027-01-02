@@ -15,7 +15,10 @@ export const ChatEvent = {
   ProtocolUnsupported: 'protocol-unsupported',
   CommandAccepted: 'command-accepted',
   CommandRejected: 'command-rejected',
-  /** Replaces everything the client knows, including loaded items and runs. */
+  /**
+   * Replaces everything the client knows, including loaded items and runs, but not
+   * its commands without an answer: it sends them again with the same `id`.
+   */
   Snapshot: 'snapshot',
   /** Answers `load-items`. */
   ItemsLoaded: 'items-loaded',
@@ -32,7 +35,9 @@ export type ChatEvent = (typeof ChatEvent)[keyof typeof ChatEvent];
 /**
  * Changes arrive in the order of `seq`. Numbers may be skipped: only the latest
  * change of each chat, run and item is kept. So a client that catches up may get
- * an item or a run before its chat. The chat comes before `subscribe` is accepted.
+ * an item before its run, and both before their chat. If those have changed
+ * too, they come before `subscribe` is accepted. A run the client has never had
+ * comes with the page of its items.
  */
 const changeSchema = z.object({ seq: z.int().positive() });
 

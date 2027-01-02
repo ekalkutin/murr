@@ -10,7 +10,9 @@ export const ChatCommand = {
   /**
    * Joins the current run if there is one, otherwise starts a run in the same
    * runtime session. So a message also continues an interrupted work, without
-   * `continue-run`, but leaves undelivered messages behind.
+   * `continue-run`. Undelivered messages of earlier runs are left behind, the
+   * user has to send them anew.
+   *
    * Open questions of the agent become skipped first, but open approvals stay,
    * and the message waits for them as `MessageDelivery.Pending`.
    */
@@ -19,7 +21,7 @@ export const ChatCommand = {
   StopRun: 'stop-run',
   /**
    * Starts a new run that picks up the work of a failed or interrupted one. It
-   * passes the undelivered messages of that run to the agent.
+   * passes the undelivered messages of that run to the agent, not of earlier ones.
    */
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',
@@ -55,7 +57,11 @@ export type SubscribeDto = z.infer<typeof subscribeSchema>;
 
 export const loadItemsSchema = z.object({
   chatId: z.uuid(),
-  /** `null` loads the latest items. */
+  /**
+   * The position of the first item of the last loaded page, not of the earliest
+   * item the client knows: changes bring items of other pages too. `null` loads
+   * the latest items.
+   */
   beforePosition: z.int().nonnegative().nullable(),
 });
 export type LoadItemsDto = z.infer<typeof loadItemsSchema>;

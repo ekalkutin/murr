@@ -20,23 +20,27 @@ export type QuestionFormStatus =
 const isUnique = (values: readonly string[]): boolean =>
   new Set(values).size === values.length;
 
-export const questionSchema = z.object({
-  /** Unique within the form. */
-  id: z.string().min(1),
-  header: z.string().nullable(),
-  text: z.string().min(1),
-  /** Empty when only an own answer fits. An answer names them by `label`. */
-  options: z
-    .array(
-      z.object({
-        label: z.string().min(1),
-        description: z.string().nullable(),
-      }),
-    )
-    .refine((options) => isUnique(options.map(({ label }) => label))),
-  multiSelect: z.boolean(),
-  allowsOwnAnswer: z.boolean(),
-});
+export const questionSchema = z
+  .object({
+    /** Unique within the form. */
+    id: z.string().min(1),
+    header: z.string().nullable(),
+    text: z.string().min(1),
+    /** Empty when only an own answer fits. An answer names them by `label`. */
+    options: z
+      .array(
+        z.object({
+          label: z.string().min(1),
+          description: z.string().nullable(),
+        }),
+      )
+      .refine((options) => isUnique(options.map(({ label }) => label))),
+    multiSelect: z.boolean(),
+    allowsOwnAnswer: z.boolean(),
+  })
+  .refine(
+    ({ options, allowsOwnAnswer }) => options.length > 0 || allowsOwnAnswer,
+  );
 export type QuestionDto = z.infer<typeof questionSchema>;
 
 export const questionsSchema = z
