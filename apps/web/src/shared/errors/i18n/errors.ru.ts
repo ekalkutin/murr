@@ -14,8 +14,11 @@ export default {
     passwordTooShort: 'Не короче {{identity.passwordMinLength}} символов.',
     passwordTooLong: 'Не длиннее {{identity.passwordMaxLength}} символов.',
     unauthenticated: 'Войдите, чтобы продолжить.',
+    sessionEnded: 'Сеанс закончили с другого устройства. Войдите снова.',
     invalidCredentials: 'Неверная почта или пароль.',
     emailAlreadyTaken: 'Аккаунт с этой почтой уже есть.',
+    tooManyAttempts: 'Слишком много попыток. Подождите {{minutes}} мин.',
+    newDeviceNotFound: 'Это уведомление устарело. Обновите страницу.',
   },
   machines: {
     machineNotFound: 'Эта машина уже отвязана.',

@@ -1,7 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
 
-import { createAgentSchema } from '@murr/contracts/server/agents';
+import {
+  createAgentSchema,
+  PermissionMode,
+} from '@murr/contracts/server/agents';
 import type { MachineDto } from '@murr/contracts/server/machines';
 
 import { useGetMachinesQuery } from '../../../shared/api';
@@ -27,6 +30,8 @@ const NewAgentForm: React.FC<FormProps> = (props) => {
     instructions: '',
     avatar: randomAvatar(),
     runtimeId: defaultRuntimeId(machines),
+    permissionMode: PermissionMode.Ask,
+    folders: [],
   }));
 
   return (

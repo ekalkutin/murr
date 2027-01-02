@@ -7,7 +7,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { useLanguage, useMessages } from '../../../shared/i18n';
-import { formatMoment } from '../lib/format-moment';
+import { formatMoment } from '../../../shared/lib';
 import { START_COMMAND, UPDATE_COMMAND } from '../lib/murr-commands';
 
 import { CommandHint } from './command-hint';

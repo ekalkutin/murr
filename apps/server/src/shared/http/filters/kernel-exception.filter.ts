@@ -19,6 +19,7 @@ const statusByKind: Record<ExceptionKind, HttpStatus> = {
   [ExceptionKind.NotFound]: HttpStatus.NOT_FOUND,
   [ExceptionKind.Conflict]: HttpStatus.CONFLICT,
   [ExceptionKind.RuleViolated]: HttpStatus.UNPROCESSABLE_ENTITY,
+  [ExceptionKind.TooManyRequests]: HttpStatus.TOO_MANY_REQUESTS,
   [ExceptionKind.Unavailable]: HttpStatus.SERVICE_UNAVAILABLE,
 };
 

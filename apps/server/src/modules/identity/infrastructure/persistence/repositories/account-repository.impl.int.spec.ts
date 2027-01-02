@@ -24,6 +24,7 @@ it('updates a saved account instead of duplicating it', async () => {
           id: id.value,
           email: 'save@example.com',
           passwordHash,
+          sessionsValidFrom: null,
         }),
       ),
     );
