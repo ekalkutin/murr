@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  chatCommandSchema,
+  chatEventSchema,
+  ChatItemKind,
+  ChatsLimits,
+  protocolVersionSchema,
+} from './index.ts';
+
+const id = '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11';
+const date = '2027-01-02T03:04:05.000Z';
+const message = { id, text: 'Fix the build' };
+const run = { id, chatId: id, position: 0, status: 'running' };
+const chat = {
+  id,
+  agentId: id,
+  title: 'Fix the build',
+  latestRun: run,
+  createdAt: date,
+  updatedAt: date,
+};
+const item = { id, chatId: id, runId: id, position: 1, createdAt: date };
+const accountMessage = {
+  ...item,
+  kind: 'message',
+  author: 'account',
+  text: 'Fix the build',
+  delivery: 'pending',
+};
+const agentMessage = {
+  ...item,
+  kind: 'message',
+  author: 'agent',
+  text: 'Look',
+  status: 'streaming',
+};
+const action = { ...item, kind: 'action', status: 'running', title: 'ls' };
+const approval = {
+  ...item,
+  kind: 'approval',
+  status: 'pending',
+  title: 'rm',
+  description: null,
+  options: [{ id: 'yes', kind: 'approve', name: 'Yes' }],
+};
+
+const parseItem = (changed: object) =>
+  chatEventSchema.safeParse({
+    event: 'item-changed',
+    data: { seq: 1, item: changed },
+  });
+const parseText = (text: string) =>
+  chatCommandSchema.safeParse({
+    id,
+    command: 'send-message',
+    data: { chatId: id, message: { id, text } },
+  });
+
+describe('commands', () => {
+  it.each([
+    ['subscribe', { protocolVersion: 1, cursor: { storeId: id, seq: 0 } }],
+    ['load-items', { chatId: id, beforePosition: null }],
+    ['create-chat', { chatId: id, agentId: id, message }],
+    ['send-message', { chatId: id, message }],
+    ['stop-run', { runId: id }],
+    ['continue-run', { runId: id }],
+    ['answer-approval', { approvalId: id, optionId: 'yes' }],
+  ])('accepts %s', (command, data) => {
+    expect(chatCommandSchema.parse({ id, command, data })).toEqual({
+      id,
+      command,
+      data,
+    });
+  });
+
+  it('rejects an unknown command', () => {
+    const command = { id, command: 'rename-chat', data: {} };
+
+    expect(chatCommandSchema.safeParse(command).success).toBe(false);
+  });
+
+  it('keeps the text of a message as it was written', () => {
+    const text = '    indented\n';
+
+    expect(parseText(text).data).toMatchObject({ data: { message: { text } } });
+  });
+
+  it.each(['', ' \n\t', 'a'.repeat(ChatsLimits.messageMaxLength + 1)])(
+    'rejects an empty, blank or too long message',
+    (text) => expect(parseText(text).success).toBe(false),
+  );
+
+  it('reads the version of a client with another subscription', () => {
+    const subscribe = {
+      id,
+      command: 'subscribe',
+      data: { protocolVersion: 2, since: 'yesterday' },
+    };
+
+    expect(chatCommandSchema.safeParse(subscribe).success).toBe(false);
+    expect(protocolVersionSchema.parse(subscribe).data.protocolVersion).toBe(2);
+  });
+});
+
+describe('events', () => {
+  it.each([
+    ['protocol-unsupported', { commandId: id, protocolVersion: 2 }],
+    ['command-accepted', { commandId: id }],
+    ['command-rejected', { commandId: id, code: 'INVALID_COMMAND' }],
+    ['snapshot', { cursor: { storeId: id, seq: 0 }, chats: [chat] }],
+    [
+      'items-loaded',
+      {
+        commandId: id,
+        items: [accountMessage, agentMessage, action, approval],
+        runs: [run],
+        hasMore: false,
+      },
+    ],
+    ['chat-changed', { seq: 1, chat }],
+    ['chat-deleted', { seq: 1, chatId: id }],
+    ['run-changed', { seq: 1, run }],
+    ['item-changed', { seq: 1, item: action }],
+    ['message-chunk', { chatId: id, messageId: id, offset: 4, text: 'ing' }],
+  ])('accepts %s', (event, data) => {
+    expect(chatEventSchema.parse({ event, data })).toEqual({ event, data });
+  });
+
+  it('keeps a page that has an item of a new kind', () => {
+    const question = { ...item, kind: 'question', text: 'Which one?' };
+    const event = chatEventSchema.parse({
+      event: 'items-loaded',
+      data: {
+        commandId: id,
+        items: [action, question],
+        runs: [],
+        hasMore: false,
+      },
+    });
+
+    expect(event.data).toMatchObject({
+      items: [action, { ...item, kind: ChatItemKind.Unknown }],
+    });
+  });
+
+  it.each([
+    ['a damaged item of a known kind', { ...action, title: undefined }],
+    ['an item without a run', { ...action, runId: undefined }],
+    [
+      'an account message without a delivery',
+      { ...accountMessage, delivery: undefined },
+    ],
+    [
+      'an agent message without a status',
+      { ...agentMessage, status: undefined },
+    ],
+    ['an answer without an option', { ...approval, status: 'approved' }],
+  ])('rejects %s', (_, damaged) => {
+    expect(parseItem(damaged).success).toBe(false);
+  });
+
+  it('accepts an answered approval with the selected option', () => {
+    const answered = {
+      ...approval,
+      status: 'approved',
+      selectedOptionId: 'yes',
+    };
+
+    expect(parseItem(answered).data).toMatchObject({
+      data: { item: answered },
+    });
+  });
+
+  it('requires a reason field only for a failed run', () => {
+    const parseRun = (changed: object) =>
+      chatEventSchema.safeParse({
+        event: 'run-changed',
+        data: { seq: 1, run: { ...run, ...changed } },
+      }).success;
+
+    expect(parseRun({ status: 'interrupted' })).toBe(true);
+    expect(parseRun({ status: 'failed' })).toBe(false);
+    expect(parseRun({ status: 'failed', failureReason: null })).toBe(true);
+  });
+});

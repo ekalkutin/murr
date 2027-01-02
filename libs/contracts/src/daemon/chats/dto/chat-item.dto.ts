@@ -4,6 +4,8 @@ export const ChatItemKind = {
   Message: 'message',
   Action: 'action',
   Approval: 'approval',
+  /** Never sent: an item of a newer daemon that this client cannot show. */
+  Unknown: 'unknown',
 } as const;
 export type ChatItemKind = (typeof ChatItemKind)[keyof typeof ChatItemKind];
 
@@ -13,11 +15,25 @@ export const MessageAuthor = {
 } as const;
 export type MessageAuthor = (typeof MessageAuthor)[keyof typeof MessageAuthor];
 
+/** Whether the agent has got a message of the account. */
+export const MessageDelivery = {
+  /** The daemon is about to pass it to the agent. */
+  Pending: 'pending',
+  Delivered: 'delivered',
+  /** The agent has not got it. Only `continue-run` passes it again. */
+  Undelivered: 'undelivered',
+  /** The daemon or the runtime stopped while passing it. It is not passed again. */
+  Unknown: 'unknown',
+} as const;
+export type MessageDelivery =
+  (typeof MessageDelivery)[keyof typeof MessageDelivery];
+
+/** How far the agent has got with its message. */
 export const MessageStatus = {
   Streaming: 'streaming',
   Completed: 'completed',
-  /** The run ended before the agent finished the message. */
-  Interrupted: 'interrupted',
+  /** The run ended first, the rest of the text will never come. */
+  Unfinished: 'unfinished',
 } as const;
 export type MessageStatus = (typeof MessageStatus)[keyof typeof MessageStatus];
 
@@ -47,24 +63,41 @@ export const ApprovalOptionKind = {
 export type ApprovalOptionKind =
   (typeof ApprovalOptionKind)[keyof typeof ApprovalOptionKind];
 
-const itemSchema = z.object({
+const baseItemSchema = z.object({
   id: z.uuid(),
   chatId: z.uuid(),
-  /** Orders the items of a chat, because clocks of devices differ. */
+  /** Changes when another run passes the message to the agent. */
+  runId: z.uuid(),
+  /** Orders the items and runs of a chat, because clocks of devices differ. */
   position: z.int().nonnegative(),
   createdAt: z.iso.datetime(),
 });
 
-export const messageSchema = itemSchema.extend({
+const baseMessageSchema = baseItemSchema.extend({
   kind: z.literal(ChatItemKind.Message),
-  author: z.enum(MessageAuthor),
-  status: z.enum(MessageStatus),
-  /** What has arrived so far while the message is streaming. */
   text: z.string(),
 });
+
+export const accountMessageSchema = baseMessageSchema.extend({
+  author: z.literal(MessageAuthor.Account),
+  delivery: z.enum(MessageDelivery),
+});
+export type AccountMessageDto = z.infer<typeof accountMessageSchema>;
+
+/** While it is streaming, `text` is what has arrived so far. */
+export const agentMessageSchema = baseMessageSchema.extend({
+  author: z.literal(MessageAuthor.Agent),
+  status: z.enum(MessageStatus),
+});
+export type AgentMessageDto = z.infer<typeof agentMessageSchema>;
+
+export const messageSchema = z.discriminatedUnion('author', [
+  accountMessageSchema,
+  agentMessageSchema,
+]);
 export type MessageDto = z.infer<typeof messageSchema>;
 
-export const actionSchema = itemSchema.extend({
+export const actionSchema = baseItemSchema.extend({
   kind: z.literal(ChatItemKind.Action),
   status: z.enum(ActionStatus),
   title: z.string(),
@@ -79,13 +112,22 @@ export const approvalOptionSchema = z.object({
 });
 export type ApprovalOptionDto = z.infer<typeof approvalOptionSchema>;
 
-export const approvalSchema = itemSchema.extend({
+const baseApprovalSchema = baseItemSchema.extend({
   kind: z.literal(ChatItemKind.Approval),
-  status: z.enum(ApprovalStatus),
   title: z.string(),
   description: z.string().nullable(),
   options: z.array(approvalOptionSchema).min(1),
 });
+
+export const approvalSchema = z.discriminatedUnion('status', [
+  baseApprovalSchema.extend({
+    status: z.enum(ApprovalStatus).extract(['Pending', 'Expired']),
+  }),
+  baseApprovalSchema.extend({
+    status: z.enum(ApprovalStatus).extract(['Approved', 'Rejected']),
+    selectedOptionId: z.string().min(1),
+  }),
+]);
 export type ApprovalDto = z.infer<typeof approvalSchema>;
 
 export const chatItemSchema = z.discriminatedUnion('kind', [
@@ -94,3 +136,20 @@ export const chatItemSchema = z.discriminatedUnion('kind', [
   approvalSchema,
 ]);
 export type ChatItemDto = z.infer<typeof chatItemSchema>;
+
+const KNOWN_KINDS: ReadonlySet<string> = new Set([
+  ChatItemKind.Message,
+  ChatItemKind.Action,
+  ChatItemKind.Approval,
+]);
+
+const unknownItemSchema = baseItemSchema
+  .extend({ kind: z.string().refine((kind) => !KNOWN_KINDS.has(kind)) })
+  .transform((item) => ({ ...item, kind: ChatItemKind.Unknown }));
+
+/** One item of a new kind must not cost the client the whole page. */
+export const receivedChatItemSchema = z.union([
+  chatItemSchema,
+  unknownItemSchema,
+]);
+export type ReceivedChatItemDto = z.infer<typeof receivedChatItemSchema>;

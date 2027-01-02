@@ -6,17 +6,27 @@ export const ChatCommand = {
   Subscribe: 'subscribe',
   LoadItems: 'load-items',
   CreateChat: 'create-chat',
-  /** Joins the current run if there is one, otherwise starts a run. */
+  /**
+   * Joins the current run if there is one, otherwise starts a run in the same
+   * runtime session. So a message also continues an interrupted work, without
+   * `continue-run`, but leaves undelivered messages behind.
+   */
   SendMessage: 'send-message',
   /** Accepted for a finished run too: it may end while the command is on its way. */
   StopRun: 'stop-run',
-  /** Starts a new run in place of an interrupted one. */
+  /**
+   * Starts a new run that picks up the work of a failed or interrupted one. It
+   * passes the undelivered messages of that run to the agent.
+   */
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
-/** Everything up to `seq` is known. Another `storeId` means another database. */
+/**
+ * Everything up to `seq` is known. The daemon gets another `storeId` every time
+ * it starts, so a database restored from a copy is not taken for the old one.
+ */
 export const chatsCursorSchema = z.object({
   storeId: z.uuid(),
   seq: z.int().nonnegative(),
@@ -24,8 +34,8 @@ export const chatsCursorSchema = z.object({
 export type ChatsCursorDto = z.infer<typeof chatsCursorSchema>;
 
 /**
- * Comes first in every connection and stays the same in every protocol version.
- * The daemon accepts it after it has sent everything the client missed.
+ * Comes first in every connection. The daemon accepts it after it has sent
+ * everything the client missed.
  */
 export const subscribeSchema = z.object({
   protocolVersion: z.int(),
@@ -44,7 +54,10 @@ export type LoadItemsDto = z.infer<typeof loadItemsSchema>;
 /** The client chooses the id to show the message before the daemon has it. */
 export const newMessageSchema = z.object({
   id: z.uuid(),
-  text: z.string().trim().min(1).max(ChatsLimits.messageMaxLength),
+  text: z
+    .string()
+    .max(ChatsLimits.messageMaxLength)
+    .refine((text) => text.trim() !== ''),
 });
 export type NewMessageDto = z.infer<typeof newMessageSchema>;
 
@@ -73,35 +86,48 @@ export const answerApprovalSchema = z.object({
 });
 export type AnswerApprovalDto = z.infer<typeof answerApprovalSchema>;
 
-/** Commands that change something run once, even if sent again with the same `id`. */
-const commandSchema = z.object({ id: z.uuid() });
+/**
+ * Commands that change something run once, even if sent again with the same `id`.
+ * The daemon rejects an invalid command by its `id`, and without an `id` it
+ * closes the connection.
+ */
+export const commandIdSchema = z.object({ id: z.uuid() });
+
+/**
+ * What a daemon reads before it knows the version of the client. Stays the same
+ * in every protocol version, as does `ProtocolUnsupported` in the answer.
+ */
+export const protocolVersionSchema = commandIdSchema.extend({
+  command: z.literal(ChatCommand.Subscribe),
+  data: subscribeSchema.pick({ protocolVersion: true }),
+});
 
 export const chatCommandSchema = z.discriminatedUnion('command', [
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.Subscribe),
     data: subscribeSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.LoadItems),
     data: loadItemsSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.CreateChat),
     data: createChatSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.SendMessage),
     data: sendMessageSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.StopRun),
     data: stopRunSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.ContinueRun),
     data: continueRunSchema,
   }),
-  commandSchema.extend({
+  commandIdSchema.extend({
     command: z.literal(ChatCommand.AnswerApproval),
     data: answerApprovalSchema,
   }),

@@ -7,15 +7,26 @@ export const RunStatus = {
   Completed: 'completed',
   Failed: 'failed',
   Cancelled: 'cancelled',
-  /** The daemon stopped during the run. It resumes only when asked to. */
+  /** The daemon stopped during the run. */
   Interrupted: 'interrupted',
 } as const;
 export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
 
-export const runSchema = z.object({
+const baseRunSchema = z.object({
   id: z.uuid(),
-  status: z.enum(RunStatus),
-  /** Why the run failed, in the words of the runtime. */
-  failureReason: z.string().nullable(),
+  chatId: z.uuid(),
+  /** Where the run starts among the items of the chat. It may have no items. */
+  position: z.int().nonnegative(),
 });
+
+export const runSchema = z.discriminatedUnion('status', [
+  baseRunSchema.extend({
+    status: z.enum(RunStatus).exclude(['Failed']),
+  }),
+  baseRunSchema.extend({
+    status: z.literal(RunStatus.Failed),
+    /** In the words of the runtime, `null` if it gave no reason. */
+    failureReason: z.string().nullable(),
+  }),
+]);
 export type RunDto = z.infer<typeof runSchema>;

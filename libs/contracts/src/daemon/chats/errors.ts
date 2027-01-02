@@ -1,6 +1,8 @@
 export const ChatsErrorCode = {
-  /** One side has to be updated first. */
-  UnsupportedProtocol: 'UNSUPPORTED_PROTOCOL',
+  /** The daemon does not know this command, or its data is wrong. */
+  InvalidCommand: 'INVALID_COMMAND',
+  /** `subscribe` has to come first. */
+  NotSubscribed: 'NOT_SUBSCRIBED',
   /** Nothing was saved, the disk may be full. The same command can be sent again. */
   StorageFailed: 'STORAGE_FAILED',
   /** A new chat or message needs an id that has never been used. */
@@ -8,8 +10,8 @@ export const ChatsErrorCode = {
   AgentNotFound: 'AGENT_NOT_FOUND',
   ChatNotFound: 'CHAT_NOT_FOUND',
   RunNotFound: 'RUN_NOT_FOUND',
-  /** Only the latest run of a chat can be continued, and only once. */
-  RunNotInterrupted: 'RUN_NOT_INTERRUPTED',
+  /** Only the latest run of a chat can be continued, if it failed or was interrupted. */
+  RunNotContinuable: 'RUN_NOT_CONTINUABLE',
   /** Also for an option the approval does not have. */
   ApprovalNotFound: 'APPROVAL_NOT_FOUND',
   /** Another client has answered it, or its run is over. */
