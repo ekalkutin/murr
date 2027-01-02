@@ -93,29 +93,35 @@ export const AllChats: React.FC<Props> = (props) => {
                   {t('unsupportedText', { machine: machine.name })}
                 </p>
               ))}
-              {sections.map(({ section, chats }) => (
-                <section
-                  key={section}
-                  aria-labelledby={`${headingId}-${section}`}
-                >
-                  <h2
-                    id={`${headingId}-${section}`}
-                    className='flex gap-1.5 px-2 py-1 text-[13px] font-medium text-muted-foreground'
+              <div className='grid grid-cols-[--spacing(7)_minmax(0,1fr)_auto_auto] gap-x-3 md:grid-cols-[--spacing(7)_minmax(0,1fr)_auto_auto_auto]'>
+                {sections.map(({ section, chats }) => (
+                  <section
+                    key={section}
+                    className='col-span-full mb-4 grid grid-cols-subgrid'
+                    aria-labelledby={`${headingId}-${section}`}
                   >
-                    {t(SECTION_TITLES[section])}
-                    <span className='font-normal tabular-nums'>
-                      {chats.length}
-                    </span>
-                  </h2>
-                  <ul className='flex flex-col gap-0.5'>
-                    {chats.map(({ agent, chat }) => (
-                      <li key={chat.id}>
-                        <AllChatsRow agent={agent} chat={chat} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+                    <h2
+                      id={`${headingId}-${section}`}
+                      className='col-span-full flex gap-1.5 px-2 py-1 text-[13px] font-medium text-muted-foreground'
+                    >
+                      {t(SECTION_TITLES[section])}
+                      <span className='font-normal tabular-nums'>
+                        {chats.length}
+                      </span>
+                    </h2>
+                    <ul className='col-span-full grid grid-cols-subgrid gap-y-0.5'>
+                      {chats.map(({ agent, chat }) => (
+                        <li
+                          key={chat.id}
+                          className='col-span-full grid grid-cols-subgrid'
+                        >
+                          <AllChatsRow agent={agent} chat={chat} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             </div>
             {isLoading && <AllChatsSkeleton />}
           </div>

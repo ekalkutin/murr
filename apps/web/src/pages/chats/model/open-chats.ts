@@ -2,6 +2,7 @@ import type { ChatDto } from '@murr/contracts/daemon/chats';
 
 import { agentMark, ChatMark, isUnread } from './chat-status';
 import type { ChatAgent } from './chats-source';
+import type { MachineChats } from './machine-chats';
 import type { ChatSelection } from './use-selection';
 
 type AgentTabs = {
@@ -21,6 +22,25 @@ export const noOpenChats: OpenChats = {
   selection: { agentId: null, chatId: null },
   lastAgentId: null,
   byAgent: {},
+};
+
+/** Skips chats that their machine no longer has, once it has told its chats. */
+export const withoutMissing = (
+  openChats: OpenChats,
+  agents: ChatAgent[],
+  machines: Record<string, MachineChats>,
+): OpenChats => {
+  const byAgent = { ...openChats.byAgent };
+  for (const { id, mainChatId, machine } of agents) {
+    const tabs = byAgent[id];
+    const state = machine && machines[machine.id];
+    if (!tabs || !state?.isLoaded) continue;
+    byAgent[id] = {
+      chatIds: tabs.chatIds.filter((chatId) => state.chats[chatId]),
+      shownId: state.chats[tabs.shownId] ? tabs.shownId : mainChatId,
+    };
+  }
+  return { ...openChats, byAgent };
 };
 
 /** A chat gets a tab when it is shown. */

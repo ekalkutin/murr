@@ -11,6 +11,7 @@ import {
   closeChat,
   noOpenChats,
   showSelection,
+  withoutMissing,
   type OpenChats,
 } from './open-chats';
 
@@ -87,6 +88,21 @@ describe('tabs', () => {
       'main',
     );
   });
+});
+
+it('skips tabs of chats that the machine no longer has', () => {
+  const openChats = show('kept', 'deleted');
+  const state = {
+    ...initialMachineChats,
+    chats: { kept: chat('kept') },
+  };
+  const restore = (isLoaded: boolean) =>
+    withoutMissing(openChats, [agent], {
+      [MACHINE.id]: { ...state, isLoaded },
+    }).byAgent[agent.id];
+
+  expect(restore(false)).toEqual(openChats.byAgent[agent.id]);
+  expect(restore(true)).toEqual({ chatIds: ['kept'], shownId: 'main' });
 });
 
 describe('chatToOpen', () => {

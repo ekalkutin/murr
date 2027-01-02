@@ -7,12 +7,17 @@ import { Button } from '@murr/ui/primitives/button';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { AgentAvatar, PageHeader } from '../../../shared/ui';
+import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
+import { chatMark, sideChatsOfAgent } from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import type { ChatSelection } from '../model/use-selection';
 
+import { ChatMenu } from './chat-menu';
 import { ChatTabs } from './chat-tabs';
+import { MarkBadge } from './mark-badge';
+import { TabShape } from './tab-shape';
 
 type Props = {
   agent: ChatAgent;
@@ -30,11 +35,20 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   const { chatId } = selection;
   const t = useMessages('chats');
   const navigate = useNavigate();
-  const sideChats = (openChats.byAgent[agent.id]?.chatIds ?? []).flatMap(
+  const isWide = useMediaQuery(WIDE_SCREEN);
+  const isMain = chatId === agent.mainChatId;
+  const main = state.chats[agent.mainChatId];
+  const mainMark = main && !isMain ? chatMark(main) : null;
+  const sideChats = sideChatsOfAgent(state, agent);
+  const openSideChats = (openChats.byAgent[agent.id]?.chatIds ?? []).flatMap(
     (id) => state.chats[id] ?? [],
   );
-  const tabs = chatId ? sideChats : [...sideChats, null];
-  const isMain = chatId === agent.mainChatId;
+  const tabs = chatId ? openSideChats : [...openSideChats, null];
+  const shownIds = isWide
+    ? openSideChats.map(({ id }) => id)
+    : chatId
+      ? [chatId]
+      : [];
 
   const closeTab = (closedId: string | null) => {
     const next = closedId ? onCloseChat(agent, closedId) : openChats;
@@ -48,43 +62,55 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   };
 
   return (
-    <PageHeader>
+    <PageHeader className='z-1 items-stretch md:col-start-1 md:pl-72'>
+      <h1 className='sr-only'>{title}</h1>
       <div className='flex min-w-0 flex-1 items-center gap-1 text-sm'>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          className='-ml-2 md:hidden'
-          aria-label={t('backToList')}
-          nativeButton={false}
-          render={<Link to={Routes.Chats} />}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <NavLink
-          to={generatePath(Routes.Chat, {
-            agentId: agent.id,
-            chatId: agent.mainChatId,
-          })}
-          title={isMain ? undefined : t('openMainChat')}
-          className={`flex h-7 max-w-1/2 shrink-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 font-medium transition-colors duration-fast hover:bg-control-hover ${tabs.length ? 'md:text-muted-foreground md:hover:text-foreground md:aria-[current=page]:bg-control-active md:aria-[current=page]:text-foreground' : ''}`}
-        >
-          <AgentAvatar avatar={agent.avatar} className='size-5' />
-          <span className={`truncate ${isMain ? '' : 'max-md:sr-only'}`}>
-            {agent.name}
-          </span>
-        </NavLink>
-        <h1
-          className={`flex min-w-0 gap-2 text-muted-foreground md:sr-only ${isMain ? 'sr-only' : ''}`}
-        >
-          <span className='truncate'>{title}</span>
-        </h1>
-        {tabs.length > 0 && (
-          <div className='hidden min-w-0 md:block'>
-            <ChatTabs
+        {!isWide && (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='-ml-2'
+            aria-label={t('backToList')}
+            nativeButton={false}
+            render={<Link to={Routes.Chats} />}
+          >
+            <ArrowLeftIcon />
+          </Button>
+        )}
+        <div className='relative isolate flex h-full max-w-1/2 shrink-0 items-center'>
+          {isMain && <TabShape />}
+          <NavLink
+            to={generatePath(Routes.Chat, {
+              agentId: agent.id,
+              chatId: agent.mainChatId,
+            })}
+            title={isMain ? undefined : t('openMainChat')}
+            className='flex h-7 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 font-medium text-muted-foreground transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
+          >
+            <AgentAvatar avatar={agent.avatar} className='size-5' />
+            <span className={`truncate ${isWide || isMain ? '' : 'sr-only'}`}>
+              {agent.name}
+            </span>
+            {mainMark && <MarkBadge mark={mainMark} />}
+          </NavLink>
+        </div>
+        {isWide && tabs.length > 0 && (
+          <ChatTabs
+            agentId={agent.id}
+            tabs={tabs}
+            openChatId={chatId}
+            onClose={closeTab}
+          />
+        )}
+        {!isWide && !isMain && (
+          <div className='relative isolate flex h-full min-w-0 items-center'>
+            <TabShape />
+            <ChatMenu
               agentId={agent.id}
-              tabs={tabs}
+              chats={sideChats}
+              shownIds={shownIds}
               openChatId={chatId}
-              onClose={closeTab}
+              openTitle={title}
             />
           </div>
         )}
@@ -101,8 +127,16 @@ export const ChatsHeader: React.FC<Props> = (props) => {
         >
           <PlusIcon />
         </Button>
+        {(isWide || isMain) && sideChats.length > 0 && (
+          <ChatMenu
+            agentId={agent.id}
+            chats={sideChats}
+            shownIds={shownIds}
+            openChatId={chatId}
+          />
+        )}
       </div>
-      {actions}
+      <div className='flex items-center'>{actions}</div>
     </PageHeader>
   );
 };

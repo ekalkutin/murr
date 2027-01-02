@@ -1,16 +1,14 @@
 import type React from 'react';
-import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { chatsOfAgent, sideChatsOfAgent } from '../model/chat-status';
+import { chatsOfAgent } from '../model/chat-status';
 import { initialMachineChats } from '../model/machine-chats';
 import { chatToOpen, type OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
 import type { ChatSelection } from '../model/use-selection';
 
-import { AgentChats } from './agent-chats';
 import { AgentRow } from './agent-row';
 
 type Props = {
@@ -23,14 +21,6 @@ export const AgentList: React.FC<Props> = (props) => {
   const { agents, machines } = useChats();
   const t = useMessages('chats');
   const navigate = useNavigate();
-  const [expandedIds, setExpandedIds] = useState<string[]>([]);
-
-  const toggle = (agentId: string) =>
-    setExpandedIds(
-      expandedIds.includes(agentId)
-        ? expandedIds.filter((id) => id !== agentId)
-        : [...expandedIds, agentId],
-    );
 
   return (
     <nav
@@ -43,9 +33,7 @@ export const AgentList: React.FC<Props> = (props) => {
             (agent.machine && machines[agent.machine.id]) ??
             initialMachineChats;
           const chats = chatsOfAgent(state, agent.id);
-          const sideChats = sideChatsOfAgent(state, agent);
           const isSelected = selection.agentId === agent.id;
-          const isExpanded = expandedIds.includes(agent.id);
 
           return (
             <li key={agent.id}>
@@ -55,9 +43,6 @@ export const AgentList: React.FC<Props> = (props) => {
                 chats={chats}
                 openChatId={isSelected ? selection.chatId : null}
                 isSelected={isSelected}
-                hasSideChats={sideChats.length > 0}
-                isExpanded={isExpanded}
-                onToggle={() => toggle(agent.id)}
                 onOpen={() =>
                   void navigate(
                     generatePath(Routes.Chat, {
@@ -74,13 +59,6 @@ export const AgentList: React.FC<Props> = (props) => {
                   )
                 }
               />
-              {isExpanded && sideChats.length > 0 && (
-                <AgentChats
-                  agent={agent}
-                  chats={sideChats}
-                  openChatId={selection.chatId}
-                />
-              )}
             </li>
           );
         })}

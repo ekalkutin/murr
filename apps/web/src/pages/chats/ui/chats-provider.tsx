@@ -63,6 +63,7 @@ export const ChatsProvider: React.FC<Props> = (props) => {
           action: { type: 'rejection-dismissed', commandId },
         }),
       reconnect: source.reconnect,
+      openChatsKey: source.openChatsKey,
     }),
     [source],
   );

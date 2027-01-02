@@ -45,6 +45,8 @@ export type MachineListener = {
 
 /** The only way the screen gets data, so that another source can replace the mock. */
 export type ChatsSource = {
+  /** Where the device keeps open tabs. Another source must have another key. */
+  openChatsKey: string;
   loadAgents: () => Promise<ChatAgent[]>;
   /** Returns a function that disconnects. */
   connect: (machineId: string, listener: MachineListener) => () => void;

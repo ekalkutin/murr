@@ -31,7 +31,7 @@ export const AllChatsRow: React.FC<Props> = (props) => {
   return (
     <Link
       to={generatePath(Routes.Chat, { agentId: agent.id, chatId: chat.id })}
-      className='flex min-h-10 items-center gap-3 rounded-md px-2 py-1.5 text-[15px]/5 transition-colors duration-fast hover:bg-control focus-visible:-outline-offset-1'
+      className='col-span-full grid min-h-10 grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-[15px]/5 transition-colors duration-fast hover:bg-control focus-visible:-outline-offset-1'
     >
       {/* The status next to it says the same in words. */}
       <span aria-hidden className='grid w-5 shrink-0 place-items-center'>
@@ -41,16 +41,16 @@ export const AllChatsRow: React.FC<Props> = (props) => {
           <MessageCircleIcon className='size-4 text-muted-foreground' />
         )}
       </span>
-      <span className='flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-3'>
-        <span className='min-w-0 truncate md:flex-1'>{chat.title}</span>
-        <span className='truncate text-[13px] text-muted-foreground md:shrink-0'>
+      <span className='flex min-w-0 flex-col md:contents'>
+        <span className='min-w-0 truncate'>{chat.title}</span>
+        <span className='truncate text-[13px] text-muted-foreground'>
           {t(mark ? MARK_LABELS[mark] : restStatus)}
         </span>
       </span>
-      <span className='shrink-0 text-[13px] text-muted-foreground tabular-nums'>
+      <span className='text-right text-[13px] text-muted-foreground tabular-nums'>
         {formatShortTime(chat.updatedAt, locale)}
       </span>
-      <span className='flex w-20 shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground md:w-32'>
+      <span className='flex max-w-20 items-center gap-1.5 text-[13px] text-muted-foreground md:max-w-36'>
         <AgentAvatar avatar={agent.avatar} className='size-4.5 shrink-0' />
         <span className='truncate'>{agent.name}</span>
       </span>

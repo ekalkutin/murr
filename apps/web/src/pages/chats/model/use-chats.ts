@@ -14,6 +14,7 @@ export type NewCommand = ChatCommandDto extends infer Command
 
 export type Chats = {
   agents: ChatAgent[];
+  openChatsKey: string;
   machines: Record<string, MachineChats>;
   send: (machineId: string, command: NewCommand) => void;
   dismissRejection: (machineId: string, commandId: string) => void;

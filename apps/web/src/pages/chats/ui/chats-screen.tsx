@@ -8,7 +8,7 @@ import { useMessages } from '../../../shared/i18n';
 import { pageTitle } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
-import type { ChatAgent } from '../model/chats-source';
+import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';
 import type { OpenChats } from '../model/open-chats';
 import { useChats } from '../model/use-chats';
@@ -40,13 +40,20 @@ export const ChatsScreen: React.FC<Props> = (props) => {
   if (isWide && !agentId) {
     const last = agents.find(({ id }) => id === openChats.lastAgentId);
     const shown = last ?? agents[0];
-    if (shown)
+    const shownState = shown?.machine && machines[shown.machine.id];
+    const lastChatId = shown && openChats.byAgent[shown.id]?.shownId;
+    // Only the machine knows whether the last chat is still there.
+    const isKnown =
+      !lastChatId || lastChatId === shown.mainChatId || shownState?.isLoaded;
+    const isOffline =
+      shownState?.connection.status === ConnectionStatus.Offline;
+    if (shown && (isKnown || isOffline || !shown.machine))
       return (
         <Navigate
           replace
           to={generatePath(Routes.Chat, {
             agentId: shown.id,
-            chatId: openChats.byAgent[shown.id]?.shownId ?? shown.mainChatId,
+            chatId: (isKnown && lastChatId) || shown.mainChatId,
           })}
         />
       );

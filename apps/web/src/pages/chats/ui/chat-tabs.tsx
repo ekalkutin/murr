@@ -10,6 +10,7 @@ import { useMessages } from '../../../shared/i18n';
 import { chatMark } from '../model/chat-status';
 
 import { MarkBadge } from './mark-badge';
+import { TabShape } from './tab-shape';
 
 type Props = {
   agentId: string;
@@ -33,10 +34,10 @@ export const ChatTabs: React.FC<Props> = (props) => {
   }, [openChatId, tabs.length]);
 
   return (
-    <nav aria-label={t('openChats')} className='min-w-0'>
+    <nav aria-label={t('openChats')} className='-ml-1 h-full min-w-0'>
       <ul
         ref={listRef}
-        className='flex scroll-fade-x scrollbar-none gap-1 overflow-x-auto'
+        className='flex h-full scroll-fade-x scrollbar-none gap-1 overflow-x-auto px-2.25'
       >
         {tabs.map((chat) => {
           const chatId = chat?.id ?? null;
@@ -46,8 +47,9 @@ export const ChatTabs: React.FC<Props> = (props) => {
           return (
             <li
               key={chatId ?? 'new'}
-              className='group/tab relative w-35 min-w-24 shrink animate-chat-entry'
+              className='group/tab relative isolate flex w-35 min-w-24 shrink items-center'
             >
+              {chatId === openChatId && <TabShape />}
               <NavLink
                 to={
                   chatId
@@ -63,7 +65,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
                 onKeyDown={(event) => {
                   if (event.key === 'Delete') onClose(chatId);
                 }}
-                className='flex h-7 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-muted-foreground transition-colors duration-fast hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:bg-control-active aria-[current=page]:text-foreground'
+                className='flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md pr-2 pl-1.5 text-sm text-muted-foreground transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
               >
                 <span className='grid w-5 shrink-0 place-items-center group-focus-within/tab:invisible group-hover/tab:invisible'>
                   {mark ? (
@@ -78,7 +80,7 @@ export const ChatTabs: React.FC<Props> = (props) => {
                 type='button'
                 aria-label={t('closeTab', { title })}
                 onClick={() => onClose(chatId)}
-                className='absolute top-1.5 left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected'
+                className='absolute left-2 grid size-4 place-items-center rounded-full opacity-0 transition-opacity group-focus-within/tab:opacity-100 group-hover/tab:opacity-100 hover:bg-chat-selected'
               >
                 <XIcon aria-hidden className='size-3' />
               </button>

@@ -28,6 +28,10 @@ const AGENTS_DELAY_MS = 350;
 const CONNECT_DELAY_MS = 400;
 const OFFLINE_DELAY_MS = 1200;
 
+/** One per scenario: the same id means different chats in them. */
+const openChatsKey = (scenario: Scenario): string =>
+  `murr:mock-open-chats:${scenario}`;
+
 const startSession = (scenario: Scenario): MockSession => {
   const data = createScenario(scenario);
   const daemons = new Map<string, MockDaemon>();
@@ -56,6 +60,7 @@ const startSession = (scenario: Scenario): MockSession => {
   const connects = new Map<string, () => void>();
 
   const source: ChatsSource = {
+    openChatsKey: openChatsKey(scenario),
     loadAgents: () =>
       new Promise((resolve, reject) => {
         if (data.agentsLoading === 'forever') return;
@@ -146,6 +151,7 @@ const subscribe = (listener: () => void): (() => void) => {
 export const startScenario = (scenario: Scenario): MockSession => {
   session?.end();
   sessionStorage.setItem(STORAGE_KEY, scenario);
+  localStorage.removeItem(openChatsKey(scenario));
   session = startSession(scenario);
   for (const listener of listeners) listener();
   return session;

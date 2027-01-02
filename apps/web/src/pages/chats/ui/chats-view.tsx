@@ -2,7 +2,6 @@ import type React from 'react';
 import { useMatch } from 'react-router';
 
 import { Routes } from '../../../shared/config';
-import { useChats } from '../model/use-chats';
 import { useOpenChats } from '../model/use-open-chats';
 import { useSelection } from '../model/use-selection';
 
@@ -15,9 +14,8 @@ type Props = {
 
 export const ChatsView: React.FC<Props> = (props) => {
   const { headerActions } = props;
-  const { agents } = useChats();
   const selection = useSelection();
-  const { openChats, close } = useOpenChats(selection, agents);
+  const { openChats, close } = useOpenChats(selection);
   const isAllChats = useMatch(Routes.AllChats) !== null;
 
   if (isAllChats) return <AllChats headerActions={headerActions} />;

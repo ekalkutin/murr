@@ -5,7 +5,7 @@ export default {
   back: 'Назад',
   forward: 'Вперёд',
   chats: 'Чаты',
-  allChats: 'Все чаты',
+  allChats: 'Треды',
   agents: 'Агенты',
   machines: 'Машины',
   settings: 'Настройки',

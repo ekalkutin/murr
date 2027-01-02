@@ -72,6 +72,53 @@
   --chat-selected: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
+/* The tab is 28px high and stands in the middle of the header. */
+.chat-tab-shape {
+  --curve: var(--radius-md);
+
+  position: absolute;
+  z-index: -1;
+  inset: calc(50% - 14px) 0 0;
+  border: 1px solid var(--border);
+  border-block-end: 0;
+  border-radius: var(--curve) var(--curve) 0 0;
+  background: var(--background);
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset-block-end: 0;
+    width: calc(var(--curve) + 1px);
+    height: calc(var(--curve) + 1px);
+    background:
+      radial-gradient(
+        circle at var(--corner) 0,
+        transparent calc(var(--curve) - 0.2px),
+        var(--border) calc(var(--curve) + 0.2px) calc(var(--curve) + 0.8px),
+        transparent calc(var(--curve) + 1.2px)
+      ),
+      radial-gradient(
+        circle at var(--corner) 0,
+        transparent calc(var(--curve) - 0.2px),
+        var(--background) calc(var(--curve) + 0.2px)
+      );
+    content: '';
+  }
+
+  &::before {
+    --corner: 0%;
+
+    right: 100%;
+  }
+
+  &::after {
+    --corner: 100%;
+
+    left: 100%;
+  }
+}
+
 .chat-markdown {
   > * + * {
     margin-block-start: 10px;

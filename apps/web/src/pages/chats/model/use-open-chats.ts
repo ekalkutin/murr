@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { ChatAgent } from './chats-source';
 import {
   closeChat,
-  noOpenChats,
   showSelection,
+  withoutMissing,
   type OpenChats,
 } from './open-chats';
+import { readOpenChats, writeOpenChats } from './open-chats-storage';
+import { useChats } from './use-chats';
 import type { ChatSelection } from './use-selection';
 
 type Result = {
@@ -14,31 +16,35 @@ type Result = {
   close: (agent: ChatAgent, chatId: string) => OpenChats;
 };
 
-/** Follows the address and remembers the tabs of every agent. */
-export const useOpenChats = (
-  selection: ChatSelection,
-  agents: ChatAgent[],
-): Result => {
-  const [openChats, setOpenChats] = useState(noOpenChats);
+/** Follows the address and remembers the tabs of every agent on the device. */
+export const useOpenChats = (selection: ChatSelection): Result => {
+  const { agents, machines, openChatsKey } = useChats();
+  const [stored, setStored] = useState(() => readOpenChats(openChatsKey));
   const { agentId, chatId } = selection;
+  const openChats = useMemo(
+    () => withoutMissing(stored, agents, machines),
+    [stored, agents, machines],
+  );
 
   if (
-    openChats.selection.agentId !== agentId ||
-    openChats.selection.chatId !== chatId
+    stored.selection.agentId !== agentId ||
+    stored.selection.chatId !== chatId
   )
-    setOpenChats(
+    setStored(
       showSelection(
-        openChats,
+        stored,
         selection,
         agents.find(({ id }) => id === agentId),
       ),
     );
 
+  useEffect(() => writeOpenChats(openChatsKey, stored), [openChatsKey, stored]);
+
   return {
     openChats,
     close: (agent, closedId) => {
       const next = closeChat(openChats, agent, closedId);
-      setOpenChats(next);
+      setStored(next);
       return next;
     },
   };
