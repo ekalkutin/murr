@@ -3,9 +3,15 @@ import { Injectable } from '@nestjs/common';
 import { PermissionMode } from '@murr/contracts/server/agents';
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { UPDATE_MEMORY_TOOL } from '../../../memory/index.js';
+import type { OpenRuntimeSessionOptions } from '../../application/ports/index.js';
 import { AcpLauncher } from '../acp/acp-launcher.js';
 import { AdapterStore } from '../acp/adapter-store.js';
 import { CLAUDE_CODE_ADAPTER } from '../acp/adapters.js';
+import {
+  AGENT_TOOLS_SERVER,
+  agentToolsServers,
+} from '../agent-tools/agent-tools.js';
 import { Executables } from '../cli/executables.js';
 
 /**
@@ -33,15 +39,27 @@ export class ClaudeCodeLauncher extends AcpLauncher {
       [PermissionMode.Ask]: 'default',
       [PermissionMode.Auto]: 'auto',
     },
-    setup: {
+    setup: ({ folder, hasMemory }: OpenRuntimeSessionOptions) => ({
+      mcpServers: agentToolsServers({
+        memoryOf: hasMemory ? folder : undefined,
+      }),
       _meta: {
-        claudeCode: { options: { disallowedTools: SCHEDULING_TOOLS } },
+        claudeCode: {
+          options: {
+            // Иначе в режиме «спрашивать» он просил бы одобрить каждую заметку.
+            allowedTools: [`mcp__${AGENT_TOOLS_SERVER}__${UPDATE_MEMORY_TOOL}`],
+            disallowedTools: SCHEDULING_TOOLS,
+          },
+        },
       },
-    },
+    }),
   };
   protected override readonly environment = {
     // Иначе правила проекта из дополнительной папки Claude не прочитал бы.
     CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1',
+    // Своя память Claude лежит в `~/.claude`: её не видно в Web, а удаление агента
+    // её не стирает.
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     // Запрет инструментов не убирает саму команду `/loop`.
     CLAUDE_CODE_DISABLE_CRON: '1',
   };

@@ -42,17 +42,13 @@ import {
 } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
+import type { MemoryCommandDto } from './execute-memory-command.use-case.js';
+
 /** Команды, которые меняют чаты. */
 export type ChangingCommandDto = Exclude<
   ChatCommandDto,
-  {
-    command:
-      | typeof ChatCommand.Subscribe
-      | typeof ChatCommand.LoadItems
-      | typeof ChatCommand.ListMemory
-      | typeof ChatCommand.LoadMemory
-      | typeof ChatCommand.SaveMemory;
-  }
+  | MemoryCommandDto
+  | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */

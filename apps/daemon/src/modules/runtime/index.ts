@@ -18,6 +18,10 @@ export {
   WaitForRuntimeUpdateUseCase,
   WatchRuntimesUseCase,
 } from './application/use-cases/index.js';
-export { ASK_USER_COMMAND } from './infrastructure/ask-user/ask-user.js';
-export { serveAskUserTool } from './infrastructure/ask-user/ask-user-server.js';
+export {
+  AGENT_TOOLS_COMMAND,
+  ASK_USER_FLAG,
+  MEMORY_OF_FLAG,
+} from './infrastructure/agent-tools/agent-tools.js';
+export { serveAgentTools } from './infrastructure/agent-tools/agent-tools-server.js';
 export { RuntimeModule } from './runtime.module.js';

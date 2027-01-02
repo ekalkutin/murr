@@ -21,6 +21,11 @@ import { AgentSessions } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
 import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
+import {
+  ExecuteMemoryCommandUseCase,
+  isMemoryCommand,
+  type MemoryCommandDto,
+} from './execute-memory-command.use-case.js';
 import { StartChatsUseCase } from './start-chats.use-case.js';
 
 type Send = (event: ChatEventDto) => void;
@@ -39,6 +44,7 @@ export class ConnectClientUseCase {
     private readonly store: ChatStore,
     private readonly sessions: AgentSessions,
     private readonly executeCommand: ExecuteChatCommandUseCase,
+    private readonly executeMemoryCommand: ExecuteMemoryCommandUseCase,
     private readonly startChats: StartChatsUseCase,
   ) {}
 
@@ -78,6 +84,9 @@ export class ConnectClientUseCase {
         if (!isSubscribed && !isSubscribing)
           return reject(ChatsErrorCode.NotSubscribed);
 
+        if (isMemoryCommand(command))
+          return void this.executeMemoryCommand.execute(command).then(send);
+
         const rejection = this.answer(command, input, send);
         if (rejection) return reject(rejection);
 
@@ -101,7 +110,7 @@ export class ConnectClientUseCase {
   }
 
   private answer(
-    command: ChatCommandDto,
+    command: Exclude<ChatCommandDto, MemoryCommandDto>,
     input: unknown,
     send: Send,
   ): ChatsErrorCode | null {
@@ -112,10 +121,6 @@ export class ConnectClientUseCase {
           return null;
         case ChatCommand.LoadItems:
           return this.loadItems(command.id, command.data, send);
-        case ChatCommand.ListMemory:
-        case ChatCommand.LoadMemory:
-        case ChatCommand.SaveMemory:
-          return ChatsErrorCode.InvalidCommand;
         default:
           return this.executeCommand.execute(command, input);
       }

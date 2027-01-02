@@ -11,6 +11,8 @@ export type OpenRuntimeSessionOptions = Readonly<{
   permissionMode: PermissionMode;
   /** Дополняют системный промпт runtime. */
   instructions?: string;
+  /** Даёт инструмент, который меняет память в `folder`. */
+  hasMemory?: boolean;
   /** Продолжает эту сессию вместо новой. */
   sessionId?: string;
   /** Сразу завершает процессы, даже если сессия ещё открывается. */

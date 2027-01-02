@@ -6,10 +6,12 @@ import { murrHome } from '../../../shared/murr-home.js';
 import { AgentFolders } from '../../agents/index.js';
 import {
   AgentFolder,
+  AgentMemory,
   AgentRuntime,
   ChatStorage,
 } from '../application/ports/index.js';
 
+import { AgentMemoryImpl } from './adapters/agent-memory.impl.js';
 import { AgentRuntimeImpl } from './adapters/agent-runtime.impl.js';
 import { ChatStorageImpl } from './adapters/chat-storage.impl.js';
 import { LocalClients } from './local-socket/local-clients.js';
@@ -22,6 +24,7 @@ export const INFRASTRUCTURE_PROVIDERS: Provider[] = [
     useFactory: () => new ChatStorageImpl(join(murrHome(), 'chats.db')),
   },
   { provide: AgentRuntime, useClass: AgentRuntimeImpl },
+  { provide: AgentMemory, useClass: AgentMemoryImpl },
   { provide: AgentFolder, useExisting: AgentFolders },
   LocalClients,
 ];

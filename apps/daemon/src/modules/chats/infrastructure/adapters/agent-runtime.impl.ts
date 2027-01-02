@@ -8,6 +8,12 @@ import type { MachineAgentDto } from '@murr/contracts/server/machines';
 import { containsPath } from '../../../../shared/contains-path.js';
 import { AgentFolders, KnownAgents } from '../../../agents/index.js';
 import {
+  describeMemory,
+  MEMORY_INSTRUCTIONS,
+  MemoryException,
+  MemoryFolder,
+} from '../../../memory/index.js';
+import {
   OpenRuntimeSessionUseCase,
   RuntimeSessionNotFoundException,
   RuntimeUpdatingException,
@@ -58,6 +64,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
       options,
     );
 
+    const memory = new MemoryFolder(folder);
     return new AgentSessionImpl(session, {
       introduction: describeFolders(folder, available, missing),
       runtimeKind: agent.runtimeKind,
@@ -66,6 +73,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
       instructionsHash: options.sessionId
         ? options.instructionsHash
         : hashOf(instructions),
+      memory: () => this.readMemory(memory, agent.name),
+      memoryHash: options.sessionId ? options.memoryHash : null,
       permissionModes: this.agents.permissionModeOf(agentId),
       hasNewSettings: () => {
         const current = this.agents.find(agentId);
@@ -108,6 +117,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
         additionalFolders,
         permissionMode,
         instructions,
+        hasMemory: true,
         sessionId: sessionId ?? undefined,
         signal,
       });
@@ -117,6 +127,20 @@ export class AgentRuntimeImpl extends AgentRuntime {
       if (error instanceof RuntimeUpdatingException)
         throw new RuntimeUpdating(error.message, { cause: error });
       throw error;
+    }
+  }
+
+  /** Без памяти агент работать может, поэтому сообщение всё равно уходит. */
+  private readMemory(
+    memory: MemoryFolder,
+    name: string,
+  ): string | null | undefined {
+    try {
+      return describeMemory(memory.readMain());
+    } catch (error) {
+      const reason = error instanceof MemoryException ? error.message : error;
+      this.logger.warn(`${name} works without its memory: ${reason}`);
+      return undefined;
     }
   }
 
@@ -141,7 +165,9 @@ const isFolder = async (path: string): Promise<boolean> => {
 };
 
 const instructionsFor = ({ name, instructions }: MachineAgentDto): string =>
-  [introductionOf(name), instructions].filter(Boolean).join('\n\n');
+  [introductionOf(name), MEMORY_INSTRUCTIONS, instructions]
+    .filter(Boolean)
+    .join('\n\n');
 
 const introductionOf = (name: string): string =>
   `You are ${name}, an agent of Murr. You talk to one person, who reads only your replies.
