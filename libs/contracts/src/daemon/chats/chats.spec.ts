@@ -5,7 +5,13 @@ import {
   chatEventSchema,
   ChatItemKind,
   ChatsLimits,
+  memoryFileSchema,
+  MemoryLimits,
+  memorySizeOf,
   protocolVersionSchema,
+  skillFilePathSchema,
+  skillNameSchema,
+  skillSourceSchema,
 } from './index.ts';
 
 const id = '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11';
@@ -103,6 +109,12 @@ describe('commands', () => {
     ['answer-questions', { formId: id, answers }],
     ['answer-questions', { formId: id, answers: null }],
     ['mark-read', { chatId: id, position: 2 }],
+    ['list-memory', { agentId: id }],
+    ['load-memory', { agentId: id, file: 'MEMORY.md' }],
+    [
+      'save-memory',
+      { agentId: id, file: 'build-notes.md', text: '', baseHash: null },
+    ],
   ])('accepts %s', (command, data) => {
     expect(chatCommandSchema.parse({ id, command, data })).toEqual({
       id,
@@ -156,6 +168,29 @@ describe('commands', () => {
     expect(chatCommandSchema.safeParse(command).success).toBe(false);
   });
 
+  it.each(['archive-chat', 'restore-chat'])('accepts %s', (command) => {
+    const archive = { id, command, data: { chatId: id } };
+
+    expect(chatCommandSchema.parse(archive)).toEqual(archive);
+  });
+
+  it.each([
+    'memory.md',
+    'Notes.md',
+    'notes.txt',
+    '../notes.md',
+    'a/b.md',
+    '.notes.md',
+    `${'a'.repeat(MemoryLimits.fileNameMaxLength)}.md`,
+  ])('does not take %s for a file of the memory', (file) => {
+    expect(memoryFileSchema.safeParse(file).success).toBe(false);
+  });
+
+  it('counts the size of the memory in bytes', () => {
+    const text = 'a é я € 😺';
+    expect(memorySizeOf(text)).toBe(16);
+  });
+
   it('reads the version of a client with another subscription', () => {
     const subscribe = {
       id,
@@ -192,10 +227,20 @@ describe('events', () => {
       },
     ],
     ['chat-changed', { seq: 1, chat }],
+    ['chat-changed', { seq: 1, chat: { ...chat, archivedAt: date } }],
     ['chat-deleted', { seq: 1, chatId: id }],
     ['run-changed', { seq: 1, run }],
     ['item-changed', { seq: 1, item: action }],
     ['message-chunk', { chatId: id, messageId: id, offset: 4, text: 'ing' }],
+    [
+      'memory-listed',
+      {
+        commandId: id,
+        files: [{ file: 'MEMORY.md', sizeBytes: 12, updatedAt: date }],
+      },
+    ],
+    ['memory-loaded', { commandId: id, text: '', hash: null }],
+    ['memory-saved', { commandId: id, hash: 'abc' }],
   ])('accepts %s', (event, data) => {
     expect(chatEventSchema.parse({ event, data })).toEqual({ event, data });
   });
@@ -275,5 +320,58 @@ describe('events', () => {
     expect(parseRun({ status: 'interrupted' })).toBe(true);
     expect(parseRun({ status: 'failed' })).toBe(false);
     expect(parseRun({ status: 'failed', failureReason: null })).toBe(true);
+  });
+});
+
+describe('skills', () => {
+  it.each(['SKILL.md', 'scripts/run me.py', 'docs/описание.md'])(
+    'takes the file %s',
+    (path) => expect(skillFilePathSchema.safeParse(path).success).toBe(true),
+  );
+
+  it.each([
+    '',
+    '/etc/passwd',
+    '../SKILL.md',
+    'a/../b',
+    'a//b',
+    './a',
+    'a/',
+    'a\\b',
+    'C:/a',
+    'a\nb',
+    'a\u202Egpj.sh',
+    'a./b',
+    'a ',
+  ])('refuses the file %j', (path) => {
+    expect(skillFilePathSchema.safeParse(path).success).toBe(false);
+  });
+
+  it.each(['..', 'PDF', 'a/b', '-a', 'a--b', '.claude', 'a'.repeat(65)])(
+    'refuses the name %s',
+    (name) => expect(skillNameSchema.safeParse(name).success).toBe(false),
+  );
+
+  it('takes only a whole commit of a repository on GitHub', () => {
+    const source = {
+      owner: 'anthropics',
+      repo: 'skills',
+      commit: 'a'.repeat(40),
+      path: '.claude/skills/pdf',
+    };
+    const isValid = (changed: object) =>
+      skillSourceSchema.safeParse({ ...source, ...changed }).success;
+
+    expect(isValid({})).toBe(true);
+    expect(isValid({ path: '' })).toBe(true);
+    for (const wrong of [
+      { commit: 'main' },
+      { commit: 'a'.repeat(7) },
+      { owner: 'evil.com/x' },
+      { repo: '..' },
+      { repo: 'a/b' },
+      { path: '../x' },
+    ])
+      expect(isValid(wrong)).toBe(false);
   });
 });

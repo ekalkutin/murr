@@ -87,6 +87,7 @@ export const toChat = (row: Row, state: ChatState): ChatDto => ({
   readPosition: Number(row.read_position),
   createdAt: String(row.created_at),
   updatedAt: String(row.updated_at),
+  ...(row.archived_at !== null && { archivedAt: String(row.archived_at) }),
 });
 
 export const toItem = (row: Row): ChatItemDto => {

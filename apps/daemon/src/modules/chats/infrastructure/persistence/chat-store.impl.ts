@@ -231,6 +231,25 @@ export class ChatStoreImpl extends ChatStore {
     this.touch(Entity.Chat, chatId, chatId);
   }
 
+  public archiveChat(chatId: string): void {
+    const archived = this.get(
+      `UPDATE chat SET archived_at = ? WHERE id = ? AND archived_at IS NULL
+       RETURNING id`,
+      now(),
+      chatId,
+    );
+    if (archived) this.touch(Entity.Chat, chatId, chatId);
+  }
+
+  public restoreChat(chatId: string): void {
+    const restored = this.get(
+      `UPDATE chat SET archived_at = NULL
+       WHERE id = ? AND archived_at IS NOT NULL RETURNING id`,
+      chatId,
+    );
+    if (restored) this.touch(Entity.Chat, chatId, chatId);
+  }
+
   public isChatIdUsed(id: string): boolean {
     return !!this.get(
       `SELECT 1 FROM change WHERE entity_id = ?
@@ -506,7 +525,7 @@ export class ChatStoreImpl extends ChatStore {
 
   public findRuntimeSession(chatId: string): SavedSession | null {
     const row = this.get(
-      `SELECT runtime_session_id, instructions_hash FROM chat
+      `SELECT runtime_session_id, instructions_hash, memory_hash FROM chat
        WHERE id = ? AND is_deleted = 0 AND runtime_session_id IS NOT NULL`,
       chatId,
     );
@@ -514,19 +533,21 @@ export class ChatStoreImpl extends ChatStore {
       ? {
           id: String(row.runtime_session_id),
           instructionsHash: row.instructions_hash as string | null,
+          memoryHash: row.memory_hash as string | null,
         }
       : null;
   }
 
   public saveRuntimeSession(
     chatId: string,
-    { id, instructionsHash }: SavedSession,
+    { id, instructionsHash, memoryHash }: SavedSession,
   ): void {
     this.run(
       `UPDATE chat SET runtime_session_id = ?, instructions_hash = ?,
-         needs_digest = 0 WHERE id = ?`,
+         memory_hash = ?, needs_digest = 0 WHERE id = ?`,
       id,
       instructionsHash,
+      memoryHash,
       chatId,
     );
   }
@@ -648,7 +669,9 @@ export class ChatStoreImpl extends ChatStore {
     }
   }
 
+  /** Место занимает только новое, а с ним чату в архиве не место. */
   private takePosition(chatId: string): number {
+    this.restoreChat(chatId);
     const row = this.get(
       `UPDATE chat SET next_position = next_position + 1 WHERE id = ?
        RETURNING next_position - 1 AS position`,

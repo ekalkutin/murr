@@ -20,6 +20,11 @@ import {
 import { AgentSessions } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
+import {
+  ExecuteAgentFilesCommandUseCase,
+  isAgentFilesCommand,
+  type AgentFilesCommandDto,
+} from './execute-agent-files-command.use-case.js';
 import { ExecuteChatCommandUseCase } from './execute-chat-command.use-case.js';
 import { StartChatsUseCase } from './start-chats.use-case.js';
 
@@ -39,6 +44,7 @@ export class ConnectClientUseCase {
     private readonly store: ChatStore,
     private readonly sessions: AgentSessions,
     private readonly executeCommand: ExecuteChatCommandUseCase,
+    private readonly executeAgentFilesCommand: ExecuteAgentFilesCommandUseCase,
     private readonly startChats: StartChatsUseCase,
   ) {}
 
@@ -78,6 +84,9 @@ export class ConnectClientUseCase {
         if (!isSubscribed && !isSubscribing)
           return reject(ChatsErrorCode.NotSubscribed);
 
+        if (isAgentFilesCommand(command))
+          return void this.executeAgentFilesCommand.execute(command).then(send);
+
         const rejection = this.answer(command, input, send);
         if (rejection) return reject(rejection);
 
@@ -101,7 +110,7 @@ export class ConnectClientUseCase {
   }
 
   private answer(
-    command: ChatCommandDto,
+    command: Exclude<ChatCommandDto, AgentFilesCommandDto>,
     input: unknown,
     send: Send,
   ): ChatsErrorCode | null {

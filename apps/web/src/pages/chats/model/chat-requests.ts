@@ -11,6 +11,8 @@ const SHOWN_APART: ReadonlySet<ChatCommand> = new Set([
   ChatCommand.ContinueRun,
   ChatCommand.AnswerApproval,
   ChatCommand.AnswerQuestions,
+  ChatCommand.ArchiveChat,
+  ChatCommand.RestoreChat,
 ]);
 
 export const rejectedActions = (
@@ -42,6 +44,9 @@ export const rejectionText = (code: ChatsErrorCode) => {
   switch (code) {
     case ChatsErrorCode.StorageFailed:
       return 'errorStorage';
+    case ChatsErrorCode.InvalidCommand:
+      return 'errorOutdated';
+    case ChatsErrorCode.ChatNotArchivable:
     case ChatsErrorCode.MessageDeliveryChanged:
     case ChatsErrorCode.RunNotContinuable:
     case ChatsErrorCode.RunNeedsResend:

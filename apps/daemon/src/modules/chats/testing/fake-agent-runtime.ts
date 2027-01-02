@@ -21,6 +21,7 @@ export class FakeAgentSession extends AgentSession {
   public lastActiveAt = 0;
   public isOutdated = false;
   public instructionsHash: string | null = null;
+  public memoryHash: string | null = null;
   public isStopped = false;
   public isClosed = false;
 
@@ -81,6 +82,7 @@ export class FakeAgentRuntime extends AgentRuntime {
       options.sessionId ?? `native-${this.sessions.length + 1}`,
     );
     session.instructionsHash = options.instructionsHash;
+    session.memoryHash = options.memoryHash;
     if (this.openWith) return this.openWith(session);
     this.sessions.push(session);
     return session;

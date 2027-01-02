@@ -41,6 +41,7 @@ export class MockChat {
   readonly runs: RunDto[] = [];
   readonly items: ChatItemDto[] = [];
   readPosition = 0;
+  archivedAt?: string;
 
   #nextPosition = 0;
   #seedTime: number | null;
@@ -74,6 +75,7 @@ export class MockChat {
   }
 
   startRun(): RunDto {
+    this.restore();
     const startedAt = this.#now();
     const run: RunDto = {
       id: crypto.randomUUID(),
@@ -183,6 +185,14 @@ export class MockChat {
     return item;
   }
 
+  archive(): void {
+    this.archivedAt ??= this.#now();
+  }
+
+  restore(): void {
+    this.archivedAt = undefined;
+  }
+
   markRead(position = Infinity): void {
     const latest = this.#latestAgentMessagePosition();
     this.readPosition = Math.max(this.readPosition, Math.min(position, latest));
@@ -213,6 +223,7 @@ export class MockChat {
       needsAnswerPosition: this.pending[0]?.position ?? null,
       createdAt: this.#createdAt,
       updatedAt: this.#updatedAt,
+      archivedAt: this.archivedAt,
     };
   }
 

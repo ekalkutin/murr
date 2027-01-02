@@ -8,12 +8,19 @@ import type { MachineAgentDto } from '@murr/contracts/server/machines';
 import { containsPath } from '../../../../shared/contains-path.js';
 import { AgentFolders, KnownAgents } from '../../../agents/index.js';
 import {
+  describeMemory,
+  MEMORY_INSTRUCTIONS,
+  MemoryException,
+  MemoryFolder,
+} from '../../../memory/index.js';
+import {
   OpenRuntimeSessionUseCase,
   RuntimeSessionNotFoundException,
   RuntimeUpdatingException,
   WaitForRuntimeUpdateUseCase,
   type RuntimeSession,
 } from '../../../runtime/index.js';
+import { SkillException, SkillsFolder } from '../../../skills/index.js';
 import { AgentNotHere } from '../../application/exceptions/index.js';
 import {
   AgentRuntime,
@@ -50,6 +57,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
     const folder = await this.folders.provide(agentId);
     const { available, missing } = await this.checkFolders(agent);
     const instructions = instructionsFor(agent);
+    const skills = new SkillsFolder(folder);
+    const skillsVersion = this.versionOf(skills, agent.name);
     const session = await this.openSession(
       agent,
       instructions,
@@ -58,6 +67,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
       options,
     );
 
+    const memory = new MemoryFolder(folder);
     return new AgentSessionImpl(session, {
       introduction: describeFolders(folder, available, missing),
       runtimeKind: agent.runtimeKind,
@@ -66,11 +76,15 @@ export class AgentRuntimeImpl extends AgentRuntime {
       instructionsHash: options.sessionId
         ? options.instructionsHash
         : hashOf(instructions),
+      memory: () => this.readMemory(memory, agent.name),
+      memoryHash: options.sessionId ? options.memoryHash : null,
       permissionModes: this.agents.permissionModeOf(agentId),
       hasNewSettings: () => {
         const current = this.agents.find(agentId);
         return (
-          !current || !isDeepStrictEqual(toSettings(current), toSettings(agent))
+          !current ||
+          !isDeepStrictEqual(toSettings(current), toSettings(agent)) ||
+          this.versionOf(skills, agent.name) !== skillsVersion
         );
       },
       hasLostFolder: () => {
@@ -108,6 +122,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
         additionalFolders,
         permissionMode,
         instructions,
+        hasMemory: true,
         sessionId: sessionId ?? undefined,
         signal,
       });
@@ -117,6 +132,31 @@ export class AgentRuntimeImpl extends AgentRuntime {
       if (error instanceof RuntimeUpdatingException)
         throw new RuntimeUpdating(error.message, { cause: error });
       throw error;
+    }
+  }
+
+  /** Без памяти агент работать может, поэтому сообщение всё равно уходит. */
+  private readMemory(
+    memory: MemoryFolder,
+    name: string,
+  ): string | null | undefined {
+    try {
+      return describeMemory(memory.readMain());
+    } catch (error) {
+      const reason = error instanceof MemoryException ? error.message : error;
+      this.logger.warn(`${name} works without its memory: ${reason}`);
+      return undefined;
+    }
+  }
+
+  /** Новые skills Claude и Codex находят, только когда открывают сессию. */
+  private versionOf(skills: SkillsFolder, name: string): string | null {
+    try {
+      return skills.version();
+    } catch (error) {
+      const reason = error instanceof SkillException ? error.message : error;
+      this.logger.warn(`Could not read the skills of ${name}: ${reason}`);
+      return null;
     }
   }
 
@@ -141,7 +181,9 @@ const isFolder = async (path: string): Promise<boolean> => {
 };
 
 const instructionsFor = ({ name, instructions }: MachineAgentDto): string =>
-  [introductionOf(name), instructions].filter(Boolean).join('\n\n');
+  [introductionOf(name), MEMORY_INSTRUCTIONS, instructions]
+    .filter(Boolean)
+    .join('\n\n');
 
 const introductionOf = (name: string): string =>
   `You are ${name}, an agent of Murr. You talk to one person, who reads only your replies.

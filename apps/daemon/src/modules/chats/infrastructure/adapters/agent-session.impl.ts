@@ -10,6 +10,7 @@ import {
 import { PermissionMode } from '@murr/contracts/server/agents';
 import type { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { describeErasedMemory } from '../../../memory/index.js';
 import {
   RunResult,
   RuntimeSessionEventType,
@@ -33,6 +34,10 @@ type Options = Readonly<{
   instructions: () => string;
   /** Тех инструкций, которые сессия уже получила. */
   instructionsHash: string | null;
+  /** Нынешняя память агента: `null`, если её нет, `undefined`, если не прочитать. */
+  memory: () => string | null | undefined;
+  /** Той памяти, которую сессия уже получила. */
+  memoryHash: string | null;
   /** Режим, в котором сессию открыли. */
   permissionMode: PermissionMode;
   /** Нынешний режим и все следующие. */
@@ -56,6 +61,7 @@ export class AgentSessionImpl extends AgentSession {
   private modeChanged: Promise<void> = Promise.resolve();
   private introduction: string | null;
   private knownInstructionsHash: string | null;
+  private knownMemoryHash: string | null;
   private isRunning = false;
   private hasBackgroundWork = false;
   private changedAt = Date.now();
@@ -67,6 +73,7 @@ export class AgentSessionImpl extends AgentSession {
     super();
     this.introduction = options.introduction;
     this.knownInstructionsHash = options.instructionsHash;
+    this.knownMemoryHash = options.memoryHash;
     this.permissionMode = options.permissionMode;
     session.events.subscribe({
       next: (event) => {
@@ -94,6 +101,10 @@ export class AgentSessionImpl extends AgentSession {
 
   public override get instructionsHash(): string | null {
     return this.knownInstructionsHash;
+  }
+
+  public override get memoryHash(): string | null {
+    return this.knownMemoryHash;
   }
 
   public override get runtimeKind(): RuntimeKind {
@@ -139,17 +150,27 @@ export class AgentSessionImpl extends AgentSession {
         ? null
         : describeInstructions(instructions);
 
-    const { introduction, knownInstructionsHash } = this;
+    const memory = this.options.memory();
+    const memoryHash =
+      memory === undefined ? this.knownMemoryHash : memory && hashOf(memory);
+    const memoryUpdate =
+      memoryHash === this.knownMemoryHash
+        ? null
+        : (memory ?? describeErasedMemory());
+
+    const { introduction, knownInstructionsHash, knownMemoryHash } = this;
     // До отправки: пока она идёт, историю могут сжать, и сообщать придётся снова.
     this.introduction = null;
     this.knownInstructionsHash = currentHash;
+    this.knownMemoryHash = memoryHash;
     try {
       await this.session.send(
-        [introduction, update, text].filter(Boolean).join('\n\n'),
+        [introduction, update, memoryUpdate, text].filter(Boolean).join('\n\n'),
       );
     } catch (error) {
       this.introduction = introduction;
       this.knownInstructionsHash = knownInstructionsHash;
+      this.knownMemoryHash = knownMemoryHash;
       throw error;
     }
   }
@@ -214,6 +235,7 @@ export class AgentSessionImpl extends AgentSession {
       case RuntimeSessionEventType.HistoryCompacted:
         this.introduction = this.options.introduction;
         this.knownInstructionsHash = null;
+        this.knownMemoryHash = null;
         break;
       default:
         return;

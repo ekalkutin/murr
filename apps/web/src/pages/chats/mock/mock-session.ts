@@ -52,7 +52,12 @@ const startSession = (scenario: Scenario): MockSession => {
       machine.id,
       new MockDaemon(
         data.chats.filter(({ agentId }) => agentIds.has(agentId)),
-        { replies, rejectsMessages: data.rejectsMessages },
+        {
+          replies,
+          rejectsMessages: data.rejectsMessages,
+          memory: data.memory,
+          skills: data.skills,
+        },
       ),
     );
   }

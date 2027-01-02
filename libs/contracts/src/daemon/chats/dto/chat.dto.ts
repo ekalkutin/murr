@@ -51,5 +51,7 @@ export const chatSchema = z.object({
    * items and reading do not change it.
    */
   updatedAt: z.iso.datetime(),
+  /** Missing while the chat is not in the archive. */
+  archivedAt: z.iso.datetime().optional(),
 });
 export type ChatDto = z.infer<typeof chatSchema>;

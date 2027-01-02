@@ -381,6 +381,7 @@ export class ChatSession {
         agentId,
         sessionId: known?.id ?? null,
         instructionsHash: known?.instructionsHash ?? null,
+        memoryHash: known?.memoryHash ?? null,
         signal: this.forcedEnd.signal,
       });
     const known = store.findRuntimeSession(chatId);

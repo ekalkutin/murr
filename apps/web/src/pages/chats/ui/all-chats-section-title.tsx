@@ -8,6 +8,7 @@ const TITLES = {
   [ChatSection.Working]: 'sectionWorking',
   [ChatSection.Waiting]: 'sectionWaiting',
   [ChatSection.Rest]: 'sectionRest',
+  [ChatSection.Archived]: 'sectionArchived',
 } as const;
 
 type Props = {

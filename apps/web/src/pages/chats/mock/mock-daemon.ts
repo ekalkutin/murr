@@ -25,6 +25,8 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { MockChat } from './mock-chat';
+import type { MockMemory } from './mock-memory';
+import type { MockSkills } from './mock-skills';
 
 export type WorkStep =
   | { kind: 'think'; ms: number }
@@ -46,12 +48,17 @@ export type Replies = {
 type Options = {
   replies: Replies;
   rejectsMessages?: boolean;
+  /** Missing in a Murr that is too old for it. */
+  memory?: MockMemory;
+  /** Missing in a Murr that is too old for it. */
+  skills?: MockSkills;
 };
 
 const PAGE_SIZE = 20;
 const TITLE_LENGTH = 60;
 const ACCEPT_DELAY_MS = 120;
 const WORD_MS = 45;
+const FIND_SKILLS_MS = 1500;
 
 class Rejection extends Error {
   readonly code: ChatsErrorCode;
@@ -161,6 +168,95 @@ export class MockDaemon {
         chat.markRead(command.data.position);
         return this.#emitChat(chat);
       }
+      case ChatCommand.ArchiveChat: {
+        const chat = this.#chat(command.data.chatId);
+        if (chat.isActive || chat.pending.length)
+          throw new Rejection(ChatsErrorCode.ChatNotArchivable);
+        chat.archive();
+        return this.#emitChat(chat);
+      }
+      case ChatCommand.RestoreChat: {
+        const chat = this.#chat(command.data.chatId);
+        chat.restore();
+        return this.#emitChat(chat);
+      }
+      case ChatCommand.ListMemory:
+        return this.#emit({
+          event: ChatEvent.MemoryListed,
+          data: {
+            commandId: command.id,
+            files: this.#memory().list(command.data.agentId),
+          },
+        });
+      case ChatCommand.LoadMemory: {
+        const { agentId, file } = command.data;
+        return this.#emit({
+          event: ChatEvent.MemoryLoaded,
+          data: {
+            commandId: command.id,
+            ...this.#memory().load(agentId, file),
+          },
+        });
+      }
+      case ChatCommand.SaveMemory: {
+        const hash = this.#memory().save(command.data);
+        if (hash === undefined)
+          throw new Rejection(ChatsErrorCode.MemoryChanged);
+        return this.#emit({
+          event: ChatEvent.MemorySaved,
+          data: { commandId: command.id, hash },
+        });
+      }
+      case ChatCommand.ListSkills:
+        return this.#emit({
+          event: ChatEvent.SkillsListed,
+          data: {
+            commandId: command.id,
+            skills: this.#skills().list(command.data.agentId),
+          },
+        });
+      case ChatCommand.FindSkills: {
+        const skills = this.#checked(this.#skills().find(command.data.link));
+        setTimeout(
+          () =>
+            this.#emit({
+              event: ChatEvent.SkillsFound,
+              data: { commandId: command.id, skills },
+            }),
+          FIND_SKILLS_MS,
+        );
+        return;
+      }
+      case ChatCommand.PreviewSkill:
+        return this.#emit({
+          event: ChatEvent.SkillPreviewed,
+          data: {
+            commandId: command.id,
+            skill: this.#checked(this.#skills().preview(command.data.source)),
+          },
+        });
+      case ChatCommand.LoadSkillFile:
+        return this.#emit({
+          event: ChatEvent.SkillFileLoaded,
+          data: {
+            commandId: command.id,
+            text: this.#skills().load(command.data),
+          },
+        });
+      case ChatCommand.InstallSkill:
+        return this.#emit({
+          event: ChatEvent.SkillInstalled,
+          data: {
+            commandId: command.id,
+            skill: this.#checked(this.#skills().install(command.data)),
+          },
+        });
+      case ChatCommand.RemoveSkill:
+        this.#skills().remove(command.data);
+        return this.#emit({
+          event: ChatEvent.SkillRemoved,
+          data: { commandId: command.id },
+        });
     }
   }
 
@@ -446,6 +542,24 @@ export class MockDaemon {
     chat.setRunStatus(RunStatus.Waiting);
     this.#emitRun(chat);
     this.#emitChat(chat);
+  }
+
+  #memory(): MockMemory {
+    const { memory } = this.#options;
+    if (!memory) throw new Rejection(ChatsErrorCode.InvalidCommand);
+    return memory;
+  }
+
+  #skills(): MockSkills {
+    const { skills } = this.#options;
+    if (!skills) throw new Rejection(ChatsErrorCode.InvalidCommand);
+    return skills;
+  }
+
+  #checked<Result>(result: Result | ChatsErrorCode): Result {
+    if (typeof result === 'string')
+      throw new Rejection(result as ChatsErrorCode);
+    return result as Result;
   }
 
   #checkMessages(): void {

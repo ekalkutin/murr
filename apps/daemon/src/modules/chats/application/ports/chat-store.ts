@@ -61,7 +61,10 @@ export type CommandAnswer = Readonly<{
   rejection: ChatsErrorCode | null;
 }>;
 
-export type SavedSession = Pick<AgentSession, 'id' | 'instructionsHash'>;
+export type SavedSession = Pick<
+  AgentSession,
+  'id' | 'instructionsHash' | 'memoryHash'
+>;
 
 /** Менять данные можно только внутри `write()`. */
 export abstract class ChatStore {
@@ -85,6 +88,9 @@ export abstract class ChatStore {
   /** Чату сразу нужен run, без него чата не бывает. */
   public abstract addChat(chat: NewChat): void;
   public abstract saveReadPosition(chatId: string, position: number): void;
+  public abstract archiveChat(chatId: string): void;
+  /** Новый run и новая запись возвращают чат из архива и без этого. */
+  public abstract restoreChat(chatId: string): void;
   /** Был ли такой чат, в том числе удалённый. */
   public abstract isChatIdUsed(id: string): boolean;
 

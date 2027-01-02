@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
 import { MessageDelivery } from './dto/chat-item.dto.ts';
+import { memoryFileSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { questionAnswersSchema } from './dto/question-form.dto.ts';
+import {
+  skillFilePathSchema,
+  SkillLimits,
+  skillNameSchema,
+  skillSourceSchema,
+} from './dto/skill.dto.ts';
 import { ChatsLimits } from './validation.ts';
 
 export const ChatCommand = {
@@ -45,6 +52,54 @@ export const ChatCommand = {
    * later messages stay unread.
    */
   MarkRead: 'mark-read',
+  /**
+   * Takes a chat out of the way, nothing is deleted. Rejected for the main chat
+   * and while the agent works in the chat or waits for an answer. Accepted for an
+   * archived chat too.
+   */
+  ArchiveChat: 'archive-chat',
+  /**
+   * Accepted for a chat that is not archived too. Anything new in an archived chat
+   * restores it without this command: a message, a continued run, late work of the
+   * agent.
+   */
+  RestoreChat: 'restore-chat',
+  /**
+   * The memory of an agent is files on its machine. These commands work also
+   * before the first chat with the agent, and what they carry is not saved with
+   * the chats. `list-memory` is answered with `memory-listed`.
+   */
+  ListMemory: 'list-memory',
+  /** Answered with `memory-loaded`, also if there is no such file yet. */
+  LoadMemory: 'load-memory',
+  /**
+   * Replaces the whole file, an empty text deletes it. Answered with
+   * `memory-saved`. Rejected with `MEMORY_CHANGED` if the file is not what the
+   * user started from, unless it already has this text: so the same command can
+   * be sent again.
+   */
+  SaveMemory: 'save-memory',
+  /**
+   * Only the skills added here, not those of the user and of projects. Nothing
+   * about skills is saved with the chats. Answered with `skills-listed`.
+   */
+  ListSkills: 'list-skills',
+  /**
+   * The machine downloads the repository without the login of the user. Answered
+   * with `skills-found`, which has at least one skill.
+   */
+  FindSkills: 'find-skills',
+  /** What the user has to see before `install-skill`. Answered with `skill-previewed`. */
+  PreviewSkill: 'preview-skill',
+  /** Answered with `skill-file-loaded`. */
+  LoadSkillFile: 'load-skill-file',
+  /**
+   * Works from the next message in every chat of the agent. Answered with
+   * `skill-installed`, also if the agent already has this skill from this commit.
+   */
+  InstallSkill: 'install-skill',
+  /** Answered with `skill-removed`, also if there is no such skill. */
+  RemoveSkill: 'remove-skill',
 } as const;
 export type ChatCommand = (typeof ChatCommand)[keyof typeof ChatCommand];
 
@@ -142,6 +197,62 @@ export const markReadSchema = z.object({
 });
 export type MarkReadDto = z.infer<typeof markReadSchema>;
 
+export const archiveChatSchema = z.object({ chatId: z.uuid() });
+export type ArchiveChatDto = z.infer<typeof archiveChatSchema>;
+
+export const restoreChatSchema = z.object({ chatId: z.uuid() });
+export type RestoreChatDto = z.infer<typeof restoreChatSchema>;
+
+export const listMemorySchema = z.object({ agentId: z.uuid() });
+export type ListMemoryDto = z.infer<typeof listMemorySchema>;
+
+export const loadMemorySchema = z.object({
+  agentId: z.uuid(),
+  file: memoryFileSchema,
+});
+export type LoadMemoryDto = z.infer<typeof loadMemorySchema>;
+
+export const saveMemorySchema = z.object({
+  agentId: z.uuid(),
+  file: memoryFileSchema,
+  text: z.string().max(ChatsLimits.memoryMaxLength),
+  /** From the `memory-loaded` or `memory-saved` the user started from. */
+  baseHash: memoryHashSchema,
+});
+export type SaveMemoryDto = z.infer<typeof saveMemorySchema>;
+
+export const listSkillsSchema = z.object({ agentId: z.uuid() });
+
+export const findSkillsSchema = z.object({
+  /**
+   * To a repository, or to a folder or `SKILL.md` on a branch or tag. Not to a
+   * commit: GitHub also shows commits of forks there, as if they were from the
+   * repository itself.
+   */
+  link: z.string().max(SkillLimits.linkMaxLength),
+});
+
+export const previewSkillSchema = z.object({ source: skillSourceSchema });
+
+export const loadSkillFileSchema = z.object({
+  source: skillSourceSchema,
+  file: skillFilePathSchema,
+});
+export type LoadSkillFileDto = z.infer<typeof loadSkillFileSchema>;
+
+export const installSkillSchema = z.object({
+  agentId: z.uuid(),
+  /** From the preview the user has seen. */
+  source: skillSourceSchema,
+});
+export type InstallSkillDto = z.infer<typeof installSkillSchema>;
+
+export const removeSkillSchema = z.object({
+  agentId: z.uuid(),
+  name: skillNameSchema,
+});
+export type RemoveSkillDto = z.infer<typeof removeSkillSchema>;
+
 /**
  * Commands that change something run once, even if sent again with the same `id`.
  * The same `id` with other data is rejected with `ID_TAKEN`.
@@ -199,6 +310,50 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.MarkRead),
     data: markReadSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ArchiveChat),
+    data: archiveChatSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RestoreChat),
+    data: restoreChatSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ListMemory),
+    data: listMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.LoadMemory),
+    data: loadMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.SaveMemory),
+    data: saveMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ListSkills),
+    data: listSkillsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.FindSkills),
+    data: findSkillsSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.PreviewSkill),
+    data: previewSkillSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.LoadSkillFile),
+    data: loadSkillFileSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.InstallSkill),
+    data: installSkillSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RemoveSkill),
+    data: removeSkillSchema,
   }),
 ]);
 export type ChatCommandDto = z.infer<typeof chatCommandSchema>;

@@ -1,4 +1,5 @@
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 
 import {
   ChatCommand,
@@ -12,6 +13,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { openChats, type OpenChats } from '../application/open-chats.js';
+import type { AgentMemory, AgentSkills } from '../application/ports/index.js';
 import type { ConnectClientUseCase } from '../application/use-cases/index.js';
 import { ChatStoreImpl } from '../infrastructure/persistence/chat-store.impl.js';
 import { openDatabase } from '../infrastructure/persistence/open-database.js';
@@ -109,6 +111,19 @@ export const MACHINE_ID = '5b0c9f0e-7f57-4f0c-8a53-6f1f8a3c9d21';
 /** Один запуск daemon над файлом базы. */
 export class TestDaemon {
   public readonly runtime = new FakeAgentRuntime();
+  public readonly memory = {
+    list: vi.fn<AgentMemory['list']>(),
+    load: vi.fn<AgentMemory['load']>(),
+    save: vi.fn<AgentMemory['save']>(),
+  };
+  public readonly skills = {
+    list: vi.fn<AgentSkills['list']>(),
+    find: vi.fn<AgentSkills['find']>(),
+    preview: vi.fn<AgentSkills['preview']>(),
+    readFile: vi.fn<AgentSkills['readFile']>(),
+    install: vi.fn<AgentSkills['install']>(),
+    remove: vi.fn<AgentSkills['remove']>(),
+  };
   public readonly chats: OpenChats;
   /** Без сбоев записи всё готово сразу, ждать не нужно. */
   public readonly started: Promise<void>;
@@ -119,7 +134,12 @@ export class TestDaemon {
       machineId: MACHINE_ID,
       lock: { isAcquired: true },
     });
-    this.chats = openChats(new ChatStoreImpl(database), this.runtime);
+    this.chats = openChats(
+      new ChatStoreImpl(database),
+      this.runtime,
+      this.memory,
+      this.skills,
+    );
     this.started = this.startChats.execute();
   }
 

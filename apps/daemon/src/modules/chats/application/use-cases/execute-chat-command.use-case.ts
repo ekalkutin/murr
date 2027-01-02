@@ -15,6 +15,7 @@ import {
   RunStatus,
   type AnswerApprovalDto,
   type AnswerQuestionsDto,
+  type ArchiveChatDto,
   type ChatCommandDto,
   type ChatDto,
   type ContinueRunDto,
@@ -22,6 +23,7 @@ import {
   type MarkReadDto,
   type NewMessageDto,
   type ResendMessageDto,
+  type RestoreChatDto,
   type RunDto,
   type SendMessageDto,
   type StopRunDto,
@@ -31,6 +33,7 @@ import { toCanonicalJson } from '../../domain/canonical-json.js';
 import {
   createTitle,
   fitsQuestions,
+  isArchivable,
   isContinuable,
   isWorking,
 } from '../../domain/chat-rules.js';
@@ -42,10 +45,13 @@ import {
 } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
-/** Команды, которые что-то меняют. */
+import type { AgentFilesCommandDto } from './execute-agent-files-command.use-case.js';
+
+/** Команды, которые меняют чаты. */
 export type ChangingCommandDto = Exclude<
   ChatCommandDto,
-  { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
+  | AgentFilesCommandDto
+  | { command: typeof ChatCommand.Subscribe | typeof ChatCommand.LoadItems }
 >;
 
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */
@@ -114,6 +120,10 @@ export class ExecuteChatCommandUseCase {
         return this.answerQuestions(command.data);
       case ChatCommand.MarkRead:
         return this.markRead(command.data);
+      case ChatCommand.ArchiveChat:
+        return this.archiveChat(command.data);
+      case ChatCommand.RestoreChat:
+        return this.restoreChat(command.data);
     }
   }
 
@@ -276,6 +286,22 @@ export class ExecuteChatCommandUseCase {
 
     const seen = Math.min(position, chat.latestAgentMessagePosition);
     if (seen > chat.readPosition) this.store.saveReadPosition(chatId, seen);
+    return () => {};
+  }
+
+  private archiveChat({ chatId }: ArchiveChatDto): Outcome {
+    const chat = this.store.findChat(chatId);
+    if (!chat) return ChatsErrorCode.ChatNotFound;
+    if (!isArchivable(chat)) return ChatsErrorCode.ChatNotArchivable;
+
+    this.store.archiveChat(chatId);
+    return () => {};
+  }
+
+  private restoreChat({ chatId }: RestoreChatDto): Outcome {
+    if (!this.store.hasChat(chatId)) return ChatsErrorCode.ChatNotFound;
+
+    this.store.restoreChat(chatId);
     return () => {};
   }
 
