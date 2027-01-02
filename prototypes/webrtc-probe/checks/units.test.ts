@@ -46,6 +46,19 @@ test('a valid mobile check gives an answer', () => {
   assert.equal(judge(mobile()).kind, 'bad');
   const direct = mobile({ page: connected, machine: { path: 'internet' } });
   assert.equal(judge(direct).kind, 'good');
+  assert.doesNotMatch(judge(direct).text, /VPN/);
+});
+
+test('an answer behind VPN names this setup', () => {
+  const setup = /через VPN; домашняя сеть без VPN не проверена/;
+  const failed = judge(mobile({ machine: { egress: 'vpn' } }));
+  assert.equal(failed.kind, 'bad');
+  assert.match(failed.text, setup);
+  const direct = judge(
+    mobile({ page: connected, machine: { path: 'internet', egress: 'vpn' } }),
+  );
+  assert.equal(direct.kind, 'good');
+  assert.match(direct.text, setup);
 });
 
 test('an invalid mobile check says nothing about TURN', () => {
@@ -53,16 +66,20 @@ test('an invalid mobile check says nothing about TURN', () => {
     { ...mobile(), machine: undefined },
     mobile({ machine: { codeEnteredAt: undefined } }),
     mobile({ machine: { localCandidates: ['host 192.168.1.2:4000'] } }),
-    mobile({ machine: { egress: 'vpn' } }),
+    mobile({ machine: { isRouteChanged: true } }),
+    mobile({ page: { wifiCandidates: ['srflx 203.0.113.2:4999'] } }),
     mobile({ machine: { egress: 'unknown' } }),
     mobile({ page: { pressedAt: 31_000, endedAt: 46_000 } }),
     mobile({ page: { pressedAt: undefined } }),
-    mobile({ machine: { codeEnteredAt: 11_000 } }),
+    mobile({ machine: { codeEnteredAt: 6000 } }),
     mobile({ page: { failure: 'page-hidden' } }),
     mobile({ page: { localCandidates: ['srflx 198.51.100.2:5000'] } }),
     mobile({ page: connected, machine: { path: 'lan' } }),
     mobile({ page: connected, machine: { path: 'vpn' } }),
-    mobile({ page: connected, machine: { path: 'internet', egress: 'vpn' } }),
+    mobile({
+      page: connected,
+      machine: { path: 'internet', isRouteChanged: true },
+    }),
     mobile({
       page: { isConnected: true, failure: 'channel-closed' },
       machine: { path: 'internet' },

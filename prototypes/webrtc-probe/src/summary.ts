@@ -12,6 +12,9 @@ import {
   type PathKind,
 } from './shared.ts';
 
+const VPN_SETUP =
+  'Машина выходит в интернет через VPN; домашняя сеть без VPN не проверена.';
+
 const MODE_NAMES: Record<Mode, string> = {
   computer: 'Компьютер',
   wifi: 'Телефон, тот же Wi-Fi',
@@ -38,7 +41,7 @@ const FAILURE_NAMES: Record<Failure, string> = {
   'machine-no-external-address':
     'Машина не узнала свой внешний адрес: STUN-серверы ей не ответили. Укажите другой: --stun host:port.',
   'still-home':
-    'Телефон всё ещё в домашней сети. Выключите Wi-Fi и дождитесь LTE или 5G.',
+    'Телефон всё ещё в домашнем Wi-Fi или за VPN: его внешний адрес не сменился или совпал с адресом машины. Выключите Wi-Fi и VPN на телефоне, дождитесь LTE или 5G.',
   'page-hidden':
     'Экран погас или вы ушли со страницы, и телефон мог потерять свой внешний адрес. Нужен новый код.',
   'checks-failed': 'Адреса есть у обеих сторон, но пакеты не дошли.',
@@ -76,7 +79,7 @@ const overlapMs = (codeEnteredAt: number, page: PageReport) => {
 };
 
 const judgeMobile = ({ machine, page }: AttemptResult): Verdict => {
-  const { isConnected, failure, localCandidates } = page!;
+  const { isConnected, failure, localCandidates, wifiCandidates = [] } = page!;
   const isNetworkAnswer =
     failure === 'checks-failed' || failure === 'handshake-failed';
   if (!isConnected && !isNetworkAnswer)
@@ -88,16 +91,23 @@ const judgeMobile = ({ machine, page }: AttemptResult): Verdict => {
       text: 'Телефон не знает, вовремя ли ввели код. Включите Wi-Fi, не закрывая страницу: машина получит результат и ответит.',
     };
 
-  if (machine.egress !== 'home')
+  if (machine.isRouteChanged)
     return invalid(
-      machine.egress === 'vpn'
-        ? 'Интернет машины идёт через VPN. Отключите его.'
-        : 'Неясно, через какую сеть машина выходит в интернет. Запустите пробу с --host.',
-      'Домашняя сеть не проверена',
+      'Во время проверки у машины сменился выход в интернет: VPN включили, выключили или переключили. Начните заново из Wi-Fi.',
     );
-  if (isSameExternalAddress(localCandidates, machine.localCandidates))
+  if (machine.egress === 'unknown')
+    return invalid(
+      'Неясно, через какую сеть машина выходит в интернет. Запустите пробу с --host.',
+    );
+  if (
+    isSameExternalAddress(localCandidates, [
+      ...machine.localCandidates,
+      ...wifiCandidates,
+    ])
+  )
     return invalid(FAILURE_NAMES['still-home']);
 
+  const setup = machine.egress === 'vpn' ? ` ${VPN_SETUP}` : '';
   if (isConnected) {
     if (machine.path !== 'internet')
       return invalid(
@@ -111,14 +121,20 @@ const judgeMobile = ({ machine, page }: AttemptResult): Verdict => {
     return {
       kind: 'good',
       title: 'Прямая связь есть',
-      text: 'Для этой мобильной сети и этого дома TURN не нужен.',
+      text: `Для этой мобильной сети и этой машины TURN не нужен.${setup}`,
     };
   }
 
   if (externalAddresses(machine.localCandidates).length === 0)
     return invalid(FAILURE_NAMES['machine-no-external-address']);
   if (!machine.codeEnteredAt) return invalid('Код не ввели на компьютере.');
-  if (overlapMs(machine.codeEnteredAt, page!) < MIN_OVERLAP_MS)
+  // The first packet has to leave the machine: NAT of an exit node answers a stranger's
+  // packet by moving the connection to another port.
+  const isPressedFirst = (page!.pressedAt ?? 0) < machine.codeEnteredAt;
+  if (
+    isPressedFirst ||
+    overlapMs(machine.codeEnteredAt, page!) < MIN_OVERLAP_MS
+  )
     return invalid(
       `Код и кнопка «Код введён» разошлись по времени. Сначала введите код, затем нажмите кнопку не позже чем через ${PRESS_WITHIN_SECONDS} с.`,
     );
@@ -127,7 +143,7 @@ const judgeMobile = ({ machine, page }: AttemptResult): Verdict => {
   return {
     kind: 'bad',
     title: 'Прямого пути по IPv4 нет',
-    text: 'Проверка прошла по правилам, но пакеты не дошли. Если повтор даст то же, этой паре сетей нужен TURN или другой запасной путь. IPv6 не проверялся.',
+    text: `Проверка прошла по правилам, но пакеты не дошли. Если повтор даст то же, этой паре сетей нужен TURN или другой запасной путь. IPv6 не проверялся.${setup}`,
   };
 };
 
@@ -148,7 +164,7 @@ export const judge = (result: AttemptResult): Verdict => {
       ? {
           kind: 'invalid',
           title: 'Соединение есть, но через VPN',
-          text: 'Отключите VPN и повторите: домашнюю сеть это не проверяет.',
+          text: 'Отключите VPN на телефоне и повторите: связь прошла мимо домашней сети.',
         }
       : { kind: 'good', title: 'Соединение есть', text: '' };
   if (failure === 'checks-failed')
@@ -218,6 +234,8 @@ export const details = (result: AttemptResult) => {
       `Скрытый адрес браузера (.local): через систему ${found(hiddenAddress.isResolvedBySystem)}, через mDNS ${found(hiddenAddress.isResolvedByMulticast)}`,
     machine?.egress === 'vpn' && 'Интернет машины идёт через VPN',
     pressDelay(result),
+    page?.wifiCandidates?.length &&
+      `Внешний адрес телефона в Wi-Fi: ${page.wifiCandidates.join(', ')}`,
     `Состояние на машине: ${machine?.state ?? 'неизвестно'}`,
     page && `Браузер: ${page.browser}`,
     `Время: ${startedAt}`,

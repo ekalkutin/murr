@@ -47,7 +47,8 @@ for router in home mobile vpn; do
   on "$router" sh -c 'echo 1 >/proc/sys/net/ipv4/ip_forward'
 done
 
-# nat <namespace> [random]: a new port for every destination makes NAT symmetric.
+# nat <namespace> [flags] [verdict for strangers]
+# A new random port for every destination makes NAT symmetric.
 nat() {
   on "$1" "$nft" -f - <<RULES
 table ip probe {
@@ -62,13 +63,14 @@ table ip probe {
   }
   chain input {
     type filter hook input priority 0
-    iifname "wan" ct state new drop
+    iifname "wan" ct state new ${3:-drop}
   }
 }
 RULES
 }
 nat home
-nat vpn
+# An exit node often accepts strangers' packets and then has nobody to give them to.
+nat vpn '' accept
 if [[ $carrier == symmetric ]]; then nat mobile fully-random; else nat mobile; fi
 
 exec "$@"

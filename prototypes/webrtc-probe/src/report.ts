@@ -42,6 +42,7 @@ export const parseReport = (value: unknown): PageReport => {
     downloadMbps: number(report.downloadMbps),
     uploadMbps: number(report.uploadMbps),
     localCandidates: list(report.localCandidates),
+    wifiCandidates: list(report.wifiCandidates),
     selectedPair: text(report.selectedPair),
     stunErrors: list(report.stunErrors),
     browser: text(report.browser) ?? '',

@@ -56,10 +56,15 @@ const turnWifi = (state: 'up' | 'down') => {
   if (state === 'up')
     run('ip -n phone route add default via 192.168.50.1 metric 100');
 };
-/** Routes like those of a VPN that takes all the traffic. */
-const turnVpnOn = () =>
+/** Routes like those of a VPN that takes all the traffic except the home network. */
+const turnVpn = (state: 'on' | 'off') =>
   run(
-    'for half in 0.0.0.0/1 128.0.0.0/1; do ip -n machine route add $half via 10.8.0.1 dev eth9; done',
+    `for half in 0.0.0.0/1 128.0.0.0/1; do ip -n machine route ${state === 'on' ? 'add' : 'del'} $half via 10.8.0.1 dev eth9; done`,
+  );
+/** The machine keeps its address in VPN, only the external one changes. */
+const switchExitNode = () =>
+  run(
+    'ip -n vpn address add 192.0.2.3/24 dev wan; ip -n vpn address del 192.0.2.2/24 dev wan; ip -n vpn address add 192.0.2.3/24 dev wan 2>/dev/null; ip -n vpn route replace default via 192.0.2.1',
   );
 
 const children: ChildProcess[] = [];
@@ -156,9 +161,22 @@ const expectText = async (page: Page, ...texts: string[]) => {
 };
 
 const NO_CONCLUSION = 'О TURN это ничего не говорит';
+const VPN_SETUP = 'домашняя сеть без VPN не проверена';
+
+/** The attempt may connect or not, either way it describes no single setup. */
+const failAfterRouteChange = async (stage: Stage, code: string) => {
+  await sleep(1500);
+  await enterCode(stage, code);
+  await sleep(1000);
+  await stage.phone.click('#entered', { timeout: 3000 }).catch(() => undefined);
+  await stage.phone.locator('#results section').waitFor({ timeout: 60_000 });
+  turnWifi('up');
+  await expectText(stage.phone, 'сменился выход в интернет', NO_CONCLUSION);
+};
 
 type Scenario = {
   carrier?: 'symmetric';
+  isVpnOn?: boolean;
   play: (stage: Stage) => Promise<void>;
 };
 
@@ -262,7 +280,7 @@ const scenarios: Record<string, Scenario> = {
       await prepare(stage);
       await stage.phone.route('**/api/**', (route) => route.abort());
       await stage.phone.click('#switched');
-      await expectText(stage.phone, 'всё ещё в домашней сети', NO_CONCLUSION);
+      await expectText(stage.phone, 'всё ещё в домашнем Wi-Fi', NO_CONCLUSION);
     },
   },
 
@@ -308,23 +326,74 @@ const scenarios: Record<string, Scenario> = {
       await prepare(stage);
       await stopProbe(stage.probe.child);
       await stage.phone.click('#switched');
-      await expectText(stage.phone, 'всё ещё в домашней сети', NO_CONCLUSION);
+      await expectText(stage.phone, 'всё ещё в домашнем Wi-Fi', NO_CONCLUSION);
     },
   },
 
-  'VPN на машине включён после запуска': {
+  'VPN на машине: прямая связь': {
+    isVpnOn: true,
     play: async (stage) => {
-      turnVpnOn();
-      await stage.computer.getByText('идёт через VPN').waitFor();
-      await sleep(6000);
+      if (!stage.probe.phone.startsWith('http://192.168.50.2:'))
+        throw new Error(`Ссылка не на домашний адрес: ${stage.probe.phone}`);
+      await stage.computer.getByText('выходит в интернет через VPN').waitFor();
       await enterCode(stage, await leaveWifi(stage));
       await stage.phone.click('#entered');
       await expectText(
         stage.phone,
-        'Домашняя сеть не проверена',
-        NO_CONCLUSION,
+        'Прямая связь есть',
+        VPN_SETUP,
+        'напрямую, через интернет',
       );
-      await stage.shoot(stage.phone, 'mobile-vpn');
+      await stage.shoot(stage.phone, 'mobile-vpn-direct');
+    },
+  },
+
+  'VPN на машине: симметричный NAT оператора': {
+    isVpnOn: true,
+    carrier: 'symmetric',
+    play: async (stage) => {
+      await enterCode(stage, await leaveWifi(stage));
+      await stage.phone.click('#entered');
+      await expectText(stage.phone, 'Вывода пока нет');
+      turnWifi('up');
+      await expectText(stage.phone, 'Прямого пути по IPv4 нет', VPN_SETUP);
+      await stage.shoot(stage.phone, 'mobile-vpn-no-path');
+    },
+  },
+
+  'VPN на машине: Wi-Fi включён, HTTP не отвечает': {
+    isVpnOn: true,
+    play: async (stage) => {
+      await prepare(stage);
+      await stage.phone.route('**/api/**', (route) => route.abort());
+      await stage.phone.click('#switched');
+      await expectText(stage.phone, 'всё ещё в домашнем Wi-Fi', NO_CONCLUSION);
+    },
+  },
+
+  'VPN включили во время попытки': {
+    play: async (stage) => {
+      const code = await leaveWifi(stage);
+      turnVpn('on');
+      await failAfterRouteChange(stage, code);
+    },
+  },
+
+  'VPN выключили во время попытки': {
+    isVpnOn: true,
+    play: async (stage) => {
+      const code = await leaveWifi(stage);
+      turnVpn('off');
+      await failAfterRouteChange(stage, code);
+    },
+  },
+
+  'выходной узел переключили во время попытки': {
+    isVpnOn: true,
+    play: async (stage) => {
+      const code = await leaveWifi(stage);
+      switchExitNode();
+      await failAfterRouteChange(stage, code);
     },
   },
 
@@ -348,6 +417,7 @@ const playInside = async (name: string) => {
     '--stun',
   ]);
   stun.stderr?.pipe(process.stderr);
+  if (scenarios[name]!.isVpnOn) turnVpn('on');
   const browsers = await Promise.all([
     launchIn('phone', directory),
     launchIn('machine', directory),

@@ -30,6 +30,12 @@ export type HomeNetwork = {
 export type NetworkFacts = {
   home: HomeNetwork;
   egress: Egress;
+  /** Local address from which packets leave to the internet. */
+  source?: string;
+  /** Whether packets to the home network bypass VPN. */
+  isHomeDirect: boolean;
+  /** Address that STUN servers see, without the port. */
+  external?: string;
   stun: StunResult[];
   mapping: 'same-port' | 'port-per-server' | 'unknown';
 };
@@ -38,7 +44,7 @@ const isPrivate = (address: string) =>
   /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address);
 
 // NetBird and Tailscale give machines addresses from 100.64.0.0/10.
-const isVpnAddress = (address: string) => {
+export const isVpnAddress = (address: string) => {
   const [first, second] = address.split('.').map(Number);
   return first === 100 && second! >= 64 && second! < 128;
 };
@@ -124,18 +130,30 @@ const interfaceOf = (address: string) =>
   )?.[0];
 
 /** Which way the system sends packets to this address. */
-export const egressTo = async (
-  address: string,
-  home: HomeNetwork,
-): Promise<Egress> => {
+export const findRoute = async (address: string, home: HomeNetwork) => {
   const source = await sourceAddressFor(address);
-  if (!source) return 'unknown';
-  if (isVpnAddress(source) || isVpnAddress(address)) return 'vpn';
-  if (home.isAmbiguous || !home.interfaceName) return 'unknown';
-  return interfaceOf(source) === home.interfaceName ? 'home' : 'vpn';
+  const find = (): Egress => {
+    if (!source) return 'unknown';
+    if (isVpnAddress(source) || isVpnAddress(address)) return 'vpn';
+    if (home.isAmbiguous || !home.interfaceName) return 'unknown';
+    return interfaceOf(source) === home.interfaceName ? 'home' : 'vpn';
+  };
+  return { source, egress: find() };
 };
 
-export const findEgress = (home: HomeNetwork) => egressTo(PUBLIC_ADDRESS, home);
+const findInternetRoute = (home: HomeNetwork) =>
+  findRoute(PUBLIC_ADDRESS, home);
+
+const isHomeDirect = async (home: HomeNetwork) => {
+  if (!home.subnet) return true;
+  // Any neighbour will do, this sends nothing.
+  const [network] = home.subnet.split('/');
+  const neighbour = network!.replace(/\d+$/, (last) =>
+    String(Number(last) + 1),
+  );
+  const { egress } = await findRoute(neighbour, home);
+  return egress !== 'vpn';
+};
 
 /** The local address from which the system would send packets to this one. */
 export const sourceAddressFor = (address: string) =>
@@ -220,14 +238,17 @@ const inspectNetwork = async (
   host?: string,
 ): Promise<NetworkFacts> => {
   const home = await findHomeNetwork(host);
-  const [stun, egress] = await Promise.all([
+  const [stun, route, isDirect] = await Promise.all([
     probeStun(stunServers),
-    findEgress(home),
+    findInternetRoute(home),
+    isHomeDirect(home),
   ]);
   const mapped = stun.flatMap(({ mapped }) => mapped ?? []);
   return {
     home,
-    egress,
+    ...route,
+    isHomeDirect: isDirect,
+    external: mapped[0]?.split(':')[0],
     stun,
     mapping:
       mapped.length < 2
@@ -242,21 +263,24 @@ const inspectNetwork = async (
 export const watchNetwork = async (stunServers: string[], host?: string) => {
   let inspectedAt = Date.now();
   let latest = await inspectNetwork(stunServers, host);
+
+  const inspect = async () => {
+    latest = await inspectNetwork(stunServers, host);
+    inspectedAt = Date.now();
+    return latest;
+  };
+  /** Cheap: sends nothing. */
+  const currentRoute = () => findInternetRoute(latest.home);
+  const hasMoved = async () => (await currentRoute()).source !== latest.source;
+
   return {
     latest: () => latest,
-    /** Cheap, unlike `refresh`: sends nothing. */
-    refreshEgress: async () => {
-      const egress = await findEgress(latest.home);
-      latest = { ...latest, egress };
-      return latest;
-    },
-    refresh: async () => {
-      if (Date.now() - inspectedAt > FRESH_MS) {
-        latest = await inspectNetwork(stunServers, host);
-        inspectedAt = Date.now();
-      }
-      return latest;
-    },
+    inspect,
+    currentRoute,
+    refresh: async () =>
+      Date.now() - inspectedAt > FRESH_MS || (await hasMoved())
+        ? inspect()
+        : latest,
   };
 };
 

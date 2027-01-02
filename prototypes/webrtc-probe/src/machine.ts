@@ -4,9 +4,9 @@ import { lookup } from 'node:dns/promises';
 import { PeerConnection, type DataChannel } from 'node-datachannel';
 
 import {
-  egressTo,
+  findRoute,
+  isVpnAddress,
   resolveMdns,
-  sourceAddressFor,
   type HomeNetwork,
   type NetworkFacts,
   type NetworkWatch,
@@ -33,6 +33,7 @@ import {
 const GATHER_LIMIT_MS = 5000;
 const SEND_BUFFER_BYTES = 1024 * 1024;
 const MAX_ATTEMPTS = 20;
+const ROUTE_INTERVAL_MS = 1000;
 
 type Attempt = {
   result: AttemptResult & { machine: MachineReport };
@@ -40,6 +41,9 @@ type Attempt = {
   pageAddress: string;
   /** Answer of a phone that still has to change the network and tell its address. */
   waitingAnswer?: string;
+  /** Compares the external address with the one from the start of the attempt. */
+  checkExternal?: () => Promise<void>;
+  routeTimer?: NodeJS.Timeout;
 };
 
 const isLoopback = (address: string) => /^(127\.|::1$)/.test(address);
@@ -51,13 +55,15 @@ const pathTo = async (
 ): Promise<PathKind> => {
   if (type === 'relay') return 'relay';
   if (isLoopback(address)) return 'loopback';
-  if ((await sourceAddressFor(address)) === address) return 'loopback';
-  if ((await egressTo(address, home)) === 'vpn') return 'vpn';
-  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cde])/.test(
-    address,
-  )
-    ? 'lan'
-    : 'internet';
+  const { source, egress } = await findRoute(address, home);
+  if (source === address) return 'loopback';
+  const isPrivate =
+    /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cde])/.test(
+      address,
+    );
+  // A public address is another network even when the way to it starts in VPN.
+  if (!isPrivate && !isVpnAddress(address)) return 'internet';
+  return egress === 'vpn' ? 'vpn' : 'lan';
 };
 
 /**
@@ -130,7 +136,28 @@ export const createMachine = (
     return attempt;
   };
 
-  const drop = ({ peer, result }: Attempt) => {
+  /** The sockets of an attempt stop working when VPN takes or gives back the traffic. */
+  const watchRoute = (attempt: Attempt, { source, external }: NetworkFacts) => {
+    const { machine } = attempt.result;
+    attempt.routeTimer = setInterval(async () => {
+      const route = await network.currentRoute();
+      if (route.source !== source) machine.isRouteChanged = true;
+    }, ROUTE_INTERVAL_MS);
+    // Another exit node changes only the external address.
+    attempt.checkExternal = async () => {
+      const now = (await network.inspect()).external;
+      if (now && external && now !== external) machine.isRouteChanged = true;
+    };
+  };
+
+  const finishWatching = async (attempt: Attempt) => {
+    await attempt.checkExternal?.();
+    clearInterval(attempt.routeTimer);
+    if (attempt.result.page) onChange(attempt.result);
+  };
+
+  const drop = ({ peer, result, routeTimer }: Attempt) => {
+    clearInterval(routeTimer);
     peer.close();
     attempts.delete(result.id);
   };
@@ -141,7 +168,8 @@ export const createMachine = (
     pageAddress: string,
     isFirst: boolean,
   ): Promise<AttemptOffer> => {
-    const { home, egress, stun } = await network.refresh();
+    const facts = await network.refresh();
+    const { home, egress, stun } = facts;
     // libjuice uses a single STUN server and never tries the next one.
     const stunServer = stun.find(({ mapped }) => mapped)?.server;
     // The phone has started over, its previous codes are not needed any more.
@@ -168,7 +196,9 @@ export const createMachine = (
         egress,
       },
     };
-    attempts.set(id, { result, peer, pageAddress });
+    const attempt: Attempt = { result, peer, pageAddress };
+    attempts.set(id, attempt);
+    if (mode === 'mobile') watchRoute(attempt, facts);
 
     peer.onLocalCandidate((candidate) => {
       result.machine.localCandidates.push(describeCandidate(candidate));
@@ -177,7 +207,9 @@ export const createMachine = (
       // Closing is also reported, both after a failure and after the page is done.
       if (state === 'closed' || result.page) return;
       result.machine.state = state;
-      if (state === 'failed') onChange(result);
+      if (state !== 'failed') return;
+      onChange(result);
+      void finishWatching(attempt);
     });
 
     const channel = peer.createDataChannel('probe');
@@ -189,6 +221,7 @@ export const createMachine = (
       result.machine.selectedPair = `${local.type} ${local.address}:${local.port} → ${remote.type} ${remote.address}:${remote.port}`;
       result.machine.path = await pathTo(remote.address, remote.type, home);
       onChange(result);
+      void finishWatching(attempt);
     });
 
     await new Promise<void>((resolve) => {
@@ -269,9 +302,7 @@ export const createMachine = (
       ]);
       attempt.waitingAnswer = undefined;
       attempt.result.machine.codeEnteredAt = Date.now();
-      void network.refreshEgress().then(({ egress }) => {
-        if (egress !== 'home') attempt.result.machine.egress = egress;
-      });
+      void attempt.checkExternal?.();
       return true;
     }
     return false;
@@ -290,7 +321,7 @@ export const createMachine = (
     enterCode,
     report,
     close: () => {
-      for (const { peer } of attempts.values()) peer.close();
+      for (const attempt of attempts.values()) drop(attempt);
     },
   };
 };
@@ -299,7 +330,11 @@ export const warningsFor = (network: NetworkFacts) => {
   const warnings: string[] = [];
   if (network.egress === 'vpn')
     warnings.push(
-      'Интернет на этой машине идёт через VPN. Проверка с мобильного покажет путь через VPN, а не через домашний роутер. Отключите VPN, перезапускать пробу не нужно.',
+      'Машина выходит в интернет через VPN. Мобильная проверка покажет связь именно с ним, домашняя сеть без VPN не проверяется. Не включайте, не выключайте и не переключайте его до конца проверки.',
+    );
+  if (!network.isHomeDirect)
+    warnings.push(
+      'Домашняя сеть машины тоже идёт через VPN, телефон может не открыть страницу.',
     );
   if (network.home.isAmbiguous)
     warnings.push(

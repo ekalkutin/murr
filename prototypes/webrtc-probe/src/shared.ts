@@ -34,6 +34,8 @@ export type PageReport = {
   downloadMbps?: number;
   uploadMbps?: number;
   localCandidates: string[];
+  /** External addresses of the phone before it left Wi-Fi. */
+  wifiCandidates?: string[];
   selectedPair?: string;
   stunErrors: string[];
   browser: string;
@@ -54,6 +56,8 @@ export type MachineReport = {
     isResolvedByMulticast: boolean;
   };
   egress: Egress;
+  /** VPN was turned on, off or switched after the attempt had been prepared. */
+  isRouteChanged?: boolean;
   codeEnteredAt?: number;
 };
 
@@ -93,7 +97,9 @@ export const CHUNK_BYTES = 64 * 1024;
 export const MESSAGE_LIMIT = 64 * 1024;
 /** libjuice gives up this long after the code is entered, and cannot start over. */
 export const MACHINE_TRIES_MS = 39_000;
-/** Both sides have to try together at least this long before a failure means anything. */
+/**
+ * Both sides have to try together at least this long before a failure means anything.
+ */
 export const MIN_OVERLAP_MS = 10_000;
 export const PRESS_WITHIN_SECONDS = 25;
 

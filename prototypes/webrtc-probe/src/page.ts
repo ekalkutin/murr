@@ -40,6 +40,8 @@ const stunServers = document
   .content.split(' ')
   .filter(Boolean);
 
+const iceServers = [{ urls: stunServers.map((server) => `stun:${server}`) }];
+
 const element = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 
@@ -230,9 +232,7 @@ const openLink = async (
   const clockShift = offer.sentAt - Date.now();
   let peer: RTCPeerConnection;
   try {
-    peer = new RTCPeerConnection({
-      iceServers: [{ urls: stunServers.map((server) => `stun:${server}`) }],
-    });
+    peer = new RTCPeerConnection({ iceServers });
   } catch (error) {
     throw new ProbeError('no-webrtc', (error as Error).message);
   }
@@ -267,7 +267,10 @@ const openLink = async (
   return link;
 };
 
-const gather = async ({ peer }: Link, answer: RTCSessionDescriptionInit) => {
+const gather = async (
+  { peer }: Pick<Link, 'peer'>,
+  description: RTCSessionDescriptionInit,
+) => {
   const isComplete = new Promise<void>((resolve) => {
     setTimeout(resolve, GATHER_LIMIT_MS);
     peer.addEventListener('icegatheringstatechange', () => {
@@ -278,7 +281,7 @@ const gather = async ({ peer }: Link, answer: RTCSessionDescriptionInit) => {
       if (candidate?.type === 'srflx') setTimeout(resolve, OTHER_STUN_WAIT_MS);
     });
   });
-  await peer.setLocalDescription(answer);
+  await peer.setLocalDescription(description);
   await isComplete;
   return candidatesOf(peer.localDescription!.sdp);
 };
@@ -569,22 +572,37 @@ const watchPhone = () => {
 
 type Prepared = { link: Link; answer: RTCSessionDescriptionInit };
 
-const probeFromMobile = async ({ link, answer }: Prepared) => {
+/** External addresses in Wi-Fi: seeing them again means that the phone did not leave. */
+const findWifiCandidates = async () => {
+  const peer = new RTCPeerConnection({ iceServers });
+  peer.createDataChannel('');
+  const candidates = await gather({ peer }, await peer.createOffer());
+  peer.close();
+  return candidates
+    .map(describeCandidate)
+    .filter((candidate) => candidate.startsWith('srflx'));
+};
+
+const probeFromMobile = async (
+  { link, answer }: Prepared,
+  wifiCandidates: string[],
+) => {
   const { interrupted, checkNetwork, stop } = watchPhone();
   showProgress('Узнаю внешний адрес телефона…');
   const report = await run(
     link,
     async (report) => {
+      report.wifiCandidates = wifiCandidates;
       const candidates = (await gather(link, answer)).map(describeCandidate);
       if (candidates.length === 0) throw new ProbeError('no-candidates');
       const [external] = externalAddresses(candidates);
       if (!external) throw new ProbeError('no-external-address');
       const machineCandidates = candidatesOf(link.offer.sdp);
       if (
-        isSameExternalAddress(
-          candidates,
-          machineCandidates.map(describeCandidate),
-        )
+        isSameExternalAddress(candidates, [
+          ...machineCandidates.map(describeCandidate),
+          ...wifiCandidates,
+        ])
       )
         throw new ProbeError('still-home');
 
@@ -630,6 +648,7 @@ const probeMobile = async () => {
     await api('answer', { id: link.offer.id, sdp: answer.sdp });
     prepared.push({ link, answer });
   }
+  const wifiCandidates = await findWifiCandidates();
   showProgress();
   show('steps');
   show('switch-step');
@@ -639,7 +658,7 @@ const probeMobile = async () => {
   show('switch-step', false);
 
   for (const attempt of prepared) {
-    const report = await probeFromMobile(attempt);
+    const report = await probeFromMobile(attempt, wifiCandidates);
     if ((report.isConnected && !report.failure) || attempt === prepared.at(-1))
       break;
     show('start');

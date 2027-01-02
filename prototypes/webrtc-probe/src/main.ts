@@ -81,7 +81,10 @@ const server = {
   machine,
   results: () => [...results.values()],
   status: async () => ({
-    warnings: warningsFor(await network.refreshEgress()),
+    warnings: warningsFor({
+      ...network.latest(),
+      ...(await network.currentRoute()),
+    }),
     phoneUrl,
     phoneQrSvg,
     firewall,
