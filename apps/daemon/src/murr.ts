@@ -3,11 +3,11 @@ import { CommandFactory } from 'nest-commander';
 
 import { AppModule } from './app.module.js';
 import { CliLogger, reportError } from './cli/index.js';
+import { MURR_VERSION } from './shared/murr-version.js';
 
 const app = await CommandFactory.createWithoutRunning(AppModule, {
   cliName: 'murr',
-  // Подставляет сборка, см. rolldown.config.ts.
-  version: process.env.MURR_VERSION,
+  version: MURR_VERSION,
   logger: new CliLogger({ logLevels: ['error', 'warn'] }),
   serviceErrorHandler: reportError,
 });

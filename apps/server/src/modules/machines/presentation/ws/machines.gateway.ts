@@ -18,6 +18,7 @@ import {
   MachineCloseCode,
   MachineHeartbeat,
   MachinesApi,
+  reportUpdateSchema,
   ServerEvent,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
@@ -29,8 +30,10 @@ import {
 } from '../../application/ports/index.js';
 import {
   ConnectMachineUseCase,
+  ConnectResult,
   DisconnectMachineUseCase,
   MarkMachineSeenUseCase,
+  ReportMachineUpdateUseCase,
   UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
 import { MachineId } from '../../domain/value-objects/index.js';
@@ -40,6 +43,15 @@ import { CloseOnErrorFilter } from './filters/index.js';
 const closeCodes: Record<DisconnectReason, number> = {
   [DisconnectReason.Unpaired]: MachineCloseCode.Unpaired,
   [DisconnectReason.ConnectedElsewhere]: MachineCloseCode.ConnectedElsewhere,
+};
+
+const refusalCodes: Record<
+  Exclude<ConnectResult, typeof ConnectResult.Connected>,
+  number | undefined
+> = {
+  [ConnectResult.Unpaired]: MachineCloseCode.Unpaired,
+  [ConnectResult.UnsupportedProtocol]: MachineCloseCode.UnsupportedProtocol,
+  [ConnectResult.Closed]: undefined,
 };
 
 type SocketState = {
@@ -62,6 +74,7 @@ export class MachinesGateway
   constructor(
     private readonly connectMachine: ConnectMachineUseCase,
     private readonly markMachineSeen: MarkMachineSeenUseCase,
+    private readonly reportMachineUpdate: ReportMachineUpdateUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly disconnectMachine: DisconnectMachineUseCase,
   ) {}
@@ -102,21 +115,22 @@ export class MachinesGateway
       return;
     }
 
-    const id = new MachineId(credentials.data.machineId);
+    const { machineId, ...rest } = credentials.data;
+    const id = new MachineId(machineId);
     const connection: MachineConnection = {
       isOpen: () => socket.readyState === WebSocket.OPEN,
       close: (reason) => socket.close(closeCodes[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
 
-    const isConnected = await this.connectMachine.execute({
+    const result = await this.connectMachine.execute({
+      ...rest,
       id,
       nonce: state.nonce,
-      signature: credentials.data.signature,
       connection,
     });
-    if (!isConnected) {
-      socket.close(MachineCloseCode.Unpaired);
+    if (result !== ConnectResult.Connected) {
+      socket.close(refusalCodes[result]);
       return;
     }
 
@@ -131,6 +145,21 @@ export class MachinesGateway
     if (state) this.keepAlive(state);
 
     return { event: ServerEvent.Pong };
+  }
+
+  @SubscribeMessage(DaemonEvent.ReportUpdate)
+  public async reportUpdate(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const machineId = this.states.get(socket)?.machineId;
+    const report = reportUpdateSchema.safeParse(body);
+    if (!machineId || !report.success) {
+      socket.close();
+      return;
+    }
+
+    await this.reportMachineUpdate.execute(machineId, report.data.status);
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

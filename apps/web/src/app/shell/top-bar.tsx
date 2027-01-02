@@ -1,5 +1,5 @@
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import type React from 'react';
+import React from 'react';
 import { Link } from 'react-router';
 
 import { MurrMark } from '@murr/ui/brand';
@@ -19,7 +19,7 @@ export const TopBar: React.FC = () => {
   const t = useMessages('shell');
 
   return (
-    <>
+    <React.Fragment>
       <Link
         to={Routes.Home}
         aria-label='Murr'
@@ -50,6 +50,6 @@ export const TopBar: React.FC = () => {
         </Button>
         <UpdateSettings size='icon-sm' />
       </div>
-    </>
+    </React.Fragment>
   );
 };

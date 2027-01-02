@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MACHINE_PROTOCOL_VERSION } from './protocol-version.ts';
+import { MachineUpdateStatus } from './update.ts';
 
 export const ServerEvent = {
   Challenge: 'challenge',
@@ -21,14 +21,26 @@ export type ServerEventDto = z.infer<typeof serverEventSchema>;
 export const DaemonEvent = {
   Authenticate: 'authenticate',
   Ping: 'ping',
+  ReportUpdate: 'report-update',
   /** Unpairs the authenticated machine, the server answers by closing. */
   Unpair: 'unpair',
 } as const;
 
+/**
+ * Stays the same in every protocol version: a daemon the server cannot talk to
+ * still reports its version and whether it is updating.
+ */
 export const authenticateMachineSchema = z.object({
-  protocolVersion: z.literal(MACHINE_PROTOCOL_VERSION),
+  protocolVersion: z.int(),
   machineId: z.uuid(),
   signature: z.base64(),
+  version: z.string().min(1).max(50),
+  updateStatus: z.enum(MachineUpdateStatus).nullable(),
+});
+export type AuthenticateMachineDto = z.infer<typeof authenticateMachineSchema>;
+
+export const reportUpdateSchema = z.object({
+  status: z.enum(MachineUpdateStatus).nullable(),
 });
 
 export const daemonEventSchema = z.discriminatedUnion('event', [
@@ -37,6 +49,10 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
     data: authenticateMachineSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Ping) }),
+  z.object({
+    event: z.literal(DaemonEvent.ReportUpdate),
+    data: reportUpdateSchema,
+  }),
   z.object({ event: z.literal(DaemonEvent.Unpair) }),
 ]);
 export type DaemonEventDto = z.infer<typeof daemonEventSchema>;
@@ -46,6 +62,6 @@ export const MachineCloseCode = {
   Unpaired: 4001,
   /** Another connection with the same key took over. */
   ConnectedElsewhere: 4002,
-  /** The server cannot read how this daemon authenticates. */
+  /** The daemon speaks another protocol version. */
   UnsupportedProtocol: 4003,
 } as const;

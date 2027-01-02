@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+  MACHINE_PROTOCOL_VERSION,
+  type MachineUpdateStatus,
+} from '@murr/contracts/server/machines';
+
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import type { MachineId } from '../../domain/value-objects/index.js';
 import {
@@ -12,8 +17,20 @@ type ConnectMachineParams = Readonly<{
   id: MachineId;
   nonce: string;
   signature: string;
+  protocolVersion: number;
+  version: string;
+  updateStatus: MachineUpdateStatus | null;
   connection: MachineConnection;
 }>;
+
+export const ConnectResult = {
+  Connected: 'connected',
+  Unpaired: 'unpaired',
+  UnsupportedProtocol: 'unsupported-protocol',
+  /** Соединение закрылось, пока сервер проверял машину. */
+  Closed: 'closed',
+} as const;
+export type ConnectResult = (typeof ConnectResult)[keyof typeof ConnectResult];
 
 @Injectable()
 export class ConnectMachineUseCase {
@@ -23,23 +40,34 @@ export class ConnectMachineUseCase {
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  /** Возвращает `false`, если машину подключить нельзя. */
-  public async execute(params: ConnectMachineParams): Promise<boolean> {
+  public async execute(params: ConnectMachineParams): Promise<ConnectResult> {
     const { id, nonce, signature, connection } = params;
+    const report = {
+      version: params.version,
+      updateStatus: params.updateStatus,
+    };
 
     const machine = await this.machines.findById(id);
-    if (!machine?.hasSigned(nonce, signature)) return false;
+    if (!machine?.hasSigned(nonce, signature)) return ConnectResult.Unpaired;
+
+    // Машина не в сети, но её владелец должен видеть, что она обновляется.
+    if (params.protocolVersion !== MACHINE_PROTOCOL_VERSION) {
+      await this.unitOfWork.run(() => this.machines.saveReport(id, report));
+      return ConnectResult.UnsupportedProtocol;
+    }
 
     // Закрывшееся за время проверки соединение уже никто не убрал бы.
-    if (!connection.isOpen()) return false;
+    if (!connection.isOpen()) return ConnectResult.Closed;
     this.connections.add(id, connection);
 
     // Только после add(): отвязка до него не нашла бы это соединение.
-    const isPaired = await this.unitOfWork.run(() =>
-      this.machines.markSeen(id, new Date()),
-    );
-    if (!isPaired) this.connections.closeUnpaired(id);
+    const isPaired = await this.unitOfWork.run(async () => {
+      await this.machines.saveReport(id, report);
+      return this.machines.markSeen(id, new Date());
+    });
+    if (isPaired) return ConnectResult.Connected;
 
-    return isPaired;
+    this.connections.closeUnpaired(id);
+    return ConnectResult.Unpaired;
   }
 }

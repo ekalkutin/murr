@@ -1,4 +1,8 @@
-import { machineAuthenticationText } from '@murr/contracts/server/machines';
+import {
+  MACHINE_UPDATE_LIMIT_MS,
+  machineAuthenticationText,
+  MachineUpdateStatus,
+} from '@murr/contracts/server/machines';
 
 import { AccountId, Aggregate } from '../../../../shared/kernel/index.js';
 import { MachineId, MachinePublicKey } from '../value-objects/index.js';
@@ -15,6 +19,14 @@ type ReconstituteProps = Readonly<{
   name: string;
   publicKey: string;
   lastSeenAt: Date | null;
+  version: string | null;
+  updateStatus: string | null;
+  updateReportedAt: Date | null;
+}>;
+
+type ReportedUpdate = Readonly<{
+  status: MachineUpdateStatus;
+  reportedAt: Date;
 }>;
 
 export class Machine extends Aggregate<MachineId> {
@@ -24,6 +36,8 @@ export class Machine extends Aggregate<MachineId> {
     readonly name: string,
     readonly publicKey: MachinePublicKey,
     readonly lastSeenAt: Date | null,
+    readonly version: string | null,
+    private readonly update: ReportedUpdate | null,
   ) {
     super(id);
   }
@@ -35,6 +49,8 @@ export class Machine extends Aggregate<MachineId> {
       props.name,
       new MachinePublicKey(props.publicKey),
       null,
+      null,
+      null,
     );
   }
 
@@ -45,7 +61,21 @@ export class Machine extends Aggregate<MachineId> {
       props.name,
       new MachinePublicKey(props.publicKey),
       props.lastSeenAt,
+      props.version,
+      restoreUpdate(props),
     );
+  }
+
+  /** Машину могли выключить посреди обновления, и о его конце она не сообщит. */
+  public get updateStatus(): MachineUpdateStatus | null {
+    if (!this.update) return null;
+
+    const { status, reportedAt } = this.update;
+    const isInterrupted =
+      status === MachineUpdateStatus.Updating &&
+      Date.now() - reportedAt.getTime() > MACHINE_UPDATE_LIMIT_MS;
+
+    return isInterrupted ? null : status;
   }
 
   public isOwnedBy(accountId: AccountId): boolean {
@@ -59,3 +89,16 @@ export class Machine extends Aggregate<MachineId> {
     return this.publicKey.verify(text, signature);
   }
 }
+
+const restoreUpdate = ({
+  updateStatus,
+  updateReportedAt,
+}: ReconstituteProps): ReportedUpdate | null => {
+  const status = Object.values(MachineUpdateStatus).find(
+    (known) => known === updateStatus,
+  );
+
+  return status && updateReportedAt
+    ? { status, reportedAt: updateReportedAt }
+    : null;
+};

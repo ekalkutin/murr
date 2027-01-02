@@ -1,3 +1,4 @@
+import React from 'react';
 import { Navigate, type RouteObject } from 'react-router';
 
 import { AgentsPage } from '../../pages/agents';
@@ -14,6 +15,7 @@ import { AppShell } from '../shell';
 
 import { AccountLayout } from './account-layout';
 import { GuestLayout } from './guest-layout';
+import { PageLoader } from './page-loader';
 
 export const routes: RouteObject[] = [
   {
@@ -31,7 +33,12 @@ export const routes: RouteObject[] = [
         children: [
           {
             path: Routes.Home,
-            element: <Navigate to={Routes.Agents} replace />,
+            element: (
+              <React.Fragment>
+                <Navigate to={Routes.Agents} replace />
+                <PageLoader />
+              </React.Fragment>
+            ),
           },
           {
             Component: AppShell,

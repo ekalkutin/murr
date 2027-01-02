@@ -16,6 +16,7 @@
   --color-description: var(--description);
   --color-navigation: var(--navigation);
   --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 :root,
@@ -37,6 +38,7 @@
   --destructive: #c0141d;
   --destructive-surface: rgb(230 33 41 / 12%);
   --success: #1fa85a;
+  --warning: #d99000;
   --border: rgb(20 20 20 / 7%);
   --input: rgb(20 20 20 / 10%);
   --field: #e3e3e6;
@@ -63,6 +65,7 @@
   --destructive: #ff6069;
   --destructive-surface: rgb(253 47 59 / 16%);
   --success: #31cf76;
+  --warning: #f5b83d;
   --border: rgb(255 255 255 / 3.5%);
   --input: rgb(255 255 255 / 4.5%);
   --field: #333335;

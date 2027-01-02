@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MachineUpdateStatus } from '../update.ts';
+
 export const MachineStatus = {
   Online: 'online',
   Offline: 'offline',
@@ -12,5 +14,8 @@ export const machineSchema = z.object({
   status: z.enum(MachineStatus),
   /** Accurate to one ping, `null` until the first connection. */
   lastSeenAt: z.iso.datetime().nullable(),
+  /** Version of Murr on the machine, `null` until the first connection. */
+  version: z.string().nullable(),
+  updateStatus: z.enum(MachineUpdateStatus).nullable(),
 });
 export type MachineDto = z.infer<typeof machineSchema>;

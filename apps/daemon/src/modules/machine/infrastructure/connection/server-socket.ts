@@ -13,6 +13,7 @@ import {
 } from '../../application/exceptions/index.js';
 
 import { ConnectionLost } from './connection-lost.exception.js';
+import { UnsupportedProtocol } from './unsupported-protocol.exception.js';
 
 /** WebSocket, который говорит событиями из контракта. */
 export class ServerSocket {
@@ -58,9 +59,7 @@ export class ServerSocket {
       case MachineCloseCode.ConnectedElsewhere:
         return new MachineConnectedElsewhere();
       case MachineCloseCode.UnsupportedProtocol:
-        return new ConnectionLost(
-          'This version of Murr does not match the server, update it',
-        );
+        return new UnsupportedProtocol();
       default:
         return new ConnectionLost();
     }

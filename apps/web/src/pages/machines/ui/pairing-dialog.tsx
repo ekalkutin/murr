@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 
 import { MachineStatus } from '@murr/contracts/server/machines';
 import { Notice } from '@murr/ui/components/notice';
@@ -16,11 +16,10 @@ import { Spinner } from '@murr/ui/primitives/spinner';
 
 import { useMessages } from '../../../shared/i18n';
 import { installCommand } from '../lib/install-command';
+import { START_COMMAND } from '../lib/murr-commands';
 import type { Pairing } from '../model/use-pairing';
 
 import { CommandBlock } from './command-block';
-
-const START_COMMAND = '~/.local/bin/murr service install';
 
 type Props = {
   pairing: Pairing;
@@ -47,7 +46,7 @@ const CodeStep: React.FC<Props> = (props) => {
   if (!code) return <Spinner className='mx-auto my-3' />;
 
   return (
-    <>
+    <React.Fragment>
       <CommandBlock command={installCommand(code)} />
       <p
         role='status'
@@ -56,7 +55,7 @@ const CodeStep: React.FC<Props> = (props) => {
         <Spinner role='presentation' aria-hidden />
         {t('waiting')}
       </p>
-    </>
+    </React.Fragment>
   );
 };
 

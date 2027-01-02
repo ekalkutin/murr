@@ -1,8 +1,6 @@
-import { PlusIcon } from 'lucide-react';
 import type React from 'react';
 
 import type { MachineDto } from '@murr/contracts/server/machines';
-import { Button } from '@murr/ui/primitives/button';
 
 import { useMessages } from '../../../shared/i18n';
 import { Page } from '../../../shared/ui';
@@ -25,21 +23,15 @@ export const MachinesContent: React.FC<Props> = (props) => {
   const isEmpty = machines.length === 0;
 
   return (
-    <Page
-      title={t('title')}
-      actions={
-        !isEmpty && (
-          <Button variant='secondary' onClick={pairing.open}>
-            <PlusIcon />
-            {t('add')}
-          </Button>
-        )
-      }
-    >
+    <Page title={t('title')}>
       {isEmpty ? (
         <NoMachines onAdd={pairing.open} />
       ) : (
-        <MachineList machines={machines} isStale={isStale} />
+        <MachineList
+          machines={machines}
+          isStale={isStale}
+          onAdd={pairing.open}
+        />
       )}
       <PairingDialog pairing={pairing} />
     </Page>

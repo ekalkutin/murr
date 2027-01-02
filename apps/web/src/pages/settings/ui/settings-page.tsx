@@ -1,5 +1,5 @@
 import { SettingsIcon, UserIcon, XIcon } from 'lucide-react';
-import type React from 'react';
+import React from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 
 import { Button } from '@murr/ui/primitives/button';
@@ -17,7 +17,7 @@ export const SettingsPage: React.FC = () => {
   const t = useMessages('settingsPage');
 
   return (
-    <>
+    <React.Fragment>
       <PageHeader>
         <Button
           variant='ghost'
@@ -56,6 +56,6 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       </PagePanel>
-    </>
+    </React.Fragment>
   );
 };

@@ -48,7 +48,11 @@ export class SystemdService extends SystemService {
 
     return systemdUnit({
       command: [node, murr, 'start'],
-      environment: { NO_COLOR: '1', MURR_HOME: murrHome() },
+      environment: {
+        NO_COLOR: '1',
+        MURR_HOME: murrHome(),
+        ...customDirectories(),
+      },
     });
   }
 
@@ -101,3 +105,13 @@ export class SystemdService extends SystemService {
     );
   }
 }
+
+/** Без них обновление поставило бы Murr в другую папку. */
+const customDirectories = (): Record<string, string> => {
+  const { XDG_DATA_HOME, XDG_CONFIG_HOME } = process.env;
+
+  return {
+    ...(XDG_DATA_HOME && { XDG_DATA_HOME }),
+    ...(XDG_CONFIG_HOME && { XDG_CONFIG_HOME }),
+  };
+};

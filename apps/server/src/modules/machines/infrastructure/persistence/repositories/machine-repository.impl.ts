@@ -5,7 +5,10 @@ import {
   restoreAggregate,
 } from '../../../../../shared/database/index.js';
 import type { AccountId } from '../../../../../shared/kernel/index.js';
-import { MachineRepository } from '../../../application/ports/index.js';
+import {
+  MachineRepository,
+  type MachineReport,
+} from '../../../application/ports/index.js';
 import { Machine } from '../../../domain/entities/index.js';
 import type {
   MachineId,
@@ -39,6 +42,17 @@ export class MachineRepositoryImpl extends MachineRepository {
     const row = await this.database.writer.orm.machines.Machine.where({
       id: id.value,
     }).updateFirst({ lastSeenAt: seenAt });
+
+    return row !== null;
+  }
+
+  public override async saveReport(
+    id: MachineId,
+    report: MachineReport,
+  ): Promise<boolean> {
+    const row = await this.database.writer.orm.machines.Machine.where({
+      id: id.value,
+    }).updateFirst({ ...report, updateReportedAt: new Date() });
 
     return row !== null;
   }
