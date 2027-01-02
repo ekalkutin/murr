@@ -20,4 +20,5 @@ export {
   type NewChat,
   type NewChatItem,
   type PendingMessage,
+  type SavedSession,
 } from './chat-store.js';

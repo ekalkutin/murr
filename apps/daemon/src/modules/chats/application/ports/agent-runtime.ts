@@ -68,6 +68,8 @@ export type AgentEvent = Readonly<
 export abstract class AgentSession {
   /** По нему сессию продолжают, даже после перезапуска daemon. */
   public abstract readonly id: string;
+  /** Последних инструкций, которые агент получил. Сохраните вместе с `id`. */
+  public abstract readonly instructionsHash: string | null;
   /**
    * Завершается, когда сессию закрыли, чтобы обновить runtime: следующее
    * сообщение продолжит её по `id`. Если runtime упал, завершается ошибкой.
@@ -118,6 +120,8 @@ export type OpenSessionOptions = Readonly<{
   agentId: string;
   /** `null` начинает новую сессию. */
   sessionId: string | null;
+  /** Сохранённый вместе с `sessionId`: новые инструкции агент получит один раз. */
+  instructionsHash: string | null;
   /**
    * Срабатывает, если сессия не открылась или не закрылась вовремя: сразу
    * завершите её процессы.

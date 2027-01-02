@@ -31,6 +31,7 @@ import {
   type NewChat,
   type NewChatItem,
   type PendingMessage,
+  type SavedSession,
 } from '../../application/ports/index.js';
 import {
   isOpenItem,
@@ -503,18 +504,29 @@ export class ChatStoreImpl extends ChatStore {
     this.run('UPDATE item SET is_sending = 1 WHERE id = ?', messageId);
   }
 
-  public findRuntimeSessionId(chatId: string): string | null {
+  public findRuntimeSession(chatId: string): SavedSession | null {
     const row = this.get(
-      'SELECT runtime_session_id FROM chat WHERE id = ? AND is_deleted = 0',
+      `SELECT runtime_session_id, instructions_hash FROM chat
+       WHERE id = ? AND is_deleted = 0 AND runtime_session_id IS NOT NULL`,
       chatId,
     );
-    return (row?.runtime_session_id ?? null) as string | null;
+    return row
+      ? {
+          id: String(row.runtime_session_id),
+          instructionsHash: row.instructions_hash as string | null,
+        }
+      : null;
   }
 
-  public saveRuntimeSessionId(chatId: string, id: string): void {
+  public saveRuntimeSession(
+    chatId: string,
+    { id, instructionsHash }: SavedSession,
+  ): void {
     this.run(
-      'UPDATE chat SET runtime_session_id = ?, needs_digest = 0 WHERE id = ?',
+      `UPDATE chat SET runtime_session_id = ?, instructions_hash = ?,
+         needs_digest = 0 WHERE id = ?`,
       id,
+      instructionsHash,
       chatId,
     );
   }

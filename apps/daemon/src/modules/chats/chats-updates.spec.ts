@@ -10,8 +10,10 @@ import {
   ApprovalOptionKind,
   ApprovalStatus,
   ChatCommand,
+  ChatEvent,
   ChatItemKind,
   MessageDelivery,
+  MessageStatus,
   QuestionFormStatus,
   RunStatus,
 } from '@murr/contracts/daemon/chats';
@@ -249,6 +251,48 @@ it('stops the background work of an outdated session and tells about it', async 
   ]);
   finish();
   expect(runOf(chatId).status).toBe(RunStatus.Completed);
+});
+
+it('closes an unfinished reply of the background together with the session', async () => {
+  const chatId = await createChat();
+  finish();
+  const { session } = daemon.runtime;
+  session.isFree = false;
+  session.events.next({
+    type: AgentEventType.MessageChunk,
+    messageId: 'a',
+    text: 'Still check',
+  });
+  session.events.next({
+    type: AgentEventType.MessageChunk,
+    messageId: 'a',
+    text: 'ing',
+  });
+  session.isOutdated = true;
+
+  await say(chatId, 'Second');
+
+  expect(daemon.store.listItems(chatId, null).items).toMatchObject([
+    {},
+    { status: MessageStatus.Unfinished, text: 'Still checking' },
+    { text: 'Second' },
+    { kind: ChatItemKind.WorkStopped },
+  ]);
+  expect(daemon.openClient().of(ChatEvent.MessageChunk)).toEqual([]);
+});
+
+it('remembers after a restart which instructions the agent has got', async () => {
+  const chatId = await createChat();
+  daemon.runtime.session.instructionsHash = 'new';
+  await say(chatId, 'Second');
+  finish();
+  daemon.crash();
+
+  daemon = new TestDaemon(path);
+  client = daemon.openClient();
+  await say(chatId, 'Third');
+
+  expect(daemon.runtime.session.instructionsHash).toBe('new');
 });
 
 it('remembers processes left by a session that was closed for an update', async () => {

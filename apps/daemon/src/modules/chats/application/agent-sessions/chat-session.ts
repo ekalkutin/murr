@@ -29,6 +29,7 @@ import {
   type AgentRuntime,
   type AgentSession,
   type ChatStore,
+  type SavedSession,
 } from '../ports/index.js';
 
 import {
@@ -375,17 +376,22 @@ export class ChatSession {
     const agentId = store.findChat(chatId)?.agentId;
     if (!agentId) throw new Error(`Chat ${chatId} does not exist`);
 
-    const open = (sessionId: string | null) =>
-      runtime.open({ agentId, sessionId, signal: this.forcedEnd.signal });
-    const sessionId = store.findRuntimeSessionId(chatId);
+    const open = (known: SavedSession | null) =>
+      runtime.open({
+        agentId,
+        sessionId: known?.id ?? null,
+        instructionsHash: known?.instructionsHash ?? null,
+        signal: this.forcedEnd.signal,
+      });
+    const known = store.findRuntimeSession(chatId);
     // Агент работал, но id его сессии не успели сохранить.
     const isForgotten =
-      !sessionId && !store.needsDigest(chatId) && store.hasAgentItems(chatId);
+      !known && !store.needsDigest(chatId) && store.hasAgentItems(chatId);
     if (!isForgotten)
       try {
-        return await open(sessionId);
+        return await open(known);
       } catch (error) {
-        const isLost = sessionId && error instanceof RuntimeSessionNotFound;
+        const isLost = known && error instanceof RuntimeSessionNotFound;
         if (!isLost || this.isClosed) throw error;
       }
 
@@ -494,7 +500,7 @@ export class ChatSession {
     await this.unsaved.add(() =>
       store.write(() => {
         onPassed();
-        store.saveRuntimeSessionId(chatId, session.id);
+        store.saveRuntimeSession(chatId, session);
       }),
     );
     this.isIdSaved = true;
@@ -544,7 +550,7 @@ export class ChatSession {
     const { chatId, store } = this.options;
     const { session } = this;
     if (!session || !this.hasSent || this.isIdSaved) return;
-    store.write(() => store.saveRuntimeSessionId(chatId, session.id));
+    store.write(() => store.saveRuntimeSession(chatId, session));
     this.isIdSaved = true;
   }
 

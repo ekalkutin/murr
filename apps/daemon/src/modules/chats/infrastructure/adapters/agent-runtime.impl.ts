@@ -5,6 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import type { MachineAgentDto } from '@murr/contracts/server/machines';
 
+import { containsPath } from '../../../../shared/contains-path.js';
 import { AgentFolders, KnownAgents } from '../../../agents/index.js';
 import {
   OpenRuntimeSessionUseCase,
@@ -22,7 +23,7 @@ import {
   type OpenSessionOptions,
 } from '../../application/ports/index.js';
 
-import { AgentSessionImpl } from './agent-session.impl.js';
+import { AgentSessionImpl, hashOf } from './agent-session.impl.js';
 
 const AGENT_TIMEOUT_MS = 10_000;
 
@@ -48,12 +49,23 @@ export class AgentRuntimeImpl extends AgentRuntime {
 
     const folder = await this.folders.provide(agentId);
     const { available, missing } = await this.checkFolders(agent);
-    const session = await this.openSession(agent, folder, available, options);
+    const instructions = instructionsFor(agent);
+    const session = await this.openSession(
+      agent,
+      instructions,
+      folder,
+      available,
+      options,
+    );
 
     return new AgentSessionImpl(session, {
       introduction: describeFolders(folder, available, missing),
       runtimeKind: agent.runtimeKind,
       permissionMode: agent.permissionMode,
+      instructions: () => instructionsFor(this.agents.find(agentId) ?? agent),
+      instructionsHash: options.sessionId
+        ? options.instructionsHash
+        : hashOf(instructions),
       permissionModes: this.agents.permissionModeOf(agentId),
       hasNewSettings: () => {
         const current = this.agents.find(agentId);
@@ -65,7 +77,10 @@ export class AgentRuntimeImpl extends AgentRuntime {
         const current = this.agents.find(agentId);
         return (
           !!current &&
-          available.some((folder) => !current.folders.includes(folder))
+          available.some(
+            (folder) =>
+              !current.folders.some((left) => containsPath(left, folder)),
+          )
         );
       },
     });
@@ -81,7 +96,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
   }
 
   private async openSession(
-    { name, instructions, runtimeKind, permissionMode }: MachineAgentDto,
+    { runtimeKind, permissionMode }: MachineAgentDto,
+    instructions: string,
     folder: string,
     additionalFolders: string[],
     { sessionId, signal }: OpenSessionOptions,
@@ -91,9 +107,7 @@ export class AgentRuntimeImpl extends AgentRuntime {
         folder,
         additionalFolders,
         permissionMode,
-        instructions: [instructionsFor(name), instructions]
-          .filter(Boolean)
-          .join('\n\n'),
+        instructions,
         sessionId: sessionId ?? undefined,
         signal,
       });
@@ -126,14 +140,17 @@ const isFolder = async (path: string): Promise<boolean> => {
   }
 };
 
-const instructionsFor = (name: string): string =>
+const instructionsFor = ({ name, instructions }: MachineAgentDto): string =>
+  [introductionOf(name), instructions].filter(Boolean).join('\n\n');
+
+const introductionOf = (name: string): string =>
   `You are ${name}, an agent of Murr. You talk to one person, who reads only your replies.
 Your current folder belongs to you. The user may give you other folders, a message tells which. Before you work in one of them, read its AGENTS.md and CLAUDE.md, if there are any, and follow them there.
 Other chats with you may work in the same folders right now. Before you change a file, check that it is as you expect, and never undo or overwrite changes you did not make.`;
 
 /**
- * Пути приходят с сообщением, а не в инструкциях: те Claude при продолжении
- * сессии не обновляет.
+ * Пути приходят с сообщением, а не в инструкциях: те при продолжении сессии
+ * остаются прежними.
  */
 const describeFolders = (
   folder: string,
