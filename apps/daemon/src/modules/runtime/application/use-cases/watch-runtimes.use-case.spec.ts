@@ -8,6 +8,7 @@ import {
   type ReportedRuntimeDto,
 } from '@murr/contracts/server/machines';
 
+import { RuntimeStates } from '../../domain/entities/index.js';
 import type { RuntimeDetector } from '../ports/index.js';
 
 import { WatchRuntimesUseCase } from './watch-runtimes.use-case.js';
@@ -18,11 +19,15 @@ const codex = (status: RuntimeStatus): ReportedRuntimeDto => ({
   kind: RuntimeKind.Codex,
   status,
   version: null,
+  availableVersion: null,
+  updateStatus: null,
 });
 const claudeCode: ReportedRuntimeDto = {
   kind: RuntimeKind.ClaudeCode,
   status: RuntimeStatus.Ready,
   version: '2.1.358',
+  availableVersion: null,
+  updateStatus: null,
 };
 
 const detectCodex = vi.fn<RuntimeDetector['detect']>();
@@ -34,10 +39,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
   Logger.overrideLogger({ log: () => {}, error: () => {}, warn });
-  const watchRuntimes = new WatchRuntimesUseCase([
-    { kind: RuntimeKind.ClaudeCode, detect: async () => claudeCode },
-    { kind: RuntimeKind.Codex, detect: detectCodex },
-  ]);
+  const watchRuntimes = new WatchRuntimesUseCase(
+    [
+      { kind: RuntimeKind.ClaudeCode, detect: async () => claudeCode },
+      { kind: RuntimeKind.Codex, detect: detectCodex },
+    ],
+    new RuntimeStates(),
+  );
   watching = watchRuntimes.start();
   watchRuntimes.runtimes.subscribe(onChange);
 });

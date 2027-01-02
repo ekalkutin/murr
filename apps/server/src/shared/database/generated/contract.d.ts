@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b6e22ba8f49fa6e091536543baee3586c45df18814ef4d3b0e863b7f0d13ca41'>;
+  StorageHashBase<'e9e17e8459a8308ff79937fbc05396ff1c6b6b3afdd1a16b7653f00b61d05039'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -375,10 +375,13 @@ export namespace Models {
     readonly [RelationKeys]?: 'owner';
   };
   export type machines_Runtime = {
+    availableVersion: FieldOutputTypes['machines']['Runtime']['availableVersion'];
     id: FieldOutputTypes['machines']['Runtime']['id'];
     kind: FieldOutputTypes['machines']['Runtime']['kind'];
     machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
     status: FieldOutputTypes['machines']['Runtime']['status'];
+    updateReportedAt: FieldOutputTypes['machines']['Runtime']['updateReportedAt'];
+    updateStatus: FieldOutputTypes['machines']['Runtime']['updateStatus'];
     version: FieldOutputTypes['machines']['Runtime']['version'];
     machine: machines_Machine;
     readonly [RelationKeys]?: 'machine';
@@ -744,6 +747,12 @@ type ContractBase = Omit<
             };
             readonly runtime: {
               columns: {
+                readonly availableVersion: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -766,6 +775,19 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updateReportedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly updateStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly version: {
@@ -1149,6 +1171,10 @@ type ContractBase = Omit<
           };
           readonly Runtime: {
             readonly fields: {
+              readonly availableVersion: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -1163,6 +1189,18 @@ type ContractBase = Omit<
               };
               readonly status: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updateReportedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly updateStatus: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly version: {
@@ -1188,10 +1226,13 @@ type ContractBase = Omit<
               readonly table: 'runtime';
               readonly namespaceId: 'machines';
               readonly fields: {
+                readonly availableVersion: { readonly column: 'availableVersion' };
                 readonly id: { readonly column: 'id' };
                 readonly kind: { readonly column: 'kind' };
                 readonly machineId: { readonly column: 'machineId' };
                 readonly status: { readonly column: 'status' };
+                readonly updateReportedAt: { readonly column: 'updateReportedAt' };
+                readonly updateStatus: { readonly column: 'updateStatus' };
                 readonly version: { readonly column: 'version' };
               };
             };

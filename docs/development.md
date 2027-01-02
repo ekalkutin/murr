@@ -43,7 +43,21 @@ pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
 pnpm --filter @murr/daemon daemon start
 ```
 
+Поговорить с runtime в текущей папке, без сервера и привязки: `node apps/daemon/build/murr.js chat claude-code` или `chat codex`. Сессию продолжает `--resume <id>`.
+
 В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
+
+### Обновление ACP-адаптеров
+
+```sh
+pnpm --filter @murr/daemon adapters:update
+```
+
+Команда записывает в [adapters.json](../apps/daemon/src/modules/runtime/infrastructure/acp/adapters.json) последние версии из npm, контрольные суммы и минимальные версии CLI. Если набор пакетов изменился так, что она не может его собрать, файл остаётся прежним.
+
+1. Посмотрите diff. Если изменилась версия `@agentclientprotocol/sdk`, обновите её и в `package.json` daemon.
+2. Соберите daemon и проверьте `chat claude-code` и `chat codex`.
+3. Выпустите релиз. Daemon у пользователей обновится сам и скачает новый адаптер при следующем запуске агента.
 
 ## Схема базы
 

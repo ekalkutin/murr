@@ -1,0 +1,72 @@
+import { once } from 'node:events';
+import { Readable, Writable } from 'node:stream';
+
+import {
+  ndJsonStream,
+  type Stream,
+} from '@agentclientprotocol/sdk/experimental/v2';
+
+import { ProcessGroup } from '../../../../shared/process-group.js';
+import { outputForLog } from '../../../../shared/program-output.js';
+
+const STOP_TIMEOUT_MS = 5_000;
+const OUTPUT_TAIL_LENGTH = 10_000;
+
+/**
+ * Процесс ACP-адаптера. Он сам запускает CLI, поэтому работает в своей группе:
+ * если зависнет, CLI завершится вместе с ним.
+ */
+export class AdapterProcess {
+  public readonly stream: Stream;
+  private readonly group: ProcessGroup;
+  private readonly exited: Promise<string>;
+  private errorOutput = '';
+  private stopping?: Promise<string>;
+
+  constructor(
+    path: string,
+    environment: NodeJS.ProcessEnv,
+    private readonly stopTimeoutMs = STOP_TIMEOUT_MS,
+  ) {
+    this.group = new ProcessGroup(process.execPath, [path], environment);
+    const { leader } = this.group;
+    this.exited = once(leader, 'exit').then(
+      ([code, signal]) =>
+        signal ? `killed by ${signal}` : `exited with code ${code}`,
+      (error: unknown) => `did not start, ${error}`,
+    );
+    leader.stderr.on('data', (chunk: Buffer) => {
+      this.errorOutput = `${this.errorOutput}${chunk.toString()}`.slice(
+        -OUTPUT_TAIL_LENGTH,
+      );
+    });
+    this.stream = ndJsonStream(
+      Writable.toWeb(leader.stdin),
+      Readable.toWeb(leader.stdout),
+    );
+  }
+
+  /** Адаптер пишет сюда и обычный лог, поэтому это не причина сбоя. */
+  public lastOutput(): string {
+    return outputForLog(this.errorOutput);
+  }
+
+  /** Возвращает, как завершился процесс. Можно вызвать повторно. */
+  public stop(): Promise<string> {
+    this.stopping ??= this.stopGroup();
+    return this.stopping;
+  }
+
+  private async stopGroup(): Promise<string> {
+    this.group.leader.stdin.destroy();
+
+    try {
+      const hasEnded =
+        (await this.group.hasEnded(this.stopTimeoutMs)) ||
+        (await this.group.stop());
+      return hasEnded ? await this.exited : 'did not stop';
+    } finally {
+      this.group.release();
+    }
+  }
+}

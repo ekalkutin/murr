@@ -3,9 +3,11 @@ import { z } from 'zod';
 
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { CLAUDE_CODE_ADAPTER } from '../acp/adapters.js';
 import { CliDetector } from '../cli/cli-detector.js';
 import type { Executable } from '../cli/executable.js';
 import { Executables } from '../cli/executables.js';
+import { LatestVersions } from '../cli/latest-versions.js';
 
 const SUBSCRIPTION_METHODS = [
   'claude.ai',
@@ -22,11 +24,12 @@ const authStatusSchema = z.object({
 export class ClaudeCodeDetector extends CliDetector {
   public override readonly kind = RuntimeKind.ClaudeCode;
   protected override readonly command = 'claude';
-  /** Требование `@agentclientprotocol/claude-agent-acp` 0.120.1. */
-  protected override readonly minimumVersion = '2.1.327';
+  protected override readonly packageName = '@anthropic-ai/claude-code';
+  protected override readonly minimumVersion =
+    CLAUDE_CODE_ADAPTER.minimumCliVersion;
 
-  constructor(executables: Executables) {
-    super(executables);
+  constructor(executables: Executables, latestVersions: LatestVersions) {
+    super(executables, latestVersions);
   }
 
   protected override async hasSubscription(cli: Executable): Promise<boolean> {

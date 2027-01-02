@@ -269,6 +269,9 @@ importers:
 
   apps/daemon:
     dependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 2.16.1
+        version: 2.16.1(@modelcontextprotocol/server@2.6.0)(zod@4.6.7)
       '@murr/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts
@@ -599,6 +602,15 @@ packages:
 
   '@actions/io@3.0.2':
     resolution: {integrity: sha512-nRBchcMM+QK1pdjO7/idu86rbJI5YHUKCvKs0KxnSYbVe3F51UfGxuZX4Qy/fWlp6l7gWFwIkrOzN+oUK03kfw==}
+
+  '@agentclientprotocol/sdk@2.16.1':
+    resolution: {integrity: sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA==}
+    peerDependencies:
+      '@modelcontextprotocol/server': ^2.4.0
+      zod: ^3.25.76 || ^4.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/server':
+        optional: true
 
   '@alchemy.run/node-utils@2.0.0-beta.88':
     resolution: {integrity: sha512-0E47MUF4WMUVf7QFlTyGRXLnKcc6+dwQCmi11pyWnTX6nGwp+utWsoFJtzlrHWoiaqpsQZ9DaBsI3YyA1fvqwg==}
@@ -7411,6 +7423,12 @@ snapshots:
       undici: 6.29.2
 
   '@actions/io@3.0.2': {}
+
+  '@agentclientprotocol/sdk@2.16.1(@modelcontextprotocol/server@2.6.0)(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
+    optionalDependencies:
+      '@modelcontextprotocol/server': 2.6.0
 
   '@alchemy.run/node-utils@2.0.0-beta.88(effect@4.2.0)':
     dependencies:

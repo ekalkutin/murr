@@ -10,9 +10,11 @@
     "build": "rolldown -c",
     "daemon": "node build/murr.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "adapters:update": "node scripts/update-adapters.ts"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
     "@murr/contracts": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",

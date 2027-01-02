@@ -3,6 +3,7 @@ import type { BehaviorSubject, Observable } from 'rxjs';
 import type {
   MachineUpdateStatus,
   ReportedRuntimeDto,
+  RuntimeKind,
 } from '@murr/contracts/server/machines';
 
 import type { Machine } from '../../domain/entities/index.js';
@@ -12,6 +13,8 @@ export type ConnectOptions = Readonly<{
   updateStatus: BehaviorSubject<MachineUpdateStatus | null>;
   /** Последнее значение сервер получает при каждом подключении. */
   runtimes: Observable<ReportedRuntimeDto[]>;
+  /** Пользователь попросил обновить или установить runtime. */
+  onUpdateRuntime: (kind: RuntimeKind) => void;
   /** Сервер говорит на другой версии протокола. */
   onUnsupportedProtocol: () => void;
 }>;

@@ -28,6 +28,7 @@ export default {
   },
   machines: {
     machineNotFound: 'This machine is already unpaired.',
+    machineOffline: 'This machine is offline.',
   },
   agents: {
     agentNotFound: 'This agent is already deleted.',

@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { RuntimeKind } from '@murr/contracts/server/machines';
 
+import { CODEX_ADAPTER } from '../acp/adapters.js';
 import { CliDetector } from '../cli/cli-detector.js';
 import type { Executable } from '../cli/executable.js';
 import { Executables } from '../cli/executables.js';
+import { LatestVersions } from '../cli/latest-versions.js';
 
 const SUBSCRIPTION = 'Logged in using ChatGPT';
 const ANY_ANSWER = /logged in/i;
@@ -13,11 +15,11 @@ const ANY_ANSWER = /logged in/i;
 export class CodexDetector extends CliDetector {
   public override readonly kind = RuntimeKind.Codex;
   protected override readonly command = 'codex';
-  /** Требование `@agentclientprotocol/codex-acp` 2.18.0. */
-  protected override readonly minimumVersion = '0.166.0';
+  protected override readonly packageName = '@openai/codex';
+  protected override readonly minimumVersion = CODEX_ADAPTER.minimumCliVersion;
 
-  constructor(executables: Executables) {
-    super(executables);
+  constructor(executables: Executables, latestVersions: LatestVersions) {
+    super(executables, latestVersions);
   }
 
   protected override async hasSubscription(cli: Executable): Promise<boolean> {

@@ -61,7 +61,13 @@ type SocketState = {
   readonly silenceTimer: NodeJS.Timeout;
   /** Есть только у подтверждённого соединения. */
   machineId?: MachineId;
+  connection?: MachineConnection;
+  /** Завершается, когда обработаны все полученные списки runtime. */
+  runtimesSaved: Promise<void>;
 };
+
+const send = (socket: WebSocket, event: ServerEventDto): void =>
+  socket.send(JSON.stringify(event));
 
 /** Машина в сети, пока её daemon держит здесь подтверждённое соединение. */
 @Public()
@@ -88,13 +94,13 @@ export class MachinesGateway
       () => socket.terminate(),
       MachineHeartbeat.silenceLimitMs,
     );
-    this.states.set(socket, { nonce, silenceTimer });
+    this.states.set(socket, {
+      nonce,
+      silenceTimer,
+      runtimesSaved: Promise.resolve(),
+    });
 
-    const challenge: ServerEventDto = {
-      event: ServerEvent.Challenge,
-      data: { nonce },
-    };
-    socket.send(JSON.stringify(challenge));
+    send(socket, { event: ServerEvent.Challenge, data: { nonce } });
   }
 
   public handleDisconnect(socket: WebSocket): void {
@@ -122,6 +128,8 @@ export class MachinesGateway
     const id = new MachineId(machineId);
     const connection: MachineConnection = {
       isOpen: () => socket.readyState === WebSocket.OPEN,
+      updateRuntime: (kind) =>
+        send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
       close: (reason) => socket.close(closeCodes[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
@@ -138,6 +146,7 @@ export class MachinesGateway
     }
 
     state.machineId = id;
+    state.connection = connection;
     state.silenceTimer.refresh();
     return { event: ServerEvent.Authenticated };
   }
@@ -170,14 +179,25 @@ export class MachinesGateway
     @ConnectedSocket() socket: WebSocket,
     @MessageBody() body: unknown,
   ): Promise<void> {
-    const machineId = this.states.get(socket)?.machineId;
+    const state = this.states.get(socket);
     const report = reportRuntimesSchema.safeParse(body);
-    if (!machineId || !report.success) {
+    if (!state?.machineId || !state.connection || !report.success) {
       socket.close();
       return;
     }
 
-    await this.reportMachineRuntimes.execute(machineId, report.data.runtimes);
+    const { machineId, connection } = state;
+    // Nest обрабатывает сообщения параллельно, и старый список мог бы
+    // записаться после нового.
+    const saving = state.runtimesSaved.then(() =>
+      this.reportMachineRuntimes.execute(
+        machineId,
+        connection,
+        report.data.runtimes,
+      ),
+    );
+    state.runtimesSaved = saving.catch(() => {});
+    await saving;
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

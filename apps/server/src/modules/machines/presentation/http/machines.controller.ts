@@ -13,6 +13,7 @@ import {
   MachinesApi,
   machineSchema,
   pairMachineSchema,
+  runtimeSchema,
   type CreatedPairingCodeDto,
   type MachineDto,
   type PairedMachineDto,
@@ -20,12 +21,13 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { CurrentAccountId, Public } from '../../../../shared/http/index.js';
-import type { AccountId } from '../../../../shared/kernel/index.js';
+import { RuntimeId, type AccountId } from '../../../../shared/kernel/index.js';
 import {
   CreatePairingCodeUseCase,
   ListMachinesUseCase,
   PairMachineUseCase,
   UnpairMachineUseCase,
+  UpdateRuntimeUseCase,
 } from '../../application/use-cases/index.js';
 import { MachineId } from '../../domain/value-objects/index.js';
 
@@ -36,6 +38,7 @@ export class MachinesController {
     private readonly pairMachineUseCase: PairMachineUseCase,
     private readonly listMachinesUseCase: ListMachinesUseCase,
     private readonly unpairMachineUseCase: UnpairMachineUseCase,
+    private readonly updateRuntimeUseCase: UpdateRuntimeUseCase,
   ) {}
 
   @Get(MachinesApi.List)
@@ -59,6 +62,18 @@ export class MachinesController {
     @Body({ schema: pairMachineSchema }) dto: PairMachineDto,
   ): Promise<PairedMachineDto> {
     return this.pairMachineUseCase.execute(dto);
+  }
+
+  @Post(MachinesApi.UpdateRuntime)
+  @HttpCode(HttpStatus.ACCEPTED)
+  public async updateRuntime(
+    @CurrentAccountId() accountId: AccountId,
+    @Param('runtimeId', { schema: runtimeSchema.shape.id }) runtimeId: string,
+  ): Promise<void> {
+    await this.updateRuntimeUseCase.execute(
+      accountId,
+      new RuntimeId(runtimeId),
+    );
   }
 
   @Delete(MachinesApi.Unpair)

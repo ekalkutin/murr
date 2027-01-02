@@ -44,9 +44,18 @@ export class ListMachinesUseCase {
   }
 }
 
-const toRuntimeDto = ({ id, kind, status, version }: Runtime): RuntimeDto => ({
+const toRuntimeDto = ({
+  id,
+  kind,
+  status,
+  version,
+  availableVersion,
+  updateStatus,
+}: Runtime): RuntimeDto => ({
   id: id.value,
   kind,
   status,
   version,
+  availableVersion,
+  updateStatus,
 });

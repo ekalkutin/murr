@@ -15,8 +15,27 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
     super();
   }
 
+  public override async lockByMachine(id: MachineId): Promise<void> {
+    const { writer } = this.database;
+    await writer.execute(
+      writer.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`runtimes:${id.value}`}, 0))`
+        .affectedCount()
+        .build(),
+    );
+  }
+
   public override async save(runtime: Runtime): Promise<void> {
-    const { id, machineId, kind, status, version } = runtime;
+    const {
+      id,
+      machineId,
+      kind,
+      status,
+      version,
+      availableVersion,
+      updateStatus,
+      updateReportedAt,
+    } = runtime;
 
     await this.database.writer.orm.machines.Runtime.upsert({
       create: {
@@ -25,8 +44,17 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
         kind,
         status,
         version,
+        availableVersion,
+        updateStatus,
+        updateReportedAt,
       },
-      update: { status, version },
+      update: {
+        status,
+        version,
+        availableVersion,
+        updateStatus,
+        updateReportedAt,
+      },
     });
   }
 

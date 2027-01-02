@@ -23,6 +23,7 @@ import {
   pairedMachineSchema,
   RuntimeKind,
   RuntimeStatus,
+  RuntimeUpdateStatus,
   ServerEvent,
   serverEventSchema,
   type AuthenticateMachineDto,
@@ -37,6 +38,7 @@ import { UnitOfWork } from '../../../shared/kernel/index.js';
 import {
   MachineRepository,
   PairingCodeRepository,
+  RuntimeRepository,
 } from '../application/ports/index.js';
 import { PairingCode } from '../domain/entities/index.js';
 import { MachineId } from '../domain/value-objects/index.js';
@@ -481,15 +483,179 @@ it('keeps the id of a runtime when its status changes', async () => {
     kind,
     status: RuntimeStatus.NotInstalled,
     version: null,
+    availableVersion: null,
+    updateStatus: null,
   });
   const ready = await report({
     kind,
     status: RuntimeStatus.Ready,
     version: '0.180.0',
+    availableVersion: '0.181.0',
+    updateStatus: null,
   });
 
   expect(ready).toBe(missing);
   socket.close();
+});
+
+it('asks the machine to update a runtime and follows the progress', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  const codex: ReportedRuntimeDto = {
+    kind: RuntimeKind.Codex,
+    status: RuntimeStatus.Outdated,
+    version: '0.99.0',
+    availableVersion: '0.180.0',
+    updateStatus: null,
+  };
+  const report = (runtime: ReportedRuntimeDto) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: { runtimes: [runtime] },
+    });
+  const findCodex = async () => (await findMachine(id))?.runtimes[0];
+  report(codex);
+  const runtimeId = await vi.waitFor(async () => {
+    const runtime = await findCodex();
+    expect(runtime).toMatchObject(codex);
+    return runtime!.id;
+  });
+  const update = ({ cookie }: Owner) =>
+    request(
+      'POST',
+      MachinesApi.UpdateRuntime.replace(':runtimeId', runtimeId),
+      { cookie },
+    );
+
+  expect((await update(stranger)).status).toBe(404);
+  expect(await findCodex()).toMatchObject(codex);
+
+  const command = receive(socket);
+  expect((await update(owner)).status).toBe(202);
+  expect(await command).toEqual({
+    event: ServerEvent.UpdateRuntime,
+    data: { kind: RuntimeKind.Codex },
+  });
+  expect(await findCodex()).toMatchObject({
+    updateStatus: RuntimeUpdateStatus.Updating,
+  });
+
+  report({ ...codex, updateStatus: RuntimeUpdateStatus.Failed });
+  await vi.waitFor(async () =>
+    expect(await findCodex()).toMatchObject({
+      updateStatus: RuntimeUpdateStatus.Failed,
+    }),
+  );
+
+  socket.close();
+  await vi.waitFor(async () =>
+    expect(await statusOf(id)).toBe(MachineStatus.Offline),
+  );
+  const refusal = await update(owner);
+  expect(refusal.status).toBe(409);
+  expect(await refusal.json()).toMatchObject({
+    code: MachinesErrorCode.MachineOffline,
+  });
+});
+
+it('keeps the last of two reports that come back to back', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+  const report = (version: string, updateStatus: RuntimeUpdateStatus | null) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: {
+        runtimes: [
+          {
+            kind: RuntimeKind.Codex,
+            status: RuntimeStatus.Ready,
+            version,
+            availableVersion: null,
+            updateStatus,
+          },
+        ],
+      },
+    });
+  const saveRuntime = vi.spyOn(app.get(RuntimeRepository), 'save');
+
+  // Порядок записи зависит от базы, поэтому одной пары мало.
+  const rounds = 30;
+  for (let round = 1; round <= rounds; round += 1) {
+    const version = `1.0.${round}`;
+    report(version, RuntimeUpdateStatus.Updating);
+    report(version, null);
+    await vi.waitFor(() =>
+      expect(saveRuntime).toHaveBeenCalledTimes(round * 2),
+    );
+    await Promise.all(saveRuntime.mock.results.map(({ value }) => value));
+    await vi.waitFor(async () =>
+      expect((await findMachine(id))?.runtimes[0]?.version).toBe(version),
+    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+
+    expect((await findMachine(id))?.runtimes[0]).toMatchObject({
+      version,
+      updateStatus: null,
+    });
+  }
+
+  saveRuntime.mockRestore();
+  socket.close();
+});
+
+it('ignores a late report of a connection that was replaced', async () => {
+  const { id, privateKey } = await pairMachine();
+  const report = (
+    socket: WebSocket,
+    updateStatus: RuntimeUpdateStatus | null,
+  ) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: {
+        runtimes: [
+          {
+            kind: RuntimeKind.Codex,
+            status: RuntimeStatus.Ready,
+            version: '1.0.0',
+            availableVersion: null,
+            updateStatus,
+          },
+        ],
+      },
+    });
+  const runtimes = app.get(RuntimeRepository);
+  const { lockByMachine } = runtimes;
+  const firstWrite = Promise.withResolvers<void>();
+  const lock = vi
+    .spyOn(runtimes, 'lockByMachine')
+    .mockImplementationOnce(async (machineId) => {
+      await lockByMachine.call(runtimes, machineId);
+      await firstWrite.promise;
+    });
+
+  const old = await connect(id, privateKey);
+  await receive(old);
+  report(old, null);
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledOnce());
+  report(old, RuntimeUpdateStatus.Updating);
+
+  const current = await connect(id, privateKey);
+  await receive(current);
+  report(current, null);
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledTimes(2));
+  firstWrite.resolve();
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledTimes(3));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200);
+  });
+
+  expect((await findMachine(id))?.runtimes[0]?.updateStatus).toBeNull();
+  lock.mockRestore();
+  current.close();
 });
 
 it('does not accept runtimes from a machine that has not proved its identity', async () => {

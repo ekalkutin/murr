@@ -25,6 +25,7 @@ const keyByCode = {
   [IdentityErrorCode.InvalidCredentials]: 'identity.invalidCredentials',
   [IdentityErrorCode.EmailAlreadyTaken]: 'identity.emailAlreadyTaken',
   [MachinesErrorCode.MachineNotFound]: 'machines.machineNotFound',
+  [MachinesErrorCode.MachineOffline]: 'machines.machineOffline',
   [AgentsErrorCode.AgentNotFound]: 'agents.agentNotFound',
   [AgentsErrorCode.AgentNameTaken]: 'agents.nameTaken',
   [AgentsErrorCode.RuntimeNotFound]: 'agents.runtimeNotFound',
