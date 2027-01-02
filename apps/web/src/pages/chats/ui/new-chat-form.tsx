@@ -77,12 +77,7 @@ export const NewChatForm: React.FC<Props> = (props) => {
         </ComposerNotice>
       )}
       {machine && !isFirstConnection && (
-        <ChatNotices
-          agent={agent}
-          machine={machine}
-          state={state}
-          chatId={null}
-        />
+        <ChatNotices machine={machine} state={state} chatId={null} />
       )}
       <div className='relative'>
         <Composer

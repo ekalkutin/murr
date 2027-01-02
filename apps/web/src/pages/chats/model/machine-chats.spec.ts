@@ -19,7 +19,7 @@ import { LinkProblem, LinkStatus, type LinkState } from '@murr/link/client';
 
 import { buildFeed } from './chat-feed';
 import { isRequested, rejectedActions } from './chat-requests';
-import { chatMark, ChatMark, chatsMark, parallelChats } from './chat-status';
+import { chatMark, ChatMark, chatsMark } from './chat-status';
 import {
   initialMachineChats,
   machineChatsReducer,
@@ -383,24 +383,5 @@ describe('chat marks', () => {
     expect(chatsMark([chat(completed, unread), waiting])).toBe(
       ChatMark.NeedsAnswer,
     );
-  });
-
-  it('finds other working chats of the same agent only', () => {
-    const working = run('run', 0, RunStatus.Running);
-    const open = chat(working);
-    const state = receive(
-      initialMachineChats,
-      snapshot(
-        open,
-        chat(working, { id: 'same' }),
-        chat(working, { id: 'stranger', agentId: 'other' }),
-        chat(completed, { id: 'done' }),
-      ),
-    );
-    expect(parallelChats(state, AGENT_ID, CHAT_ID).map(({ id }) => id)).toEqual(
-      ['same'],
-    );
-    // A chat that is only being written has no id.
-    expect(parallelChats(state, AGENT_ID, null)).toHaveLength(2);
   });
 });

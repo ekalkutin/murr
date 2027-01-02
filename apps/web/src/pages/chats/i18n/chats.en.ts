@@ -7,6 +7,7 @@ export default {
   skills: 'Skills',
   memory: 'Memory',
   mcp: 'MCP servers',
+  mcpTab: 'MCP',
   agentSettings: 'Agent settings',
   mainChat: 'Main chat',
   openMainChat: 'Open the main chat',
@@ -164,9 +165,6 @@ export default {
   questionsSkipped: 'You skipped the questions',
   questionsExpired: 'The agent no longer waits for answers',
 
-  parallelTitle: 'Another chat works in the same folder',
-  parallelText:
-    '“{{title}}” is running too. The agents may overwrite each other’s changes.',
   openChat: 'Open it',
   connecting: 'Connecting to “{{machine}}”…',
   reconnecting: 'The connection broke, connecting again…',
