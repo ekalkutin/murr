@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 
 import { pageTitle } from '../lib';
 
@@ -7,21 +7,19 @@ import { PagePanel } from './page-panel';
 
 type Props = {
   title: string;
-  actions?: React.ReactNode;
   children: React.ReactNode;
 };
 
 export const Page: React.FC<Props> = (props) => {
-  const { title, actions, children } = props;
+  const { title, children } = props;
 
   return (
-    <>
+    <React.Fragment>
       <title>{pageTitle(title)}</title>
       <PageHeader>
         <h1 className='truncate text-sm font-medium'>{title}</h1>
-        {actions}
       </PageHeader>
       <PagePanel>{children}</PagePanel>
-    </>
+    </React.Fragment>
   );
 };

@@ -7,6 +7,7 @@ import {
   UninstallServiceCommand,
 } from './service.command.js';
 import { StartCommand } from './start.command.js';
+import { UpdateCommand } from './update.command.js';
 
 export const COMMANDS: Provider[] = [
   PairCommand,
@@ -14,4 +15,5 @@ export const COMMANDS: Provider[] = [
   ServiceCommand,
   InstallServiceCommand,
   UninstallServiceCommand,
+  UpdateCommand,
 ];

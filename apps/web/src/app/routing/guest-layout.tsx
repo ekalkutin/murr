@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import { Navigate, Outlet } from 'react-router';
 
 import { Routes } from '../../shared/config';
@@ -11,9 +11,9 @@ export const GuestLayout: React.FC = () => {
 
   // The form stays on screen until the home page is ready.
   return (
-    <>
+    <React.Fragment>
       {signedIn && <Navigate to={Routes.Home} replace />}
       <Outlet />
-    </>
+    </React.Fragment>
   );
 };

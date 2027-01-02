@@ -28,7 +28,7 @@ export const MachinesPage: React.FC = () => {
     <Page title={t('title')}>
       {error ? (
         <div className='px-4 py-6 md:px-6'>
-          <Notice variant='destructive' className='mx-auto max-w-240'>
+          <Notice variant='destructive' className='mx-auto max-w-180'>
             {errorText({ message: errorKey(error) })}
           </Notice>
         </div>

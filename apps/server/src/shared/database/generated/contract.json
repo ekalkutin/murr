@@ -128,6 +128,30 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "updateReportedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "updateStatus": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -167,6 +191,15 @@
                 },
                 "publicKey": {
                   "column": "publicKey"
+                },
+                "updateReportedAt": {
+                  "column": "updateReportedAt"
+                },
+                "updateStatus": {
+                  "column": "updateStatus"
+                },
+                "version": {
+                  "column": "version"
                 }
               },
               "namespaceId": "machines",
@@ -337,6 +370,24 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "updateReportedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "updateStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "version": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -451,7 +502,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "80217303b863cf0d93c70d5665f505ff0184b8cfbe8a23afac9aac8b7ee672fa"
+    "storageHash": "b38dc0ba4a458cf0586448b6fdddfb99bb57d03db00d249c6b6c632458021351"
   },
   "execution": {
     "executionHash": "a93ad80499d6004b10a0c8e09ae8819c9ae12176a55caa3384833679a03da7dc",

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   catchError,
+  defer,
   EMPTY,
   ignoreElements,
   interval,
@@ -9,6 +10,7 @@ import {
   mergeMap,
   Observable,
   of,
+  skipWhile,
   tap,
   throwError,
   timeout,
@@ -20,16 +22,22 @@ import {
   MachineHeartbeat,
   MachinesApi,
   ServerEvent,
+  type MachineUpdateStatus,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
+import { MURR_VERSION } from '../../../../shared/murr-version.js';
 import { MachineUnpaired } from '../../application/exceptions/index.js';
-import { ServerConnection } from '../../application/ports/index.js';
+import {
+  ServerConnection,
+  type ConnectOptions,
+} from '../../application/ports/index.js';
 import type { Machine } from '../../domain/entities/index.js';
 import { ConnectionLost } from '../connection/connection-lost.exception.js';
 import { reconnect } from '../connection/reconnect.js';
 import { ServerSocket } from '../connection/server-socket.js';
 import { webSocketUrl } from '../connection/server-url.js';
+import { UnsupportedProtocol } from '../connection/unsupported-protocol.exception.js';
 
 const UNPAIR_TIMEOUT_MS = 15_000;
 
@@ -40,13 +48,33 @@ type OnAuthenticated = (socket: ServerSocket) => Observable<void>;
 export class ServerConnectionImpl extends ServerConnection {
   private readonly logger = new Logger('Connection');
 
-  public override connect(machine: Machine): Observable<void> {
-    return this.connectOnce(machine, (socket) =>
-      merge(of(undefined), this.sendPings(socket)),
-    ).pipe(
-      tap(() =>
-        this.logger.log(`"${machine.name}" is online at ${machine.serverUrl}`),
-      ),
+  public override connect(
+    machine: Machine,
+    { updateStatus, onUnsupportedProtocol }: ConnectOptions,
+  ): Observable<void> {
+    return defer(() => {
+      const reported = updateStatus.value;
+      const changes = updateStatus.pipe(
+        skipWhile((status) => status === reported),
+      );
+
+      return this.connectOnce(machine, reported, (socket) =>
+        merge(
+          of(undefined),
+          this.sendPings(socket),
+          this.reportUpdates(socket, changes),
+        ),
+      );
+    }).pipe(
+      tap({
+        next: () =>
+          this.logger.log(
+            `"${machine.name}" is online at ${machine.serverUrl}`,
+          ),
+        error: (error: unknown) => {
+          if (error instanceof UnsupportedProtocol) onUnsupportedProtocol();
+        },
+      }),
       reconnect((delayMs, reason) =>
         this.logger.warn(
           `${reason}, retrying in ${(delayMs / 1000).toFixed(1)} s`,
@@ -56,7 +84,7 @@ export class ServerConnectionImpl extends ServerConnection {
   }
 
   public override async unpair(machine: Machine): Promise<void> {
-    const unpairing = this.connectOnce(machine, (socket) => {
+    const unpairing = this.connectOnce(machine, null, (socket) => {
       socket.send({ event: DaemonEvent.Unpair });
       return EMPTY;
     }).pipe(
@@ -72,6 +100,7 @@ export class ServerConnectionImpl extends ServerConnection {
 
   private connectOnce(
     machine: Machine,
+    updateStatus: MachineUpdateStatus | null,
     onAuthenticated: OnAuthenticated,
   ): Observable<void> {
     return new Observable((subscriber) => {
@@ -87,7 +116,7 @@ export class ServerConnectionImpl extends ServerConnection {
             with: () => throwError(() => new ConnectionLost()),
           }),
           mergeMap((event) =>
-            this.handle(event, socket, machine, onAuthenticated),
+            this.handle(event, socket, machine, updateStatus, onAuthenticated),
           ),
         )
         .subscribe(subscriber);
@@ -98,6 +127,7 @@ export class ServerConnectionImpl extends ServerConnection {
     event: ServerEventDto,
     socket: ServerSocket,
     machine: Machine,
+    updateStatus: MachineUpdateStatus | null,
     onAuthenticated: OnAuthenticated,
   ): Observable<void> {
     switch (event.event) {
@@ -108,6 +138,8 @@ export class ServerConnectionImpl extends ServerConnection {
             protocolVersion: MACHINE_PROTOCOL_VERSION,
             machineId: machine.id,
             signature: machine.answerChallenge(event.data.nonce),
+            version: MURR_VERSION,
+            updateStatus,
           },
         });
         return EMPTY;
@@ -116,6 +148,18 @@ export class ServerConnectionImpl extends ServerConnection {
       case ServerEvent.Pong:
         return EMPTY;
     }
+  }
+
+  private reportUpdates(
+    socket: ServerSocket,
+    changes: Observable<MachineUpdateStatus | null>,
+  ): Observable<never> {
+    return changes.pipe(
+      tap((status) =>
+        socket.send({ event: DaemonEvent.ReportUpdate, data: { status } }),
+      ),
+      ignoreElements(),
+    );
   }
 
   private sendPings(socket: ServerSocket): Observable<never> {

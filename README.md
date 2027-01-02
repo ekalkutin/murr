@@ -26,11 +26,7 @@ pnpm dev
 
 ## Daemon
 
-Команду установки с готовым кодом показывает страница «Машины». Она работает в Ubuntu и WSL с systemd, x64 и arm64. Чтобы обновить daemon, выполните её без кода:
-
-```sh
-curl -fsSL https://app.murr.run/install.sh | sh
-```
+Команду установки с готовым кодом показывает страница «Машины». Она работает в Ubuntu и WSL с systemd, x64 и arm64. Служба обновляет daemon сама. Чтобы обновить его сразу, выполните `murr update`.
 
 Чтобы удалить, отвяжите машину на странице «Машины» и выполните:
 
@@ -47,7 +43,7 @@ pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
 pnpm --filter @murr/daemon daemon start
 ```
 
-В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`.
+В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
 
 ## Схема базы
 

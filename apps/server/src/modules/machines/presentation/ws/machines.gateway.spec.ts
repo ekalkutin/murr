@@ -7,11 +7,13 @@ import {
   MachineHeartbeat,
 } from '@murr/contracts/server/machines';
 
-import type {
-  ConnectMachineUseCase,
-  DisconnectMachineUseCase,
-  MarkMachineSeenUseCase,
-  UnpairCurrentMachineUseCase,
+import {
+  ConnectResult,
+  type ConnectMachineUseCase,
+  type DisconnectMachineUseCase,
+  type MarkMachineSeenUseCase,
+  type ReportMachineUpdateUseCase,
+  type UnpairCurrentMachineUseCase,
 } from '../../application/use-cases/index.js';
 
 import { MachinesGateway } from './machines.gateway.js';
@@ -20,8 +22,11 @@ const markSeen = vi.fn<MarkMachineSeenUseCase['execute']>();
 
 const connect = () => {
   const gateway = new MachinesGateway(
-    { execute: async () => true } as unknown as ConnectMachineUseCase,
+    {
+      execute: async () => ConnectResult.Connected,
+    } as unknown as ConnectMachineUseCase,
     { execute: markSeen } as unknown as MarkMachineSeenUseCase,
+    { execute: async () => {} } as unknown as ReportMachineUpdateUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { execute: () => {} } as unknown as DisconnectMachineUseCase,
   );
@@ -39,6 +44,8 @@ const connect = () => {
       protocolVersion: MACHINE_PROTOCOL_VERSION,
       machineId: crypto.randomUUID(),
       signature: '',
+      version: '1.0.0',
+      updateStatus: null,
     });
   const sendPings = (count: number) => {
     for (let ping = 0; ping < count; ping++) {

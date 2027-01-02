@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'80217303b863cf0d93c70d5665f505ff0184b8cfbe8a23afac9aac8b7ee672fa'>;
+  StorageHashBase<'b38dc0ba4a458cf0586448b6fdddfb99bb57d03db00d249c6b6c632458021351'>;
 export type ExecutionHash =
   ExecutionHashBase<'a93ad80499d6004b10a0c8e09ae8819c9ae12176a55caa3384833679a03da7dc'>;
 export type ProfileHash =
@@ -338,6 +338,9 @@ export namespace Models {
     name: FieldOutputTypes['machines']['Machine']['name'];
     ownerId: FieldOutputTypes['machines']['Machine']['ownerId'];
     publicKey: FieldOutputTypes['machines']['Machine']['publicKey'];
+    updateReportedAt: FieldOutputTypes['machines']['Machine']['updateReportedAt'];
+    updateStatus: FieldOutputTypes['machines']['Machine']['updateStatus'];
+    version: FieldOutputTypes['machines']['Machine']['version'];
     owner: identity_Account;
     readonly [RelationKeys]?: 'owner';
   };
@@ -459,6 +462,25 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updateReportedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly updateStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly version: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
@@ -634,6 +656,22 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly updateReportedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly updateStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly version: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: {
               readonly owner: {
@@ -659,6 +697,9 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly ownerId: { readonly column: 'ownerId' };
                 readonly publicKey: { readonly column: 'publicKey' };
+                readonly updateReportedAt: { readonly column: 'updateReportedAt' };
+                readonly updateStatus: { readonly column: 'updateStatus' };
+                readonly version: { readonly column: 'version' };
               };
             };
           };

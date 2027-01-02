@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import { Navigate, Outlet } from 'react-router';
 
 import { isUnauthorized } from '../../shared/api';
@@ -15,10 +15,10 @@ export const AccountLayout: React.FC = () => {
   // An expired session keeps the last account next to the error.
   if (isUnauthorized(error))
     return (
-      <>
+      <React.Fragment>
         <Navigate to={Routes.SignIn} replace />
         <PageLoader />
-      </>
+      </React.Fragment>
     );
   if (account) return <Outlet />;
   if (error) throw error;

@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { Subject, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, throwError } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type { KeepMurrUpdatedUseCase } from '../../../update/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
@@ -40,10 +41,16 @@ const lock = {
   acquire: vi.fn<DaemonLock['acquire']>(),
   release: vi.fn<DaemonLock['release']>(),
 };
+const updates = {
+  status: new BehaviorSubject(null),
+  start: vi.fn<KeepMurrUpdatedUseCase['start']>(),
+  checkNow: vi.fn<KeepMurrUpdatedUseCase['checkNow']>(),
+};
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
   lock,
   server,
+  updates as unknown as KeepMurrUpdatedUseCase,
 );
 
 const start = () => {
@@ -55,6 +62,7 @@ beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(machine);
+  updates.start.mockImplementation(() => NEVER.subscribe());
 });
 
 it('requires pairing first', async () => {
@@ -96,7 +104,10 @@ it('switches to the machine that replaced the unpaired one', async () => {
   stop.abort();
   await finished;
 
-  expect(server.connect).toHaveBeenLastCalledWith(replacement);
+  expect(server.connect).toHaveBeenLastCalledWith(
+    replacement,
+    expect.anything(),
+  );
   expect(lock.release).toHaveBeenCalledOnce();
 });
 
@@ -127,7 +138,10 @@ it('switches to the new pairing while the old machine is being unpaired', async 
   stop.abort();
   await finished;
 
-  expect(server.connect).toHaveBeenLastCalledWith(replacement);
+  expect(server.connect).toHaveBeenLastCalledWith(
+    replacement,
+    expect.anything(),
+  );
 });
 
 it('does not hide unexpected errors', async () => {
@@ -148,4 +162,25 @@ it('disconnects when stopped', async () => {
 
   expect(connection.observed).toBe(false);
   expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('looks for an update when the server speaks another protocol', async () => {
+  const connection = new Subject<void>();
+  server.connect.mockReturnValue(connection);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(connection.observed).toBe(true));
+
+  server.connect.mock.lastCall?.[1].onUnsupportedProtocol();
+
+  expect(updates.checkNow).toHaveBeenCalledOnce();
+  stop.abort();
+  await finished;
+});
+
+it('stops updating once it is not online anymore', async () => {
+  server.connect.mockReturnValue(throwError(() => new Error('bug')));
+
+  await expect(start().finished).rejects.toThrow('bug');
+
+  expect(updates.start.mock.results[0]?.value.closed).toBe(true);
 });

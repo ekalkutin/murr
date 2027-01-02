@@ -1,7 +1,9 @@
+import { MonitorIcon } from 'lucide-react';
 import type React from 'react';
 
 import {
   MachineStatus,
+  MachineUpdateStatus,
   type MachineDto,
 } from '@murr/contracts/server/machines';
 import {
@@ -12,10 +14,9 @@ import {
   ItemTitle,
 } from '@murr/ui/primitives/item';
 
-import { useLanguage, useMessages } from '../../../shared/i18n';
-import { formatMoment } from '../lib/format-moment';
-
-import { UnpairButton } from './unpair-button';
+import { MachineMenu } from './machine-menu';
+import { MachineStatusText } from './machine-status-text';
+import { MachineTile } from './machine-tile';
 
 type Props = {
   machine: MachineDto;
@@ -24,32 +25,37 @@ type Props = {
 
 export const MachineRow: React.FC<Props> = (props) => {
   const { machine, isStale } = props;
-  const { lastSeenAt, name, status } = machine;
-  const { locale } = useLanguage();
-  const t = useMessages('machinesPage');
-  const isOnline = !isStale && status === MachineStatus.Online;
 
-  const statusText = () => {
-    if (isStale) return t('unknownStatus');
-    if (isOnline) return t('online');
-    if (!lastSeenAt) return t('neverSeen');
-    return t('offlineSince', { moment: formatMoment(lastSeenAt, locale) });
+  const dotColor = () => {
+    if (isStale) return 'bg-muted-foreground';
+    if (machine.updateStatus === MachineUpdateStatus.Updating)
+      return 'bg-warning';
+    if (machine.status === MachineStatus.Online) return 'bg-success';
+    return 'bg-muted-foreground';
   };
 
   return (
-    <Item role='listitem'>
-      <ItemContent>
-        <ItemTitle>{name}</ItemTitle>
-        <ItemDescription>
-          <span
-            aria-hidden
-            className={`size-1.5 shrink-0 -translate-y-0.5 rounded-full ${isOnline ? 'bg-success' : 'inset-ring inset-ring-current'}`}
-          />
-          {statusText()}
+    <Item role='listitem' className='flex-nowrap'>
+      <MachineTile>
+        <MonitorIcon />
+        <span
+          aria-hidden
+          className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-background ${dotColor()}`}
+        />
+      </MachineTile>
+      <ItemContent className='flex-1!'>
+        <ItemTitle>
+          <span className='font-medium'>{machine.name}</span>
+        </ItemTitle>
+        <ItemDescription className='flex-wrap gap-x-2! gap-y-0! text-[13px]'>
+          <MachineStatusText machine={machine} isStale={isStale} />
         </ItemDescription>
       </ItemContent>
       <ItemActions>
-        <UnpairButton machine={machine} />
+        <span className='text-[13px] text-muted-foreground tabular-nums'>
+          {machine.version}
+        </span>
+        <MachineMenu machine={machine} />
       </ItemActions>
     </Item>
   );

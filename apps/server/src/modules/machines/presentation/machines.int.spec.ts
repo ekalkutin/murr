@@ -19,9 +19,11 @@ import {
   machineSchema,
   MachinesErrorCode,
   MachineStatus,
+  MachineUpdateStatus,
   pairedMachineSchema,
   ServerEvent,
   serverEventSchema,
+  type AuthenticateMachineDto,
   type DaemonEventDto,
   type MachineDto,
 } from '@murr/contracts/server/machines';
@@ -100,8 +102,10 @@ const requestMachines = ({ cookie }: Owner): Promise<Response> =>
 const listMachines = async (account: Owner): Promise<MachineDto[]> =>
   z.array(machineSchema).parse(await (await requestMachines(account)).json());
 
-const statusOf = async (id: string) =>
-  (await listMachines(owner)).find((machine) => machine.id === id)?.status;
+const findMachine = async (id: string) =>
+  (await listMachines(owner)).find((machine) => machine.id === id);
+
+const statusOf = async (id: string) => (await findMachine(id))?.status;
 
 const unpair = (id: string, { cookie }: Owner): Promise<Response> =>
   request('DELETE', MachinesApi.Unpair.replace(':machineId', id), { cookie });
@@ -118,6 +122,7 @@ const send = (socket: WebSocket, event: DaemonEventDto) =>
 const connect = async (
   machineId: string,
   privateKey: KeyObject,
+  report: Partial<AuthenticateMachineDto> = {},
 ): Promise<WebSocket> => {
   const socket = new WebSocket(
     `${url.replace('http', 'ws')}${MachinesApi.Connect}`,
@@ -134,6 +139,9 @@ const connect = async (
       protocolVersion: MACHINE_PROTOCOL_VERSION,
       machineId,
       signature: signature.toString('base64'),
+      version: '1.0.0',
+      updateStatus: null,
+      ...report,
     },
   });
 
@@ -162,6 +170,8 @@ it('pairs a machine with the account that created the code', async () => {
     name: 'home-pc',
     status: MachineStatus.Offline,
     lastSeenAt: null,
+    version: null,
+    updateStatus: null,
   });
   expect(await listMachines(stranger)).toEqual([]);
 });
@@ -269,6 +279,8 @@ it('shows a machine online while its daemon is connected', async () => {
       name: 'home-pc',
       status: MachineStatus.Offline,
       lastSeenAt: expect.any(String),
+      version: '1.0.0',
+      updateStatus: null,
     }),
   );
 });
@@ -393,6 +405,54 @@ it('tells a daemon that it speaks another protocol version', async () => {
   );
 
   expect(await closeCode(socket)).toBe(MachineCloseCode.UnsupportedProtocol);
+});
+
+it('shows that a machine with another protocol version is updating', async () => {
+  const { id, privateKey } = await pairMachine();
+
+  const socket = await connect(id, privateKey, {
+    protocolVersion: MACHINE_PROTOCOL_VERSION - 1,
+    version: '0.9.0',
+    updateStatus: MachineUpdateStatus.Updating,
+  });
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.UnsupportedProtocol);
+  expect(await findMachine(id)).toMatchObject({
+    status: MachineStatus.Offline,
+    lastSeenAt: null,
+    version: '0.9.0',
+    updateStatus: MachineUpdateStatus.Updating,
+  });
+});
+
+it('does not trust a report signed with a wrong key', async () => {
+  const { id } = await pairMachine();
+  const { privateKey } = generateKeyPairSync('ed25519');
+
+  const socket = await connect(id, privateKey, { protocolVersion: 0 });
+
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await findMachine(id)).toMatchObject({ version: null });
+});
+
+it('follows the update of a connected machine', async () => {
+  const { id, privateKey } = await pairMachine();
+  const socket = await connect(id, privateKey);
+  await receive(socket);
+
+  send(socket, {
+    event: DaemonEvent.ReportUpdate,
+    data: { status: MachineUpdateStatus.Failed },
+  });
+
+  await vi.waitFor(async () =>
+    expect(await findMachine(id)).toMatchObject({
+      status: MachineStatus.Online,
+      version: '1.0.0',
+      updateStatus: MachineUpdateStatus.Failed,
+    }),
+  );
+  socket.close();
 });
 
 it('rejects a malformed machine id', async () => {

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { Logger } from '@nestjs/common';
-import type { Subscription } from 'rxjs';
+import { BehaviorSubject, type Subscription } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
@@ -12,6 +12,7 @@ import {
   daemonEventSchema,
   machineAuthenticationText,
   MachineCloseCode,
+  MachineUpdateStatus,
   ServerEvent,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
@@ -29,9 +30,14 @@ import { ServerConnectionImpl } from './server-connection.impl.js';
 let server: WebSocketServer;
 let machine: Machine;
 let subscription: Subscription | undefined;
+const updateStatus = new BehaviorSubject<MachineUpdateStatus | null>(null);
+const onUnsupportedProtocol = vi.fn<() => void>();
+const options = { updateStatus, onUnsupportedProtocol };
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
+  updateStatus.next(null);
+  onUnsupportedProtocol.mockReset();
   server = new WebSocketServer({ port: 0, path: '/api/machines/connect' });
   await once(server, 'listening');
 
@@ -55,7 +61,7 @@ const connect = async () => {
   const onOnline = vi.fn<() => void>();
   const onError = vi.fn<(error: unknown) => void>();
   subscription = new ServerConnectionImpl()
-    .connect(machine)
+    .connect(machine, options)
     .subscribe({ next: onOnline, error: onError });
   const [socket] = (await once(server, 'connection')) as [ServerSideSocket];
 
@@ -139,11 +145,46 @@ it.each([
 it('keeps trying while the server is unreachable', async () => {
   const { port } = server.address() as AddressInfo;
   server.close();
-  subscription = new ServerConnectionImpl().connect(machine).subscribe();
+  subscription = new ServerConnectionImpl()
+    .connect(machine, options)
+    .subscribe();
   await new Promise((resolve) => setTimeout(resolve, 100));
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('asks for an update after a protocol mismatch', async () => {
+  const { socket } = await connect();
+  const reconnected = once(server, 'connection');
+  socket.close(MachineCloseCode.UnsupportedProtocol);
+
+  const [next] = (await reconnected) as [ServerSideSocket];
+  expect(onUnsupportedProtocol).toHaveBeenCalledOnce();
+
+  updateStatus.next(MachineUpdateStatus.Updating);
+  next.close(MachineCloseCode.UnsupportedProtocol);
+  const [last] = (await once(server, 'connection')) as [ServerSideSocket];
+  const answer = receive(last);
+  send(last, { event: ServerEvent.Challenge, data: { nonce: 'nonce' } });
+
+  expect(await answer).toMatchObject({
+    data: { version: 'dev', updateStatus: MachineUpdateStatus.Updating },
+  });
+});
+
+it('tells the server when an update starts', async () => {
+  const { onOnline, socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  await vi.waitFor(() => expect(onOnline).toHaveBeenCalledOnce());
+
+  const report = receive(socket);
+  updateStatus.next(MachineUpdateStatus.Updating);
+
+  expect(await report).toEqual({
+    event: DaemonEvent.ReportUpdate,
+    data: { status: MachineUpdateStatus.Updating },
+  });
 });
 
 it('closes the connection when unsubscribed', async () => {
