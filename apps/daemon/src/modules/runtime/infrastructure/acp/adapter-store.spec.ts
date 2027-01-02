@@ -49,7 +49,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   server.close();
+  server.closeAllConnections();
   await rm(root, { recursive: true });
 });
 
@@ -152,6 +154,32 @@ it('leaves nothing when one package fails before the others', async () => {
   await wait(300);
 
   expect(await readdir(join(root, 'store', ADAPTER))).toEqual([]);
+});
+
+it('does not wait for the other packages after a failure', async () => {
+  const adapter = await publishAdapter();
+  files.delete('/helper/-/helper-1.0.0.tgz');
+  onRequest.mockImplementation(async (url) => {
+    if (url?.includes(ADAPTER)) await new Promise(() => {});
+  });
+
+  await expect(store.provide(adapter)).rejects.toThrow('HTTP 404 for helper');
+  expect(await readdir(join(root, 'store', ADAPTER))).toEqual([]);
+});
+
+it('hides secrets in the output of tar', async () => {
+  const adapter = await publishAdapter();
+  await writeFile(
+    join(root, 'tar'),
+    '#!/bin/sh\necho "token=abcdef123456 in $HOME: no space left" >&2; exit 1',
+    { mode: 0o755 },
+  );
+  vi.stubEnv('PATH', `${root}:${process.env.PATH}`);
+  vi.stubEnv('HOME', root);
+
+  await expect(store.provide(adapter)).rejects.toThrow(
+    'tar failed. token=[hidden] in ~: no space left',
+  );
 });
 
 it('tells that the registry does not answer as expected', async () => {

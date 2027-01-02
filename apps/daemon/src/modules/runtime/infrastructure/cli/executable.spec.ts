@@ -67,6 +67,16 @@ it('does not put secrets and the home folder into the error', async () => {
   vi.unstubAllEnvs();
 });
 
+it('does not put the home folder into errors about the process', async () => {
+  vi.stubEnv('HOME', folder);
+  const slow = await create('sleep 5');
+  const missing = new Executable(join(folder, 'missing'), process.env.PATH!);
+
+  await expect(slow.run()).rejects.toThrow(/^~\/cli did not finish in 0\.3 s$/);
+  await expect(missing.run()).rejects.toThrow(/^spawn ~\/missing ENOENT$/);
+  vi.unstubAllEnvs();
+});
+
 it('does not wait for what the program left in the background', async () => {
   const cli = await create('echo done; sleep 3 &');
   const startedAt = Date.now();

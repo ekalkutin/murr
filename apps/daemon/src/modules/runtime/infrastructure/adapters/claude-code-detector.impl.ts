@@ -34,8 +34,17 @@ export class ClaudeCodeDetector extends CliDetector {
 
   protected override async hasSubscription(cli: Executable): Promise<boolean> {
     const { stdout } = await cli.run('auth', 'status', '--json');
-    const { loggedIn, authMethod } = authStatusSchema.parse(JSON.parse(stdout));
+    const { loggedIn, authMethod } = parseAuthStatus(stdout);
 
     return loggedIn && SUBSCRIPTION_METHODS.includes(authMethod);
   }
 }
+
+/** В ошибке JSON.parse() есть кусок ответа, поэтому пишем свою. */
+const parseAuthStatus = (answer: string): z.infer<typeof authStatusSchema> => {
+  try {
+    return authStatusSchema.parse(JSON.parse(answer));
+  } catch {
+    throw new Error('Claude Code did not tell its sign-in status as expected');
+  }
+};

@@ -1,4 +1,5 @@
 import { isNewerVersion } from '../../../../shared/is-newer-version.js';
+import { redact } from '../../../../shared/program-output.js';
 import { RuntimeUpdater } from '../../application/ports/index.js';
 
 import type { Executable } from './executable.js';
@@ -50,7 +51,7 @@ export abstract class CliUpdater extends RuntimeUpdater {
     const current = await this.executables.find(this.command);
     if (current && (await readVersion(current)) === previousVersion)
       throw new Error(
-        `${current.path} is still ${previousVersion} and comes first in PATH. Remove it or update it the way it was installed`,
+        `${redact(current.path)} is still ${previousVersion} and comes first in PATH. Remove it or update it the way it was installed`,
       );
   }
 
