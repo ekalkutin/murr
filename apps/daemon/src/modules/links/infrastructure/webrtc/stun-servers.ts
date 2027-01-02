@@ -55,10 +55,15 @@ export const readMappedAddress = (message: Buffer): string | null => {
   return null;
 };
 
-const ask = async (socket: Socket, server: string): Promise<Answer | null> => {
+const ask = async (
+  socket: Socket,
+  server: string,
+  signal: AbortSignal,
+): Promise<Answer | null> => {
   const [host, port] = server.split(':');
   const found = await lookup(host!, 4).catch(() => null);
-  if (!found) return null;
+  // Имя могло найтись, когда ответ уже не нужен и сокет закрыт.
+  if (!found || signal.aborted) return null;
 
   const transaction = randomBytes(12);
   const request = Buffer.alloc(HEADER_BYTES);
@@ -126,7 +131,9 @@ export class StunServers {
   }
 
   private async askAll(): Promise<readonly Answer[]> {
-    const socket = createSocket('udp4');
+    const asking = new AbortController();
+    const { signal } = asking;
+    const socket = createSocket({ type: 'udp4', signal });
     socket.setMaxListeners(0);
     socket.on('error', () => {});
     socket.bind(0);
@@ -136,7 +143,7 @@ export class StunServers {
     const first = Promise.withResolvers<void>();
     const all = Promise.all(
       this.servers.map(async (server) => {
-        const answer = await ask(socket, server);
+        const answer = await ask(socket, server, signal);
         if (!answer) return;
         answers.push(answer);
         first.resolve();
@@ -147,7 +154,7 @@ export class StunServers {
       all,
       new Promise((resolve) => setTimeout(resolve, MORE_ANSWERS_MS)),
     ]);
-    socket.close();
+    asking.abort();
     return [...answers];
   }
 }
