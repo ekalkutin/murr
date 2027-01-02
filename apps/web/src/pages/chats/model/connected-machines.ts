@@ -1,9 +1,13 @@
 import {
+  ChatCommand,
   ChatEvent,
   type ChatCommandDto,
   type ChatEventDto,
 } from '@murr/contracts/daemon/chats';
 
+import type { AccountStorage } from '../../../shared/session';
+
+import { dropDraftsOfChat } from './chat-drafts';
 import type {
   ChatMachine,
   ChatsSource,
@@ -12,9 +16,11 @@ import type {
 import {
   initialMachineChats,
   machineChatsReducer,
+  newMessageOf,
   type MachineChats,
   type MachineChatsAction,
 } from './machine-chats';
+import { dropUnsent, saveUnsent, unsentMessages } from './unsent-messages';
 
 /** Without the id, which every command gets when it is sent. */
 export type NewCommand = ChatCommandDto extends infer Command
@@ -25,18 +31,23 @@ export type NewCommand = ChatCommandDto extends infer Command
 
 type Machines = Record<string, MachineChats>;
 
+/** An answer comes in many small pieces, and the whole chat shows each. */
+const UPDATE_MS = 50;
+
 /** Chats of all machines. Lives above the pages, so links outlast a move. */
 export class ConnectedMachines {
   private machines: Machines = {};
+  private shown: Machines = {};
+  private update: ReturnType<typeof setTimeout> | undefined;
   private readonly connections = new Map<string, MachineConnection>();
   private readonly listeners = new Set<() => void>();
-  private readonly onErased: (chatId: string) => void;
+  private readonly storage: AccountStorage;
 
-  constructor(onErased: (chatId: string) => void) {
-    this.onErased = onErased;
+  constructor(storage: AccountStorage) {
+    this.storage = storage;
   }
 
-  public readonly get = (): Machines => this.machines;
+  public readonly get = (): Machines => this.shown;
 
   public readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -49,6 +60,10 @@ export class ConnectedMachines {
     connect: ChatsSource['connect'],
   ): () => void {
     const { id } = machine;
+    this.change(id, {
+      type: 'messages-restored',
+      messages: unsentMessages(this.storage, id),
+    });
     const connection = connect(machine, {
       onState: (link) => this.change(id, { type: 'link-changed', link }),
       onEvent: (event) => this.receive(id, event),
@@ -58,18 +73,24 @@ export class ConnectedMachines {
       this.connections.delete(id);
       connection.close();
       const { [id]: _closed, ...others } = this.machines;
-      this.publish(others);
+      this.machines = others;
+      this.publish();
     };
   }
 
   public readonly send = (machineId: string, data: NewCommand): void => {
     const command = { ...data, id: crypto.randomUUID() };
-    this.change(machineId, {
-      type: 'command-sent',
-      command,
-      sentAt: new Date().toISOString(),
-    });
-    this.connections.get(machineId)?.send(command);
+    const sentAt = new Date().toISOString();
+    const agentId = this.agentIdOf(machineId, command);
+    if (agentId)
+      saveUnsent(this.storage, machineId, { agentId, command, sentAt });
+    this.pass(machineId, command, sentAt);
+  };
+
+  /** With the same id, so the machine runs it once even if it has it already. */
+  public readonly sendHeld = (machineId: string, commandId: string): void => {
+    const request = this.machines[machineId]?.requests[commandId];
+    if (request) this.pass(machineId, request.command, request.sentAt);
   };
 
   public readonly dismissRejection = (
@@ -80,28 +101,58 @@ export class ConnectedMachines {
   public readonly reconnect = (machineId: string): void =>
     this.connections.get(machineId)?.reconnect();
 
+  private pass(
+    machineId: string,
+    command: ChatCommandDto,
+    sentAt: string,
+  ): void {
+    this.change(machineId, { type: 'command-sent', command, sentAt });
+    this.connections.get(machineId)?.send(command);
+  }
+
+  /** `undefined` for a command without a new message. */
+  private agentIdOf(
+    machineId: string,
+    { command, data }: ChatCommandDto,
+  ): string | undefined {
+    if (command === ChatCommand.CreateChat) return data.agentId;
+    if (command === ChatCommand.SendMessage)
+      return this.machines[machineId]?.chats[data.chatId]?.agentId;
+    return undefined;
+  }
+
   private receive(machineId: string, event: ChatEventDto): void {
     const before = this.machines[machineId]?.chats ?? {};
     this.change(machineId, { type: 'event-received', event });
-    if (event.event === ChatEvent.ChatDeleted) this.onErased(event.data.chatId);
+    if (event.event === ChatEvent.ChatDeleted)
+      dropDraftsOfChat(this.storage, event.data.chatId);
     if (event.event === ChatEvent.Snapshot)
       for (const chatId of Object.keys(before))
-        if (!this.machines[machineId]?.chats[chatId]) this.onErased(chatId);
+        if (!this.machines[machineId]?.chats[chatId])
+          dropDraftsOfChat(this.storage, chatId);
   }
 
   private change(machineId: string, action: MachineChatsAction): void {
     const before = this.machines[machineId] ?? initialMachineChats;
     const after = machineChatsReducer(before, action);
     if (after === before) return;
-    // Otherwise a message to an erased chat would be sent again after a break.
-    for (const commandId of Object.keys(before.requests))
-      if (!after.requests[commandId])
-        this.connections.get(machineId)?.forget(commandId);
-    this.publish({ ...this.machines, [machineId]: after });
+    for (const [commandId, { command }] of Object.entries(before.requests)) {
+      const request = after.requests[commandId];
+      // Otherwise a message to an erased chat would be sent again after a break.
+      if (!request) this.connections.get(machineId)?.forget(commandId);
+      if (newMessageOf(command) && (!request || request.isAccepted))
+        dropUnsent(this.storage, machineId, commandId);
+    }
+    this.machines = { ...this.machines, [machineId]: after };
+    if (action.type === 'event-received')
+      this.update ??= setTimeout(() => this.publish(), UPDATE_MS);
+    else this.publish();
   }
 
-  private publish(machines: Machines): void {
-    this.machines = machines;
+  private publish(): void {
+    clearTimeout(this.update);
+    this.update = undefined;
+    this.shown = this.machines;
     for (const listener of this.listeners) listener();
   }
 }

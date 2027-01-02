@@ -9,12 +9,7 @@ import {
 
 import { AccountStorage } from '../../../shared/session';
 
-import {
-  DraftKind,
-  draftName,
-  dropDraftsOfChat,
-  dropLostDrafts,
-} from './chat-drafts';
+import { DraftKind, draftName, dropLostDrafts } from './chat-drafts';
 import type { ChatAgent, MachineListener } from './chats-source';
 import { ConnectedMachines } from './connected-machines';
 import { initialMachineChats } from './machine-chats';
@@ -67,7 +62,7 @@ it('drops drafts of chats and agents that are gone', () => {
 
 it('forgets everything unsent together with an erased main chat', () => {
   const storage = new AccountStorage('ann');
-  const machines = new ConnectedMachines((id) => dropDraftsOfChat(storage, id));
+  const machines = new ConnectedMachines(storage);
   const forget = vi.fn();
   const send = vi.fn();
   let listener!: MachineListener;

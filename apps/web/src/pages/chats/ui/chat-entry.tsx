@@ -47,7 +47,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
   const { entry, agentId, machineId, state, chatId, chat } = props;
   const t = useMessages('chats');
   const { locale } = useLanguage();
-  const { send, dismissRejection } = useChats();
+  const { send, sendHeld, dismissRejection } = useChats();
   const isOffline = !isOnline(state);
   const isPassing =
     isOffline || isRequested(state, chatId, ...PASSING_COMMANDS);
@@ -81,7 +81,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
             {(delivery === MessageDelivery.Undelivered ||
               delivery === MessageDelivery.Unknown) && (
               <LostNote
-                delivery={delivery}
+                loss={delivery}
                 isDisabled={isPassing}
                 onResend={() =>
                   send(machineId, {
@@ -181,7 +181,7 @@ export const ChatEntry: React.FC<Props> = (props) => {
       );
     }
     case 'outgoing': {
-      const { command, rejection, sentAt } = entry.request;
+      const { command, rejection, isHeld, sentAt } = entry.request;
       return (
         <MessageBubble
           author={MessageAuthor.Account}
@@ -210,6 +210,12 @@ export const ChatEntry: React.FC<Props> = (props) => {
                 {t('sendAgain')}
               </Button>
             </div>
+          ) : isHeld ? (
+            <LostNote
+              loss='unconfirmed'
+              isDisabled={isOffline}
+              onResend={() => sendHeld(machineId, command.id)}
+            />
           ) : (
             <SendingNote />
           )}

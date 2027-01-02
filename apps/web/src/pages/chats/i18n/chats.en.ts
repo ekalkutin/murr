@@ -97,6 +97,8 @@ export default {
   undelivered: 'Not delivered',
   undeliveredHint:
     'The agent stopped before it got the message. It will not be sent by itself.',
+  unconfirmedHint:
+    'The page closed before the machine confirmed the message. It will not be sent by itself.',
   deliveryUnknown: 'May not have been delivered',
   deliveryUnknownWarning:
     'The connection to the agent broke while the message was on its way. If the agent got it, sending again repeats the task.',

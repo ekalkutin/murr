@@ -67,7 +67,7 @@ const requestedChats = (
   { requests, chats }: MachineChats,
   agent: ChatAgent,
 ): ListedChat[] =>
-  Object.values(requests).flatMap(({ command, sentAt, rejection }) => {
+  Object.values(requests).flatMap(({ command, sentAt, rejection, isHeld }) => {
     if (command.command !== ChatCommand.CreateChat) return [];
     const { chatId, agentId, message } = command.data;
     if (agentId !== agent.id || chatId === agent.mainChatId || chats[chatId])
@@ -77,7 +77,8 @@ const requestedChats = (
       agent,
       title: message.text.trim(),
       updatedAt: sentAt,
-      status: rejection ? ListedStatus.NotSent : ListedStatus.NotStarted,
+      status:
+        rejection || isHeld ? ListedStatus.NotSent : ListedStatus.NotStarted,
     };
   });
 
