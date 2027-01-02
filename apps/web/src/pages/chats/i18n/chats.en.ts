@@ -193,7 +193,7 @@ export default {
   message: 'Message',
   messageTo: 'Message {{name}}',
   messageInstead: 'Or write your own answer',
-  messageRestores: 'Send a message to restore this thread',
+  messageRestores: 'Write to restore this thread',
   send: 'Send',
   stop: 'Stop',
   tooLong: 'The message is too long',

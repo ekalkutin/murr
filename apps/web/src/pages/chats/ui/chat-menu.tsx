@@ -111,6 +111,20 @@ export const ChatMenu: React.FC<Props> = (props) => {
           <PlusIcon aria-hidden />
           {t('newChat')}
         </DropdownMenuItem>
+        {open && (
+          <DropdownMenuItem
+            className={ROW}
+            disabled={isArchived(open) ? !canRestore(open) : !canArchive(open)}
+            onClick={() => (isArchived(open) ? restore(open) : archive(open))}
+          >
+            {isArchived(open) ? (
+              <ArchiveRestoreIcon aria-hidden />
+            ) : (
+              <ArchiveIcon aria-hidden />
+            )}
+            {isArchived(open) ? t('restore') : t('archive')}
+          </DropdownMenuItem>
+        )}
         {chats.length > 0 && <DropdownMenuSeparator />}
         {chats.map((chat) => {
           const mark = chatMark(chat);
@@ -134,21 +148,7 @@ export const ChatMenu: React.FC<Props> = (props) => {
             </DropdownMenuItem>
           );
         })}
-        {(open || archived.length > 0) && <DropdownMenuSeparator />}
-        {open && (
-          <DropdownMenuItem
-            className={ROW}
-            disabled={isArchived(open) ? !canRestore(open) : !canArchive(open)}
-            onClick={() => (isArchived(open) ? restore(open) : archive(open))}
-          >
-            {isArchived(open) ? (
-              <ArchiveRestoreIcon aria-hidden />
-            ) : (
-              <ArchiveIcon aria-hidden />
-            )}
-            {isArchived(open) ? t('restore') : t('archive')}
-          </DropdownMenuItem>
-        )}
+        {archived.length > 0 && <DropdownMenuSeparator />}
         {archived.length > 0 && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className={ROW}>
