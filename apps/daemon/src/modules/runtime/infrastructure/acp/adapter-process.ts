@@ -1,16 +1,14 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable, Writable } from 'node:stream';
-import { setTimeout as wait } from 'node:timers/promises';
 
 import {
   ndJsonStream,
   type Stream,
 } from '@agentclientprotocol/sdk/experimental/v2';
 
+import { ProcessGroup } from '../../../../shared/process-group.js';
+
 const STOP_TIMEOUT_MS = 5_000;
-const TERMINATION_TIMEOUT_MS = 2_000;
-const CHECK_INTERVAL_MS = 50;
 const OUTPUT_TAIL_LENGTH = 2_000;
 
 /**
@@ -19,7 +17,7 @@ const OUTPUT_TAIL_LENGTH = 2_000;
  */
 export class AdapterProcess {
   public readonly stream: Stream;
-  private readonly child: ChildProcessByStdio<Writable, Readable, Readable>;
+  private readonly group: ProcessGroup;
   private readonly exited: Promise<string>;
   private errorOutput = '';
   private stopping?: Promise<string>;
@@ -29,24 +27,21 @@ export class AdapterProcess {
     environment: NodeJS.ProcessEnv,
     private readonly stopTimeoutMs = STOP_TIMEOUT_MS,
   ) {
-    this.child = spawn(process.execPath, [path], {
-      env: environment,
-      detached: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    this.exited = once(this.child, 'exit').then(
+    this.group = new ProcessGroup(process.execPath, [path], environment);
+    const { leader } = this.group;
+    this.exited = once(leader, 'exit').then(
       ([code, signal]) =>
         signal ? `killed by ${signal}` : `exited with code ${code}`,
       (error: unknown) => `did not start, ${error}`,
     );
-    this.child.stderr.on('data', (chunk: Buffer) => {
+    leader.stderr.on('data', (chunk: Buffer) => {
       this.errorOutput = `${this.errorOutput}${chunk.toString()}`.slice(
         -OUTPUT_TAIL_LENGTH,
       );
     });
     this.stream = ndJsonStream(
-      Writable.toWeb(this.child.stdin),
-      Readable.toWeb(this.child.stdout),
+      Writable.toWeb(leader.stdin),
+      Readable.toWeb(leader.stdout),
     );
   }
 
@@ -62,34 +57,11 @@ export class AdapterProcess {
   }
 
   private async stopGroup(): Promise<string> {
-    this.child.stdin.destroy();
+    this.group.leader.stdin.destroy();
 
-    if (!(await this.hasGroupExited(this.stopTimeoutMs))) {
-      this.signalGroup('SIGTERM');
-      if (!(await this.hasGroupExited(TERMINATION_TIMEOUT_MS)))
-        this.signalGroup('SIGKILL');
-    }
-    return this.exited;
-  }
-
-  private async hasGroupExited(timeoutMs: number): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs;
-    while (this.signalGroup(0)) {
-      if (Date.now() >= deadline) return false;
-      await wait(CHECK_INTERVAL_MS);
-    }
-    return true;
-  }
-
-  /** Возвращает `false`, если в группе никого не осталось. */
-  private signalGroup(signal: NodeJS.Signals | 0): boolean {
-    const { pid } = this.child;
-    if (!pid) return false;
-
-    try {
-      return process.kill(-pid, signal);
-    } catch {
-      return false;
-    }
+    const hasEnded =
+      (await this.group.hasEnded(this.stopTimeoutMs)) ||
+      (await this.group.stop());
+    return hasEnded ? this.exited : 'did not stop';
   }
 }
