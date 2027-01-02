@@ -34,7 +34,8 @@ export class Executable {
     }
   }
 
-  private environment(): NodeJS.ProcessEnv {
+  /** Окружение самой программы и тех, кто её запускает. */
+  public environment(): NodeJS.ProcessEnv {
     const environment = { ...process.env, PATH: this.searchPath };
 
     return Object.fromEntries(

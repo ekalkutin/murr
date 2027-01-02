@@ -43,6 +43,8 @@ pnpm --filter @murr/daemon daemon pair ABCD-1234 --server http://localhost:3000
 pnpm --filter @murr/daemon daemon start
 ```
 
+Поговорить с runtime в текущей папке, без сервера и привязки: `node apps/daemon/build/murr.js chat claude-code` или `chat codex`. Сессию продолжает `--resume <id>`.
+
 В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
 
 ## Схема базы
