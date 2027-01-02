@@ -2,8 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   catchError,
   combineLatest,
+  concatMap,
   defer,
   EMPTY,
+  exhaustMap,
+  first,
+  from,
   ignoreElements,
   interval,
   lastValueFrom,
@@ -42,6 +46,7 @@ import { MachineUnknown } from '../connection/machine-unknown.exception.js';
 import { reconnect } from '../connection/reconnect.js';
 import { ServerSocket } from '../connection/server-socket.js';
 import { webSocketUrl } from '../connection/server-url.js';
+import { splitOffer } from '../connection/split-offer.js';
 import { UnsupportedProtocol } from '../connection/unsupported-protocol.exception.js';
 
 const UNPAIR_TIMEOUT_MS = 15_000;
@@ -220,16 +225,35 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
-  /** Без runtimes машины сервер вернуть агентов не сможет, поэтому ждёт их. */
+  /**
+   * Без runtimes машины сервер вернуть агентов не сможет, поэтому ждёт их. После
+   * каждой части сервер присылает новый список. Остальные части уже на очереди,
+   * и предлагать их из-за него заново не нужно.
+   */
   private offerAgents(
     socket: ServerSocket,
     runtimes: Observable<ReportedRuntimeDto[]>,
     offers: Observable<OfferAgentsDto>,
   ): Observable<never> {
     return combineLatest([offers, runtimes.pipe(take(1))]).pipe(
-      tap(([data]) => socket.send({ event: DaemonEvent.OfferAgents, data })),
-      ignoreElements(),
+      exhaustMap(([offer]) => {
+        const { parts, oversized } = splitOffer(offer);
+        for (const { id } of oversized)
+          this.logger.warn(`Agent ${id} is too large to be brought back`);
+        return from(parts).pipe(concatMap((part) => this.offer(socket, part)));
+      }),
     );
+  }
+
+  /** Заканчивается, когда сервер ответил. */
+  private offer(socket: ServerSocket, data: OfferAgentsDto): Observable<never> {
+    return defer(() => {
+      socket.send({ event: DaemonEvent.OfferAgents, data });
+      return socket.events.pipe(
+        first(({ event }) => event === ServerEvent.AgentsSettled),
+        ignoreElements(),
+      );
+    });
   }
 
   private receiveCommands(

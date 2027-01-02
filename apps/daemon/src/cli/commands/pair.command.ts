@@ -37,11 +37,15 @@ export class PairCommand extends CommandRunner {
       replace,
     });
 
-    process.stdout.write(
-      isCodeAccepted
-        ? `Paired as "${machine.name}" with ${machine.serverUrl}. Run "murr service install" to keep it online.\n`
-        : `Nothing new was paired: the code is wrong, expired or already used. This machine is still "${machine.name}" at ${machine.serverUrl}, its chats are kept. To use another server, add --server <url>. To move to another account, add --replace, the chats here will be deleted.\n`,
-    );
+    if (isCodeAccepted)
+      process.stdout.write(
+        `Paired as "${machine.name}" with ${machine.serverUrl}. Run "murr service install" to keep it online.\n`,
+      );
+    // Обычный вывод `pair` установщик не показывает.
+    else
+      process.stderr.write(
+        `Nothing new was paired: the code is wrong, expired or already used. This machine is still "${machine.name}" at ${machine.serverUrl}, its chats are kept. To use another server, add --server <url>. To move to another account, add --replace, the chats here will be deleted.\n`,
+      );
   }
 
   @Option({

@@ -51,6 +51,8 @@ pnpm --filter @murr/daemon daemon start
 
 В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
 
+Перед тем как скопировать `~/.murr` или вернуть его из копии, остановите Murr: `systemctl --user stop murr`. Копия поверх работающего Murr испортит базу чатов.
+
 ### Чаты без Web
 
 Пока Web к ним не подключён, с чатами работающего daemon можно говорить через файл сокета. Каждая строка — команда или событие из [@murr/contracts/daemon/chats](../libs/contracts/src/daemon/chats) в JSON:
@@ -150,13 +152,13 @@ docker compose -f docker-compose.yml up -d --no-deps server web
 
 ### Восстановление базы из копии
 
-Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза.
+Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза. Если начинаете заново после сбоя, сохранять её ещё раз не нужно: вы перезапишете хорошую копию.
 
 Отдельно сохраните, каких агентов удалили: машина, которая об удалении ещё не знает, иначе вернёт их на сервер. Если нынешняя база не читается, пропустите команды с `deleted.sql`.
 
 ```sh
 docker compose -f docker-compose.yml stop server
-docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --column-inserts --on-conflict-do-nothing -t agents.deleted_agent "$POSTGRES_USER"' > deleted.sql
+docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --column-inserts --on-conflict-do-nothing -t agents.deleted_agent "$POSTGRES_USER"' >> deleted.sql
 docker compose -f docker-compose.yml exec -T postgres sh -c 'dropdb --force -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER" && createdb -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER"'
 docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_USER" --exit-on-error' < murr.dump
 docker compose -f docker-compose.yml run --rm migrate
@@ -165,9 +167,11 @@ docker compose -f docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_
 docker compose -f docker-compose.yml up -d server
 ```
 
-Ошибки про `deleted_agent_ownerId_fkey` не страшны: этих аккаунтов нет в копии. Если вы откатили сервер на прежнюю версию, пропустите `migrate` и добавьте к последней команде `--no-deps`.
+Команды можно повторить с начала: `>>` сохраняет удаления, записанные до сбоя, а ошибка «no matching tables» ничего не портит. Ошибки про `deleted_agent_ownerId_fkey` не страшны: этих аккаунтов нет в копии. Если вы откатили сервер на прежнюю версию, пропустите `migrate` и добавьте к последней команде `--no-deps`.
 
 Агентов, которых нет в копии, вернут машины, когда подключатся, с прежними номерами и чатами. Своя картинка и агенты без машины не вернутся.
+
+Проверьте режим прав у агентов: вместе с копией могло вернуться разрешение работать без вопросов, которое вы уже отозвали.
 
 Машины, которых в копии нет, сервер не узнает. Чаты на них останутся. Чтобы вернуть такую машину вместе с чатами, создайте код на странице «Машины» и выполните на ней `murr pair <код>` без `--replace`. В новой базе с новым аккаунтом это не сработает: его чаты нельзя отличить от чужих.
 

@@ -43,6 +43,10 @@ export class PairingStoreImpl extends PairingStore {
   }
 
   public override async save(machine: Machine): Promise<void> {
+    await rename(await this.writeTemporary(machine), this.path);
+  }
+
+  private async writeTemporary(machine: Machine): Promise<string> {
     const { id, name, serverUrl, key, accountId } = machine;
     const file: MachineFile = {
       id,
@@ -60,7 +64,7 @@ export class PairingStoreImpl extends PairingStore {
     await writeFile(temporaryPath, JSON.stringify(file, null, 2), {
       mode: OWNER_ONLY_FILE,
     });
-    await rename(temporaryPath, this.path);
+    return temporaryPath;
   }
 
   public override async rememberAccount(
@@ -69,8 +73,18 @@ export class PairingStoreImpl extends PairingStore {
   ): Promise<void> {
     // Пока daemon работал, машину могли привязать заново.
     const stored = await this.load();
-    if (stored?.id === id && !stored.accountId)
-      await this.save(new Machine({ ...stored, accountId }));
+    if (stored?.id !== id || stored.accountId) return;
+
+    const temporaryPath = await this.writeTemporary(
+      new Machine({ ...stored, accountId }),
+    );
+    try {
+      // И пока он писал, тоже.
+      if (isSame(stored, await this.load()))
+        await rename(temporaryPath, this.path);
+    } finally {
+      await rm(temporaryPath, { force: true });
+    }
   }
 
   public override async delete(machine: Machine): Promise<void> {
@@ -89,3 +103,8 @@ export class PairingStoreImpl extends PairingStore {
     }
   }
 }
+
+const isSame = (one: Machine, other: Machine | null): boolean =>
+  one.id === other?.id &&
+  one.serverUrl === other.serverUrl &&
+  one.name === other.name;

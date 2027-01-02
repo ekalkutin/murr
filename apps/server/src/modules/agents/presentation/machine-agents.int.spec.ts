@@ -411,6 +411,27 @@ describe('an agent the server has lost', () => {
     log.mockRestore();
   });
 
+  it('never gets more permissions than it had', async () => {
+    const machine = await addMachine();
+    const [asking, unclear] = [
+      await createAgent(machine.runtimeId),
+      await createAgent(machine.runtimeId),
+    ];
+    await lose(asking);
+    await lose(unclear);
+
+    const daemon = await offer(machine, [
+      { ...toOffered(unclear), permissionMode: 'everything' as PermissionMode },
+      { ...toOffered(asking), permissionMode: PermissionMode.Ask },
+    ]);
+
+    await vi.waitFor(() => expect(daemon.settled).toEqual([asking.id]));
+    expect((await readAgent(asking.id))?.permissionMode).toBe(
+      PermissionMode.Ask,
+    );
+    expect(await readAgent(unclear.id)).toBeUndefined();
+  });
+
   it('gets another name if its own is taken, and a new picture', async () => {
     const machine = await addMachine();
     const agent = await createAgent(machine.runtimeId);

@@ -142,13 +142,25 @@ it('does not keep old permissions if the new ones cannot be saved', () => {
   const { known, update } = start();
   update([kitty]);
   // Временный файл записать не получится: на его месте папка.
-  const obstacle = `${path}.${process.pid}.tmp`;
-  mkdirSync(obstacle);
+  mkdirSync(`${path}.tmp`);
 
   update([{ ...kitty, permissionMode: PermissionMode.Ask }]);
 
   expect(known.find(kitty.id)?.permissionMode).toBe(PermissionMode.Ask);
+  expect(readdirSync(directory)).toEqual([]);
   expect(start().known.find(kitty.id)).toBeNull();
+});
+
+it('erases what an interrupted write has left', () => {
+  start().update([kitty]);
+
+  writeFileSync(`${path}.tmp`, '{"version": 1, "agen');
+  const { memory } = start();
+  expect(readdirSync(directory)).toEqual(['agents.json']);
+
+  writeFileSync(`${path}.tmp`, '{"version": 1, "agen');
+  memory.forget();
+  expect(readdirSync(directory)).toEqual([]);
 });
 
 describe('when the server does not name an agent', () => {
