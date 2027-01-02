@@ -5,7 +5,12 @@ import type { PeerConnection } from 'node-datachannel';
 import { LinkLimits } from '@murr/contracts/daemon/links';
 import { dtlsBinding, fingerprintOf, normalizeFingerprint } from '@murr/link';
 
-import { PeerConnector, type Peer } from '../../application/ports/index.js';
+import {
+  PeerConnector,
+  type Peer,
+  type UdpPort,
+} from '../../application/ports/index.js';
+import { describePath } from '../webrtc/addresses.js';
 import {
   isHidden,
   parseCandidates,
@@ -32,7 +37,10 @@ const CONNECTING_MS = 30_000;
 type Opened = Awaited<Peer['opened']>;
 
 export class PeerConnectorImpl extends PeerConnector {
-  constructor(private readonly stunServers: StunServers) {
+  constructor(
+    private readonly stunServers: StunServers,
+    private readonly udpPort: UdpPort,
+  ) {
     super();
   }
 
@@ -45,8 +53,15 @@ export class PeerConnectorImpl extends PeerConnector {
     fingerprintOf(offerSdp);
     const { server, network } = await this.stunServers.find();
 
+    const port = this.udpPort.get();
     const peer = new PeerConnection('murr', {
       iceServers: server ? [`stun:${server}`] : [],
+      ...(port && {
+        portRangeBegin: port,
+        portRangeEnd: port,
+        // Одного порта хватает всем устройствам.
+        enableIceUdpMux: true,
+      }),
     });
     try {
       const opened = waitForChannel(peer);
@@ -62,7 +77,12 @@ export class PeerConnectorImpl extends PeerConnector {
       const answerSdp = isWsl() ? withLoopback(sdp) : sdp;
       if (answerSdp.length > LinkLimits.sdpLength)
         throw new Error('The answer is too long');
-      return { answerSdp, network, opened, close: () => peer.close() };
+      return {
+        answerSdp,
+        network: { ...network, udpPort: port },
+        opened,
+        close: () => peer.close(),
+      };
     } catch (error) {
       peer.close();
       throw error;
@@ -124,7 +144,9 @@ const waitForChannel = (peer: PeerConnection): Promise<Opened> => {
           normalizeFingerprint(algorithm, value),
           fingerprintOf(peer.localDescription()!.sdp),
         ),
-        path: describePath(peer),
+        path: describePath(
+          peer.getSelectedCandidatePair()?.remote.address ?? '',
+        ),
       });
     } catch (error) {
       reject(error);
@@ -136,17 +158,4 @@ const waitForChannel = (peer: PeerConnection): Promise<Opened> => {
       throw error;
     })
     .finally(() => clearTimeout(limit));
-};
-
-const PRIVATE_ADDRESS =
-  /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cde])/i;
-const VPN_ADDRESS = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./;
-
-const describePath = (peer: PeerConnection): string => {
-  const address = peer.getSelectedCandidatePair()?.remote.address ?? '';
-  if (/^(127\.|::1$)/.test(address)) return 'on this computer';
-  if (VPN_ADDRESS.test(address)) return 'over VPN';
-  return PRIVATE_ADDRESS.test(address)
-    ? 'over the local network'
-    : 'over the internet';
 };

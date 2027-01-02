@@ -38,6 +38,8 @@ export const NoPathReason = {
   LocalNetworkDenied: 'local-network-denied',
   /** No STUN server has answered this device. */
   DeviceUdpBlocked: 'device-udp-blocked',
+  /** The machine has a public address, and its firewall lets no packets in. */
+  MachineFirewall: 'machine-firewall',
   MachineUdpBlocked: 'machine-udp-blocked',
   /** NAT with another port for every address. */
   DeviceNatStrict: 'device-nat-strict',
@@ -49,7 +51,12 @@ export type NoPathReason = (typeof NoPathReason)[keyof typeof NoPathReason];
 
 export type LinkFailure =
   | { problem: Exclude<LinkProblem, typeof LinkProblem.NoDirectPath> }
-  | { problem: typeof LinkProblem.NoDirectPath; reason: NoPathReason };
+  | {
+      problem: typeof LinkProblem.NoDirectPath;
+      reason: NoPathReason;
+      /** What has to be open on the machine, or `null` if it is any port. */
+      machineUdpPort: number | null;
+    };
 
 export class LinkFailed extends Error {
   readonly failure: LinkFailure;
@@ -65,7 +72,10 @@ export class LinkFailed extends Error {
   }
 }
 
-export type DeviceNetwork = MachineNetworkDto &
+export type DeviceNetwork = Pick<
+  MachineNetworkDto,
+  'hasExternalAddress' | 'portMapping'
+> &
   Readonly<{ isLocalNetworkDenied: boolean }>;
 
 export const explainNoPath = (
@@ -74,6 +84,7 @@ export const explainNoPath = (
 ): NoPathReason => {
   if (device.isLocalNetworkDenied) return NoPathReason.LocalNetworkDenied;
   if (!device.hasExternalAddress) return NoPathReason.DeviceUdpBlocked;
+  if (machine.isPublic) return NoPathReason.MachineFirewall;
   if (!machine.hasExternalAddress) return NoPathReason.MachineUdpBlocked;
   if (device.portMapping === PortMapping.PerAddress)
     return NoPathReason.DeviceNatStrict;

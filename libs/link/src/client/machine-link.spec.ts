@@ -61,6 +61,7 @@ it('tells the reason after the second failure and goes on trying', async () => {
   const failure = {
     problem: LinkProblem.NoDirectPath,
     reason: 'device-nat-strict',
+    machineUdpPort: null,
   } as const;
   dial.mockRejectedValueOnce(new LinkFailed(failure));
   dial.mockRejectedValueOnce(new LinkFailed(failure));

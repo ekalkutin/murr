@@ -11,8 +11,9 @@ import {
 } from '@murr/ui/primitives/input-group';
 
 import { useMessages } from '../../../shared/i18n';
+import { useMediaQuery } from '../../../shared/lib';
 import { isComposing } from '../lib/composition';
-import { TOUCH_SCREEN, useMediaQuery } from '../lib/use-media-query';
+import { TOUCH_SCREEN } from '../lib/screen-queries';
 import { useChats } from '../model/use-chats';
 
 type Props = {

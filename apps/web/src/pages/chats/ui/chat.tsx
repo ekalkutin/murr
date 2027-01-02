@@ -11,7 +11,7 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { AgentAvatar } from '../../../shared/ui';
+import { AgentAvatar, AvatarMotion } from '../../../shared/ui';
 import { agentColorStyle } from '../lib/agent-color';
 import { buildFeed } from '../model/chat-feed';
 import { isRequested } from '../model/chat-requests';
@@ -126,7 +126,11 @@ export const Chat: React.FC<Props> = (props) => {
       <div className='flex min-h-0 flex-1 flex-col'>
         {isNew && (
           <div className='flex flex-1 flex-col items-center justify-center gap-2 overflow-y-auto p-6 text-center'>
-            <AgentAvatar avatar={agent.avatar} isAlive className='size-16' />
+            <AgentAvatar
+              avatar={agent.avatar}
+              motion={AvatarMotion.Always}
+              className='size-16'
+            />
             <p className='mt-2 text-[15px] text-muted-foreground'>
               {t('ready', { name: agent.name })}
             </p>

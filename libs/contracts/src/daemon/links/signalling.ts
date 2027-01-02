@@ -41,6 +41,10 @@ export type PortMapping = (typeof PortMapping)[keyof typeof PortMapping];
 export const machineNetworkSchema = z.object({
   hasExternalAddress: z.boolean(),
   portMapping: z.enum(PortMapping),
+  /** It has no NAT, so only a firewall can be in the way. */
+  isPublic: z.boolean(),
+  /** The only UDP port it uses, or `null` if it takes any. */
+  udpPort: z.int().min(1).max(65_535).nullable(),
 });
 export type MachineNetworkDto = z.infer<typeof machineNetworkSchema>;
 

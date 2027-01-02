@@ -9,6 +9,8 @@ const open = {
   hasExternalAddress: true,
   portMapping: PortMapping.Stable,
   isLocalNetworkDenied: false,
+  isPublic: false,
+  udpPort: null,
 };
 const silent = { hasExternalAddress: false, portMapping: PortMapping.Unknown };
 const strict = { portMapping: PortMapping.PerAddress };
@@ -17,6 +19,8 @@ it.each([
   [{ isLocalNetworkDenied: true }, silent, NoPathReason.LocalNetworkDenied],
   [silent, silent, NoPathReason.DeviceUdpBlocked],
   [{}, silent, NoPathReason.MachineUdpBlocked],
+  [{}, { ...silent, isPublic: true }, NoPathReason.MachineFirewall],
+  [strict, { isPublic: true }, NoPathReason.MachineFirewall],
   [strict, strict, NoPathReason.DeviceNatStrict],
   [{}, strict, NoPathReason.MachineNatStrict],
   [{}, {}, NoPathReason.PacketsBlocked],

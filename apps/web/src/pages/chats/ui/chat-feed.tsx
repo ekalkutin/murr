@@ -127,6 +127,7 @@ const Feed: React.FC<Props> = (props) => {
               <ActivityRow
                 key={run.id}
                 avatar={agent.avatar}
+                isWaiting={isWaiting}
                 label={
                   isWaiting
                     ? t('waitingForYou')

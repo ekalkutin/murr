@@ -2,10 +2,11 @@ import { toBase64 } from '../base64.ts';
 
 /** A machine with a key of its own, as the daemon would make it. */
 export const createMachine = async () => {
-  const keys = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, [
+  const keys = await crypto.subtle.generateKey('Ed25519', false, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
+  if (!('publicKey' in keys)) throw new Error('Ed25519 makes pairs of keys');
   return {
     id: crypto.randomUUID(),
     publicKey: toBase64(

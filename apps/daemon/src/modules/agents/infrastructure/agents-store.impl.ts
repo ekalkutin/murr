@@ -33,14 +33,18 @@ const agentsFileSchema = z.object({
 export class AgentsStoreImpl extends AgentsStore {
   private readonly logger = new Logger('Agents');
   private readonly path: string;
+  /** Пишет только один daemon, поэтому имя постоянное. */
+  private readonly temporaryPath: string;
 
   constructor(private readonly directory: string) {
     super();
     this.path = join(directory, 'agents.json');
+    this.temporaryPath = `${this.path}.tmp`;
   }
 
   public override load(machineId: string): RememberedAgents | null {
     try {
+      this.deleteTemporary();
       const content = this.read();
       if (content === null) return null;
 
@@ -59,23 +63,28 @@ export class AgentsStoreImpl extends AgentsStore {
   }
 
   public override save(agents: RememberedAgents): void {
-    const temporaryPath = `${this.path}.${process.pid}.tmp`;
     mkdirSync(this.directory, { recursive: true, mode: OWNER_ONLY_DIRECTORY });
     try {
       writeFileSync(
-        temporaryPath,
+        this.temporaryPath,
         JSON.stringify({ version: VERSION, ...agents }, null, 2),
         { mode: OWNER_ONLY_FILE, flush: true },
       );
-      renameSync(temporaryPath, this.path);
+      renameSync(this.temporaryPath, this.path);
     } catch (error) {
-      rmSync(temporaryPath, { force: true });
+      this.deleteTemporary();
       throw error;
     }
   }
 
   public override delete(): void {
     rmSync(this.path, { force: true });
+    this.deleteTemporary();
+  }
+
+  /** Он остаётся, если daemon убили посреди записи. */
+  private deleteTemporary(): void {
+    rmSync(this.temporaryPath, { recursive: true, force: true });
   }
 
   private read(): string | null {

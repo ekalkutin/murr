@@ -1,6 +1,6 @@
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 
-import { agentMark, ChatMark, chatOfAgent, isUnread } from './chat-status';
+import { ChatMark, chatOfAgent, chatsMark, isUnread } from './chat-status';
 import type { ChatAgent } from './chats-source';
 import type { MachineChats } from './machine-chats';
 import type { ChatSelection } from './use-selection';
@@ -114,7 +114,7 @@ export const chatToOpen = (
   if (waiting && !main?.needsAnswer && !isOnScreen(waiting)) return waiting.id;
 
   const mayOpenUnread =
-    agentMark(chats) === ChatMark.Unread &&
+    chatsMark(chats) === ChatMark.Unread &&
     !(main && isUnread(main)) &&
     (!isAgentShown || lastChatId === mainChatId);
   const unread = mayOpenUnread ? side.find(isUnread) : undefined;

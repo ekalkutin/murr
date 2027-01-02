@@ -11,13 +11,9 @@ import {
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { pageTitle } from '../../../shared/lib';
+import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PagePanel } from '../../../shared/ui';
-import {
-  PANEL_BESIDE_LIST,
-  useMediaQuery,
-  WIDE_SCREEN,
-} from '../lib/use-media-query';
+import { PANEL_BESIDE_LIST, WIDE_SCREEN } from '../lib/screen-queries';
 import { allChats, ListedStatus } from '../model/all-chats';
 import { ConnectionStatus } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';

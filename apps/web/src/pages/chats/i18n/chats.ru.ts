@@ -71,6 +71,7 @@ export default {
   unsupportedText:
     'Программа на машине «{{machine}}» говорит на другой версии протокола. Выполните там «murr update».',
 
+  agentOffline: 'нет связи',
   markNeedsAnswer: 'Ждёт вашего ответа',
   markBroken: 'Остановился на полпути',
   markWorking: 'Работает',

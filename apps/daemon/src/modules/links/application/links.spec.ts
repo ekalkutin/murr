@@ -74,7 +74,12 @@ beforeEach(async () => {
     pairs.push(pair);
     const peer = {
       answerSdp: 'answer',
-      network: { hasExternalAddress: true, portMapping: PortMapping.Stable },
+      network: {
+        hasExternalAddress: true,
+        portMapping: PortMapping.Stable,
+        isPublic: false,
+        udpPort: null,
+      },
       opened: Promise.resolve({
         channel: pair.machine,
         channelBinding: BINDING,

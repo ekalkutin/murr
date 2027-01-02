@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   stat,
@@ -9,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { PairingUnreadable } from '../../application/exceptions/index.js';
 import { Machine } from '../../domain/entities/index.js';
@@ -70,6 +71,18 @@ it('reads a pairing without an account and remembers it once known', async () =>
     id: replacement.id,
     accountId: null,
   });
+});
+
+it('does not write an account over a pairing that came meanwhile', async () => {
+  const machine = createMachine();
+  const replacement = createMachine();
+  await pairingStore.save(replacement);
+  vi.spyOn(pairingStore, 'load').mockResolvedValueOnce(machine);
+
+  await pairingStore.rememberAccount(machine, crypto.randomUUID());
+
+  expect(await pairingStore.load()).toMatchObject({ id: replacement.id });
+  expect(await readdir(join(directory, 'home'))).toEqual(['machine.json']);
 });
 
 it.each(['{"id":', '{}'])('reports a damaged pairing: %s', async (content) => {

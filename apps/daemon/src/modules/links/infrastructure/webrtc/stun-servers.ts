@@ -9,6 +9,8 @@ import {
   type MachineNetworkDto,
 } from '@murr/contracts/daemon/links';
 
+import { isPublicAddress } from './addresses.js';
+
 const TIMEOUT_MS = 2_000;
 const REPEAT_MS = 400;
 /** Ответы других серверов показывают, какой у машины NAT. */
@@ -27,7 +29,7 @@ type Answer = Readonly<{
 export type Stun = Readonly<{
   /** `null`, если никто не ответил. */
   server: string | null;
-  network: MachineNetworkDto;
+  network: Omit<MachineNetworkDto, 'udpPort'>;
 }>;
 
 /** Какой внешний адрес увидел сервер. Понимает только IPv4. */
@@ -122,12 +124,20 @@ export class StunServers {
       performance.now() - latest.at < FRESH_MS;
     if (isFresh) return latest;
 
-    const stun = await this.askAll();
+    const answers = await this.askAll();
+    const stun = {
+      server: answers[0]?.server ?? null,
+      network: {
+        hasExternalAddress: answers.length > 0,
+        portMapping: portMappingOf(answers),
+        isPublic: address !== null && isPublicAddress(address),
+      },
+    };
     this.latest = { ...stun, address, at: performance.now() };
     return stun;
   }
 
-  private async askAll(): Promise<Stun> {
+  private async askAll(): Promise<readonly Answer[]> {
     const socket = createSocket('udp4');
     socket.setMaxListeners(0);
     socket.on('error', () => {});
@@ -149,15 +159,7 @@ export class StunServers {
       all,
       new Promise((resolve) => setTimeout(resolve, MORE_ANSWERS_MS)),
     ]);
-    const found = [...answers];
     socket.close();
-
-    return {
-      server: found[0]?.server ?? null,
-      network: {
-        hasExternalAddress: found.length > 0,
-        portMapping: portMappingOf(found),
-      },
-    };
+    return [...answers];
   }
 }

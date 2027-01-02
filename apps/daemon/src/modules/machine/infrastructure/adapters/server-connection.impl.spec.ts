@@ -17,6 +17,7 @@ import {
   LinkRefusal,
   type LinkAnswerDto,
 } from '@murr/contracts/daemon/links';
+import { PermissionMode } from '@murr/contracts/server/agents';
 import {
   DaemonEvent,
   daemonEventSchema,
@@ -113,6 +114,17 @@ const connect = async () => {
 
 const send = (socket: ServerSideSocket, event: ServerEventDto) =>
   socket.send(JSON.stringify(event));
+
+const createAgent = (instructions: string) => ({
+  id: crypto.randomUUID(),
+  name: 'Kitty',
+  description: '',
+  instructions,
+  permissionMode: PermissionMode.Ask,
+  folders: [],
+  runtimeKind: RuntimeKind.Codex,
+  avatar: null,
+});
 
 const receive = async (socket: ServerSideSocket) => {
   const [data] = await once(socket, 'message');
@@ -267,7 +279,7 @@ it('offers lost agents only after the runtimes they need', async () => {
   send(socket, { event: ServerEvent.Authenticated });
   await vi.waitFor(() => expect(offers.observed).toBe(true));
 
-  offers.next({ accountId: crypto.randomUUID(), agents: [] });
+  offers.next({ accountId: crypto.randomUUID(), agents: [createAgent('')] });
   runtimes.next([]);
 
   await vi.waitFor(() =>
@@ -281,6 +293,37 @@ it('offers lost agents only after the runtimes they need', async () => {
   await vi.waitFor(() =>
     expect(onAgentsSettled).toHaveBeenCalledExactlyOnceWith(agentIds),
   );
+});
+
+it('offers many lost agents in parts the server can take', async () => {
+  const agents = Array.from({ length: 30 }, () =>
+    createAgent('ж'.repeat(20_000)),
+  );
+  const offer = {
+    accountId: crypto.randomUUID(),
+    agents: [createAgent('ж'.repeat(600_000)), ...agents],
+  };
+  const { socket } = await connect();
+  const received: string[][] = [];
+  socket.on('message', (data: Buffer) => {
+    const event = daemonEventSchema.parse(JSON.parse(String(data)));
+    if (event.event !== DaemonEvent.OfferAgents) return;
+    expect(data.length).toBeLessThan(600 * 1024);
+    const agentIds = event.data.agents.map(({ id }) => id);
+    received.push(agentIds);
+    // Так отвечает сервер: сначала новый список, из-за него предложение повторится.
+    offers.next(offer);
+    send(socket, { event: ServerEvent.AgentsSettled, data: { agentIds } });
+  });
+  runtimes.next([]);
+  send(socket, { event: ServerEvent.Authenticated });
+  await vi.waitFor(() => expect(offers.observed).toBe(true));
+
+  offers.next(offer);
+
+  await vi.waitFor(() => expect(received.flat()).toHaveLength(agents.length));
+  expect(received.flat()).toEqual(agents.map(({ id }) => id));
+  expect(received.length).toBeGreaterThan(1);
 });
 
 it('passes on that the user cancelled an update', async () => {

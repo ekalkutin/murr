@@ -134,6 +134,7 @@ const connect = async (
     throw new LinkFailed({
       problem: LinkProblem.NoDirectPath,
       reason: explainNoPath(await inspectDevice(sdp), answer.network),
+      machineUdpPort: answer.network.udpPort,
     });
   }
 
