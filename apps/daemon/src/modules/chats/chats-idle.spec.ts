@@ -107,6 +107,41 @@ it('counts the time from the last thing that happened', async () => {
   expect(session.isClosed).toBe(false);
 });
 
+it('waits for the word about long work in the background', async () => {
+  const { session } = await createIdleChat(RuntimeKind.ClaudeCode);
+  session.isFree = false;
+  await wait(120 * MINUTE_MS);
+
+  session.isFree = true;
+  session.lastActiveAt = Date.now();
+  await wait(MINUTE_MS);
+
+  expect(session.isClosed).toBe(false);
+});
+
+it.each([
+  ['it is closed as idle', () => wait(16 * MINUTE_MS)],
+  [
+    'its settings change',
+    (session: FakeAgentSession) => (session.isOutdated = true),
+  ],
+])('opens nothing after a stop while %s', async (_, close) => {
+  const { chatId, session } = await createIdleChat();
+  const closed = Promise.withResolvers<void>();
+  session.close = () => closed.promise;
+  await close(session);
+  await say(chatId, 'Second');
+
+  client.send({
+    command: ChatCommand.StopRun,
+    data: { runId: daemon.store.findChat(chatId)!.latestRun.id },
+  });
+  closed.resolve();
+  await wait(MINUTE_MS);
+
+  expect(daemon.runtime.opened).toHaveLength(1);
+});
+
 it('keeps four idle sessions of a runtime, those used last', async () => {
   const claude = await createIdleChat(RuntimeKind.ClaudeCode);
   const sessions: FakeAgentSession[] = [];

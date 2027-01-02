@@ -6,7 +6,7 @@ import {
   Subject,
   throwError,
 } from 'rxjs';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MachineUpdateStatus } from '@murr/contracts/server/machines';
 
@@ -82,6 +82,7 @@ const chats = {
   close: vi.fn<Chats['close']>(),
   deleteAgent: vi.fn<Chats['deleteAgent']>(),
   deleteAll: vi.fn<Chats['deleteAll']>(),
+  restoreAgents: vi.fn<Chats['restoreAgents']>(),
 };
 const localClients = {
   start: vi.fn<LocalClients['start']>(),
@@ -110,6 +111,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(machine);
   pairingStore.rememberAccount.mockResolvedValue();
+  chats.restoreAgents.mockResolvedValue();
   updates.start.mockImplementation(() => NEVER.subscribe());
   watchRuntimes.start.mockImplementation(() => NEVER.subscribe());
 });
@@ -287,6 +289,43 @@ it('switches to the new pairing while the old machine is being unpaired', async 
     replacement,
     expect.anything(),
   );
+});
+
+describe('when the pairing changes under a running daemon', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const replaceWith = async (replacement: Machine) => {
+    server.connect.mockReturnValue(NEVER);
+    const { finished, stop } = start();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(server.connect).toHaveBeenCalledOnce();
+
+    pairingStore.load.mockResolvedValue(replacement);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(server.connect).toHaveBeenCalledTimes(2);
+    expect(server.connect.mock.lastCall![0]).toBe(replacement);
+    stop.abort();
+    await finished;
+  };
+
+  it('switches to the machine that replaced a forgotten one', async () => {
+    const replacement = createMachine();
+
+    await replaceWith(replacement);
+
+    expect(chats.deleteAll).toHaveBeenCalledOnce();
+    expect(chats.open).toHaveBeenLastCalledWith(replacement.id, lock);
+  });
+
+  it('follows the server to a new address without touching the chats', async () => {
+    await replaceWith(
+      new Machine({ ...machine, serverUrl: 'https://new.murr.test' }),
+    );
+
+    expect(chats.deleteAll).not.toHaveBeenCalled();
+    expect(chats.open).toHaveBeenCalledOnce();
+  });
 });
 
 it('does not hide unexpected errors', async () => {

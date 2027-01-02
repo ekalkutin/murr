@@ -60,7 +60,8 @@ export class SyncMachineAgentsUseCase {
     if (!machine) return null;
 
     const agents = await this.agents.findByOwner(machine.ownerId);
-    const deletions = await this.deletions.findByMachine(id);
+    const deletions = await this.deletions.findByOwner(machine.ownerId);
+    const confirmed = await this.deletions.findConfirmed(id);
     const folders = [...agents, ...deletions].flatMap((agent) => agent.folders);
 
     return {
@@ -81,7 +82,9 @@ export class SyncMachineAgentsUseCase {
         ];
       }),
       accountId: machine.ownerId.value,
-      deletedAgentIds: deletions.map(({ agentId }) => agentId.value),
+      deletedAgentIds: deletions
+        .filter(({ agentId }) => !confirmed.some((id) => id.equals(agentId)))
+        .map(({ agentId }) => agentId.value),
       projectFolders: [...new Set(folders)],
     };
   }

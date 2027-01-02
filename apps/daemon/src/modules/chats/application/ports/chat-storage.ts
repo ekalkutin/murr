@@ -5,6 +5,8 @@ export type AcquiredLock = Readonly<{ isAcquired: boolean }>;
 
 /** Файл, в котором лежат чаты этой машины. */
 export abstract class ChatStorage {
+  /** Файл с чатами: его показывают, чтобы человек мог сделать копию. */
+  public abstract readonly path: string;
   /**
    * Чаты другой машины удаляет и начинает новые. Если чаты повреждены или не
    * читаются, ничего не меняет и бросает ошибку.

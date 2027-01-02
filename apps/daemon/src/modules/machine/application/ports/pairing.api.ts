@@ -11,8 +11,8 @@ export abstract class PairingApi {
     dto: PairMachineDto,
   ): Promise<PairedMachineDto>;
   /**
-   * Просит сервер вспомнить машину. Бросает `MachineNotForgotten`, если он её
-   * знает или вспоминать не умеет, и `MachineNotRestored`, если вернуть её нельзя.
+   * Просит сервер вспомнить машину или подтвердить, что он её помнит. Бросает
+   * `RestorationRefused`, если он отказал, и `PairingUnconfirmed`, если не ответил.
    */
   public abstract restore(
     serverUrl: string,

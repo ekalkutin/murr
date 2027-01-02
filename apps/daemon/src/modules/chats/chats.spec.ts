@@ -1561,6 +1561,28 @@ it('deletes the chats of one agent and does not let them come back', async () =>
   expect(recreate(agentId)).toBe(ChatsErrorCode.IdTaken);
 });
 
+it('starts new chats of an agent the server has brought back', async () => {
+  const chatId = mainChatIdOf(agentId);
+  const start = () =>
+    client.send({
+      command: ChatCommand.CreateChat,
+      data: {
+        chatId,
+        agentId,
+        message: { id: crypto.randomUUID(), text: 'Hello' },
+      },
+    });
+  expect(start()).toBeNull();
+  await settle();
+  await daemon.deleteAgentChats.execute(agentId);
+  expect(start()).toBe(ChatsErrorCode.AgentNotFound);
+
+  daemon.chats.restoreAgent.execute(agentId);
+
+  expect(start()).toBeNull();
+  expect(itemsOf(chatId)).toHaveLength(1);
+});
+
 it('keeps all chats when the deleted agent is unknown', async () => {
   const chatId = await createChat();
 

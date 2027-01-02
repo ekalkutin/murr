@@ -280,6 +280,26 @@ it('refuses to go on when stricter permissions would wait for the next run', asy
   await session.setPermissionMode(PermissionMode.Ask);
 });
 
+it('does not wait for the word of a run that has already been asked for', async () => {
+  acceptedMode = 'bold';
+  const profile = { ...PROFILE, appliesModeToNextRun: true };
+  const session = await open({ permissionMode: PermissionMode.Auto }, profile);
+  const tighten = () => {
+    acceptedMode = 'careful';
+    return session.setPermissionMode(PermissionMode.Ask);
+  };
+
+  const sending = session.send('hi');
+  await expect(tighten()).rejects.toThrow('the work was stopped');
+  await sending;
+  await expect(tighten()).rejects.toThrow('the work was stopped');
+
+  await update({ sessionUpdate: 'state_update', state: 'running' });
+  await update({ sessionUpdate: 'state_update', state: 'idle' });
+  await vi.waitFor(() => expect(events).toHaveLength(2));
+  await tighten();
+});
+
 it('tells that processes are left after closing', async () => {
   const session = await open();
   stopAdapter.mockResolvedValue({ hasEnded: false, outcome: 'did not stop' });

@@ -144,6 +144,17 @@ it('is outdated once the settings have changed and the agent is free', async () 
   expect(session.isOutdated).toBe(false);
 });
 
+it('remembers when the work in the background ended', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const session = await open();
+  runtimeEvents.next(backgroundWork('tests'));
+  vi.setSystemTime(Date.now() + 2 * 60 * 60_000);
+  runtimeEvents.next(backgroundWork());
+
+  expect(session.isFree).toBe(true);
+  expect(session.lastActiveAt).toBe(Date.now());
+});
+
 it('asks for permissions at once, even while the agent works', async () => {
   agents.replace([{ ...agent, permissionMode: PermissionMode.Auto }]);
   const session = await open();

@@ -16,6 +16,11 @@ export const ChatItemKind = {
    * chat before this item it knows only a digest.
    */
   SessionLost: 'session-lost',
+  /**
+   * Work in the background was stopped after its run had ended, because of
+   * `RunFailureCode.PermissionsTightened`.
+   */
+  WorkStopped: 'work-stopped',
   /** Never sent: an item of a newer daemon that this client cannot show. */
   Unknown: 'unknown',
 } as const;
@@ -170,12 +175,18 @@ export const sessionLostSchema = baseItemSchema.extend({
 });
 export type SessionLostDto = z.infer<typeof sessionLostSchema>;
 
+export const workStoppedSchema = baseItemSchema.extend({
+  kind: z.literal(ChatItemKind.WorkStopped),
+});
+export type WorkStoppedDto = z.infer<typeof workStoppedSchema>;
+
 export const chatItemSchema = z.discriminatedUnion('kind', [
   messageSchema,
   actionSchema,
   approvalSchema,
   questionFormSchema,
   sessionLostSchema,
+  workStoppedSchema,
 ]);
 export type ChatItemDto = z.infer<typeof chatItemSchema>;
 
@@ -185,6 +196,7 @@ const KNOWN_KINDS: ReadonlySet<string> = new Set([
   ChatItemKind.Approval,
   ChatItemKind.QuestionForm,
   ChatItemKind.SessionLost,
+  ChatItemKind.WorkStopped,
 ]);
 
 const unknownItemSchema = baseItemSchema

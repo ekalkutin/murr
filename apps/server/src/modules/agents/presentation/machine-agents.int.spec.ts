@@ -209,6 +209,27 @@ it('repeats a deletion until the machine confirms it', async () => {
   });
 });
 
+it('repeats a deletion to a machine that was unknown at that time', async () => {
+  const machine = await addMachine();
+  const agent = await createAgent(machine.runtimeId);
+  await update(agent, { folders: ['/long/gone'] });
+  await request('DELETE', agentPath(agent.id));
+
+  const daemon = connect(await addMachine());
+  await vi.waitFor(() =>
+    expect(daemon.latest()?.deletedAgentIds).toContain(agent.id),
+  );
+  for (const agentId of [agent.id, agent.id, crypto.randomUUID()])
+    daemon.send({ event: DaemonEvent.ConfirmAgentDeleted, data: { agentId } });
+
+  await vi.waitFor(async () => {
+    await createAgent(machine.runtimeId);
+    expect(daemon.latest()?.deletedAgentIds).not.toContain(agent.id);
+  });
+  // Проект мог лежать в личной папке агента, которого удалят позже.
+  expect(daemon.latest()?.projectFolders).toContain('/long/gone');
+});
+
 it('tells a machine about every project folder it must not delete', async () => {
   const [machine, other] = [await addMachine(), await addMachine()];
   const deleted = await createAgent(machine.runtimeId);
@@ -222,7 +243,7 @@ it('tells a machine about every project folder it must not delete', async () => 
   const daemon = connect(machine);
 
   await vi.waitFor(() => {
-    expect(daemon.latest()?.deletedAgentIds).toEqual([deleted.id]);
+    expect(daemon.latest()?.deletedAgentIds).toContain(deleted.id);
     expect(daemon.latest()?.projectFolders).toEqual(
       expect.arrayContaining([
         '/deleted/project',

@@ -60,6 +60,8 @@ export type AcpProfile = Readonly<{
 }>;
 
 const OPEN_TIMEOUT_MS = 60_000;
+/** Сообщение могло и дополнить идущий run, тогда нового не будет. */
+const RUN_START_TIMEOUT_MS = 10_000;
 const MODE_CONFIG_ID = 'mode';
 const RESOURCE_NOT_FOUND = -32002;
 
@@ -96,6 +98,8 @@ export class AcpSession extends RuntimeSession {
   >();
   private sessionId?: string;
   private runStatus: 'running' | 'waiting' | null = null;
+  /** Сообщение уже ушло, но о начале run адаптер говорит не сразу. */
+  private runExpectedUntil = 0;
   private backgroundWork: readonly string[] = [];
   private isClosing = false;
 
@@ -144,12 +148,16 @@ export class AcpSession extends RuntimeSession {
   }
 
   public override async send(text: string): Promise<void> {
+    this.runExpectedUntil = Infinity;
     try {
       await this.connection.agent.request(methods.agent.session.prompt, {
         sessionId: this.id,
         prompt: [{ type: 'text', text }],
       });
+      if (this.runExpectedUntil === Infinity)
+        this.runExpectedUntil = Date.now() + RUN_START_TIMEOUT_MS;
     } catch (error) {
+      this.runExpectedUntil = 0;
       throw await this.failure(error);
     }
   }
@@ -327,8 +335,10 @@ export class AcpSession extends RuntimeSession {
 
     this.runStatus = isWaiting ? 'waiting' : 'running';
     // Run может начаться сразу с ожидания.
-    if (!previous)
+    if (!previous) {
+      this.runExpectedUntil = 0;
       this.events.next({ type: RuntimeSessionEventType.RunStarted });
+    }
     if (isWaiting && previous !== 'waiting')
       this.events.next({ type: RuntimeSessionEventType.RunWaiting });
     if (!isWaiting && previous === 'waiting')
@@ -339,6 +349,7 @@ export class AcpSession extends RuntimeSession {
   private get hasAgentsAtWork(): boolean {
     return (
       !!this.runStatus ||
+      Date.now() < this.runExpectedUntil ||
       this.backgroundWork.some((id) => !id.startsWith('terminal:'))
     );
   }

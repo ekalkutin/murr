@@ -96,25 +96,42 @@ pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrat
 
 Релиз публикует только daemon и Desktop. Образы сервера и Web собирают и выкладывают вручную, **до** мержа в `master`: новый daemon и новый Desktop со старым сервером не работают.
 
-1. Сделайте копию базы:
+На сервере всегда указывайте `-f docker-compose.yml`: иначе Compose подхватит и `docker-compose.override.yml`, если он там есть.
+
+Перед первым таким релизом сохраните нынешние образы как 1.3.0: сейчас у них есть только тег `latest`, и новый его перезапишет.
+
+```sh
+for image in server web; do
+  docker pull ekalkutin/murr-$image:latest
+  docker tag ekalkutin/murr-$image:latest ekalkutin/murr-$image:1.3.0
+  docker push ekalkutin/murr-$image:1.3.0
+done
+```
+
+1. На сервере сделайте копию базы:
 
    ```sh
-   docker compose exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_USER"' > murr.dump
+   docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_USER"' > murr.dump
    ```
 
-2. Соберите образы с номером будущей версии и отправьте их. С `feat` вырастет второе число, только с `fix` и `perf` — третье. Без своего тега у версии откатиться будет не на что.
+2. Соберите образы с номером будущей версии и отправьте их и под ним, и как `latest`. С `feat` вырастет второе число, только с `fix` и `perf` — третье. Без своего тега у версии откатиться будет не на что, а без `latest` сервер, где `MURR_TAG` не задан, останется на прежней.
 
    ```sh
-   MURR_TAG=1.4.0 VITE_APP_VERSION=1.4.0 docker compose build server web
-   MURR_TAG=1.4.0 docker compose push server web
+   export MURR_TAG=1.4.0 VITE_APP_VERSION=1.4.0
+   docker compose -f docker-compose.yml build server web
+   docker compose -f docker-compose.yml push server web
+   for image in server web; do
+     docker tag ekalkutin/murr-$image:$MURR_TAG ekalkutin/murr-$image:latest
+     docker push ekalkutin/murr-$image:latest
+   done
    ```
 
-3. На сервере запишите `MURR_TAG=1.4.0` в `.env` и обновите сервер вместе с миграцией, потом Web:
+3. Замените на сервере `docker-compose.yml` на нынешний: прежний не читает `MURR_TAG`. Запишите `MURR_TAG=1.4.0` в `.env` и обновите сервер вместе с миграцией, потом Web:
 
    ```sh
-   docker compose pull server web
-   docker compose up -d server
-   docker compose up -d web
+   docker compose -f docker-compose.yml pull server web
+   docker compose -f docker-compose.yml up -d server
+   docker compose -f docker-compose.yml up -d web
    ```
 
 4. Сразу после этого смержите в `master`. Если версия протокола машин сменилась, прежние daemon не в сети, пока релиз не выйдет.
@@ -124,10 +141,25 @@ pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrat
 Верните прежнюю версию в `MURR_TAG` и запустите сервер без миграций. Прежний образ не знает новых миграций, и контейнер `migrate` упал бы, а без него `server` не стартует.
 
 ```sh
-docker compose up -d --no-deps server web
+docker compose -f docker-compose.yml up -d --no-deps server web
 ```
 
-Базу при этом не откатывайте: прежний сервер с новой схемой работает. Если всё-таки восстановили её из копии, машины, которых в копии нет, сервер не узнает. Чаты на них останутся. Чтобы вернуть такую машину вместе с чатами, создайте код на странице «Машины» и выполните на ней `murr pair <код>` без `--replace`. В новой базе с новым аккаунтом это не сработает: его чаты нельзя отличить от чужих.
+Базу при этом не откатывайте: прежний сервер с новой схемой работает.
+
+### Восстановление базы из копии
+
+Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза.
+
+```sh
+docker compose -f docker-compose.yml stop server
+docker compose -f docker-compose.yml exec -T postgres sh -c 'dropdb --force -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER" && createdb -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER"'
+docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_USER" --exit-on-error' < murr.dump
+docker compose -f docker-compose.yml up -d server
+```
+
+Последняя команда заодно применит миграции, которых нет в копии. Если версия сервера прежняя, добавьте к ней `--no-deps`.
+
+Машины, которых в копии нет, сервер не узнает. Чаты на них останутся. Чтобы вернуть такую машину вместе с чатами, создайте код на странице «Машины» и выполните на ней `murr pair <код>` без `--replace`. В новой базе с новым аккаунтом это не сработает: его чаты нельзя отличить от чужих.
 
 ## Аналитика
 

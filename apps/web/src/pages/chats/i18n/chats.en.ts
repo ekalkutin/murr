@@ -94,8 +94,10 @@ export default {
     'The agent lost its session and started a new one. It knows the earlier chat only from a summary.',
 
   sending: 'Sending',
-  queued: 'Queued: the agent gets it after your decision',
+  queued: 'Queued: the agent gets it as soon as it can',
   undelivered: 'Not delivered',
+  undeliveredHint:
+    'The agent stopped before it got the message. It will not be sent by itself.',
   deliveryUnknown: 'May not have been delivered',
   deliveryUnknownWarning:
     'The connection to the agent broke while the message was on its way. If the agent got it, sending again repeats the task.',
@@ -104,6 +106,10 @@ export default {
 
   runInterrupted: 'The work was interrupted: Murr restarted on the machine',
   runFailed: 'The work stopped because of an error',
+  permissionsTightened:
+    'You told the agent to ask for permission, and it had to stop. It will ask once it continues.',
+  workStopped:
+    'You told the agent to ask for permission, and its work in the background stopped. Write to the agent to continue.',
   runCancelled: 'You stopped the agent',
   continue: 'Continue',
 

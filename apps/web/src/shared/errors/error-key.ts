@@ -14,7 +14,6 @@ import { apiErrorOf, errorKind, type ErrorKind } from '../api';
 type DaemonErrorCode =
   | typeof MachinesErrorCode.PairingCodeInvalid
   | typeof MachinesErrorCode.MachineKeyInvalid
-  | typeof MachinesErrorCode.MachineAlreadyPaired
   | typeof MachinesErrorCode.MachineOfAnotherAccount
   | typeof MachinesErrorCode.MachineNotRestorable;
 

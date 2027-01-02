@@ -12,12 +12,16 @@
       "model": "Agent",
       "namespace": "agents"
     },
-    "agent_deletion": {
-      "model": "AgentDeletion",
-      "namespace": "agents"
-    },
     "avatar_image": {
       "model": "AvatarImage",
+      "namespace": "agents"
+    },
+    "deleted_agent": {
+      "model": "DeletedAgent",
+      "namespace": "agents"
+    },
+    "deletion_confirmation": {
+      "model": "DeletionConfirmation",
       "namespace": "agents"
     },
     "machine": {
@@ -214,64 +218,6 @@
               "table": "agent"
             }
           },
-          "AgentDeletion": {
-            "fields": {
-              "agentId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
-              "folders": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/json@1",
-                  "kind": "scalar"
-                }
-              },
-              "machineId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {
-              "machine": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "machineId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Machine",
-                  "namespace": "machines"
-                }
-              }
-            },
-            "storage": {
-              "fields": {
-                "agentId": {
-                  "column": "agentId"
-                },
-                "folders": {
-                  "column": "folders"
-                },
-                "machineId": {
-                  "column": "machineId"
-                }
-              },
-              "namespaceId": "agents",
-              "table": "agent_deletion"
-            }
-          },
           "AvatarImage": {
             "fields": {
               "agentId": {
@@ -328,6 +274,143 @@
               },
               "namespaceId": "agents",
               "table": "avatar_image"
+            }
+          },
+          "DeletedAgent": {
+            "fields": {
+              "folders": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "ownerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "confirmations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "agentId"
+                  ]
+                },
+                "to": {
+                  "model": "DeletionConfirmation",
+                  "namespace": "agents"
+                }
+              },
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "ownerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Account",
+                  "namespace": "identity"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "folders": {
+                  "column": "folders"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "ownerId": {
+                  "column": "ownerId"
+                }
+              },
+              "namespaceId": "agents",
+              "table": "deleted_agent"
+            }
+          },
+          "DeletionConfirmation": {
+            "fields": {
+              "agentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "machineId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "agent": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "agentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "DeletedAgent",
+                  "namespace": "agents"
+                }
+              },
+              "machine": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "machineId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Machine",
+                  "namespace": "machines"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "agentId": {
+                  "column": "agentId"
+                },
+                "machineId": {
+                  "column": "machineId"
+                }
+              },
+              "namespaceId": "agents",
+              "table": "deletion_confirmation"
             }
           }
         }
@@ -906,68 +989,6 @@
                 }
               ]
             },
-            "agent_deletion": {
-              "columns": {
-                "agentId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
-                "folders": {
-                  "codecId": "pg/json@1",
-                  "dataType": "pg/json",
-                  "default": {
-                    "kind": "literal",
-                    "value": []
-                  },
-                  "nullable": false
-                },
-                "machineId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "agent_deletion_machineId_idx_285fc70b"
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "machineId"
-                    ],
-                    "namespaceId": "agents",
-                    "tableName": "agent_deletion"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "machines",
-                    "tableName": "machine"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": [
-                    "machineId"
-                  ],
-                  "name": "agent_deletion_machineId_idx_285fc70b",
-                  "prefix": "agent_deletion_machineId_idx",
-                  "unique": false
-                }
-              ],
-              "primaryKey": {
-                "columns": [
-                  "agentId",
-                  "machineId"
-                ]
-              },
-              "uniques": []
-            },
             "avatar_image": {
               "columns": {
                 "agentId": {
@@ -1023,6 +1044,148 @@
                   ]
                 }
               ]
+            },
+            "deleted_agent": {
+              "columns": {
+                "folders": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "ownerId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "deleted_agent_ownerId_idx_e2d0c1ef"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "namespaceId": "agents",
+                    "tableName": "deleted_agent"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "identity",
+                    "tableName": "account"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "ownerId"
+                  ],
+                  "name": "deleted_agent_ownerId_idx_e2d0c1ef",
+                  "prefix": "deleted_agent_ownerId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "deletion_confirmation": {
+              "columns": {
+                "agentId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "machineId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "deletion_confirmation_agentId_idx_8d0ba4f0"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "agentId"
+                    ],
+                    "namespaceId": "agents",
+                    "tableName": "deletion_confirmation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "agents",
+                    "tableName": "deleted_agent"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "deletion_confirmation_machineId_idx_285fc70b"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "machineId"
+                    ],
+                    "namespaceId": "agents",
+                    "tableName": "deletion_confirmation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "machines",
+                    "tableName": "machine"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "agentId"
+                  ],
+                  "name": "deletion_confirmation_agentId_idx_8d0ba4f0",
+                  "prefix": "deletion_confirmation_agentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "machineId"
+                  ],
+                  "name": "deletion_confirmation_machineId_idx_285fc70b",
+                  "prefix": "deletion_confirmation_machineId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "agentId",
+                  "machineId"
+                ]
+              },
+              "uniques": []
             }
           }
         },
@@ -1384,7 +1547,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2cb49cea9fffb5ab8971830f8e84719360126c4ee4bc7385e25133a5a7ee1b53"
+    "storageHash": "c3e229db4d6cc526af35c9917b5f5fbcec8c856d46190b08740c2dfd698b34c6"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

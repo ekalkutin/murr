@@ -12,7 +12,7 @@ import { deleteDatabase, openDatabase } from '../persistence/open-database.js';
 export class ChatStorageImpl extends ChatStorage {
   private readonly logger = new Logger('Chats');
 
-  constructor(private readonly path: string) {
+  constructor(public override readonly path: string) {
     super();
   }
 

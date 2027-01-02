@@ -76,6 +76,8 @@ export abstract class AgentSession {
   public abstract readonly runtimeKind: RuntimeKind;
   /** Агент ничего не делает, и в фоне от него ничего не осталось. */
   public abstract readonly isFree: boolean;
+  /** Когда менялись run или работа в фоне. */
+  public abstract readonly lastActiveAt: number;
   /**
    * Агент свободен, а его настройки с тех пор изменились. Закройте сессию и
    * продолжите её по `id`, чтобы он их получил.
@@ -104,6 +106,9 @@ export abstract class AgentSession {
 
 /** Runtime ответил, что такой сессии у него нет. Другие сбои сюда не относятся. */
 export class RuntimeSessionNotFound extends Error {}
+
+/** Пользователь включил «спрашивать», а продолжить с вопросами агент не мог. */
+export class PermissionsTightened extends Error {}
 
 /** Runtime обновляется. Дождитесь `whenUpdated()` и повторите. */
 export class RuntimeUpdating extends Error {}

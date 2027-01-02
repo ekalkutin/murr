@@ -12,11 +12,11 @@ import {
 } from '@murr/contracts/server/machines';
 
 import {
-  MachineNotForgotten,
-  MachineNotRestored,
   PairingCodeInvalid,
   PairingFailed,
   PairingUnconfirmed,
+  RestorationRefusal,
+  RestorationRefused,
 } from '../../application/exceptions/index.js';
 import { PairingApi } from '../../application/ports/index.js';
 import { apiUrl } from '../connection/server-url.js';
@@ -37,7 +37,7 @@ export class PairingApiImpl extends PairingApi {
     return repeat(() => this.request(serverUrl, MachinesApi.Pair, dto));
   }
 
-  /** И здесь повтор безопасен: вторую такую же машину сервер не создаст. */
+  /** И здесь повтор безопасен: на тот же запрос сервер ответит так же. */
   public override restore(
     serverUrl: string,
     dto: RestoreMachineDto,
@@ -65,22 +65,13 @@ export class PairingApiImpl extends PairingApi {
     switch (apiErrorSchema.safeParse(body).data?.code) {
       case MachinesErrorCode.PairingCodeInvalid:
         throw new PairingCodeInvalid();
-      case MachinesErrorCode.MachineAlreadyPaired:
-        throw new MachineNotForgotten();
       case MachinesErrorCode.MachineOfAnotherAccount:
-        throw new MachineNotRestored(
-          dto.name,
-          'it was paired with another account, or Murr does not know with which',
-        );
+        throw new RestorationRefused(RestorationRefusal.AnotherAccount);
       case MachinesErrorCode.MachineNotRestorable:
-        throw new MachineNotRestored(
-          dto.name,
-          'it was unpaired, or the server gave its id to another machine',
-        );
+        throw new RestorationRefused(RestorationRefusal.NotRestorable);
       default:
-        // Прежний сервер возвращать машины не умеет.
         if (path === MachinesApi.Restore && status === HttpStatus.NOT_FOUND)
-          throw new MachineNotForgotten();
+          throw new RestorationRefused(RestorationRefusal.Unsupported);
         throw new PairingFailed(
           `${serverUrl} sent an unexpected answer, ${status}`,
         );

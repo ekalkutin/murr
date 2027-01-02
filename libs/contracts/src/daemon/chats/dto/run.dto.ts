@@ -12,6 +12,17 @@ export const RunStatus = {
 } as const;
 export type RunStatus = (typeof RunStatus)[keyof typeof RunStatus];
 
+/** A failure that is not an error: clients explain it in their own words. */
+export const RunFailureCode = {
+  /**
+   * The user made the agent ask for permissions, and it could not start doing so
+   * halfway. The work can be continued.
+   */
+  PermissionsTightened: 'permissions-tightened',
+} as const;
+export type RunFailureCode =
+  (typeof RunFailureCode)[keyof typeof RunFailureCode];
+
 const baseRunSchema = z.object({
   id: z.uuid(),
   chatId: z.uuid(),
@@ -33,6 +44,7 @@ export const runSchema = z.discriminatedUnion('status', [
     status: z.literal(RunStatus.Failed),
     /** In the words of the runtime, `null` if it gave no reason. */
     failureReason: z.string().nullable(),
+    failureCode: z.enum(RunFailureCode).optional(),
   }),
 ]);
 export type RunDto = z.infer<typeof runSchema>;

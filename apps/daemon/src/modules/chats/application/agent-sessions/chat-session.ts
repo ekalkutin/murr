@@ -8,6 +8,7 @@ import {
   MessageDelivery,
   MessageStatus,
   QuestionFormStatus,
+  RunFailureCode,
   RunStatus,
   type AccountMessageDto,
   type ChatItemDto,
@@ -21,6 +22,7 @@ import { createHistoryDigest } from '../../domain/history-digest.js';
 import {
   AgentEventType,
   ChatsNotSaved,
+  PermissionsTightened,
   RuntimeSessionNotFound,
   RuntimeUpdating,
   type AgentEvent,
@@ -118,7 +120,7 @@ export class ChatSession {
 
     return {
       runtimeKind: session.runtimeKind,
-      idleMs: Date.now() - this.lastActiveAt,
+      idleMs: Date.now() - Math.max(this.lastActiveAt, session.lastActiveAt),
       close: () => this.release(),
     };
   }
@@ -327,6 +329,8 @@ export class ChatSession {
 
     // Две сессии с одним id мешали бы друг другу.
     await Promise.all(this.released);
+    // Пока ждали, работу могли остановить, и закрыть новую было бы некому.
+    if (this.isClosed) throw new Error('The chat was closed');
     this.opening = this.openRuntime();
     const session = await this.opening;
     if (this.isClosed) return session;
@@ -369,8 +373,16 @@ export class ChatSession {
   private recordLostSession(): void {
     const { chatId, store } = this.options;
     store.forgetRuntimeSession(chatId);
+    this.recordNotice(ChatItemKind.SessionLost);
+  }
+
+  /** Вызывается внутри `store.write()`. */
+  private recordNotice(
+    kind: typeof ChatItemKind.SessionLost | typeof ChatItemKind.WorkStopped,
+  ): void {
+    const { chatId, store } = this.options;
     store.addItem({
-      kind: ChatItemKind.SessionLost,
+      kind,
       id: crypto.randomUUID(),
       chatId,
       runId: this.latestRun().id,
@@ -732,6 +744,14 @@ export class ChatSession {
   }
 
   private fail(error: unknown): void {
+    if (error instanceof PermissionsTightened) {
+      this.logger.warn(error.message);
+      return this.end({
+        status: RunStatus.Failed,
+        failureReason: null,
+        failureCode: RunFailureCode.PermissionsTightened,
+      });
+    }
     this.end({ status: RunStatus.Failed, failureReason: reasonOf(error) });
   }
 
@@ -745,9 +765,13 @@ export class ChatSession {
     this.close();
     void this.unsaved.add(
       () =>
-        store.write(() =>
-          settleChat(store, chatId, result, (id) => this.streamedText(id)),
-        ),
+        store.write(() => {
+          // Основной run уже закончился: без записи субагент пропал бы молча.
+          const isSilent =
+            'failureCode' in result && !isWorking(this.latestRun());
+          settleChat(store, chatId, result, (id) => this.streamedText(id));
+          if (isSilent) this.recordNotice(ChatItemKind.WorkStopped);
+        }),
       { isRequired: true },
     );
   }

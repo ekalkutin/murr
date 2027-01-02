@@ -62,7 +62,10 @@ export const DaemonEvent = {
   Ping: 'ping',
   ReportUpdate: 'report-update',
   ReportRuntimes: 'report-runtimes',
-  /** Nothing is left of this agent on the machine. */
+  /**
+   * The chats of this agent are gone from the machine, and so is its folder unless
+   * a project lies inside.
+   */
   ConfirmAgentDeleted: 'confirm-agent-deleted',
   /** Unpairs the authenticated machine, the server answers by closing. */
   Unpair: 'unpair',

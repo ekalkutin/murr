@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { Logger } from '@nestjs/common';
 import { NEVER, startWith } from 'rxjs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ActionStatus,
@@ -23,12 +23,14 @@ import {
   ChatsErrorCode,
   MessageDelivery,
   MessageStatus,
+  RunFailureCode,
   RunStatus,
 } from '@murr/contracts/daemon/chats';
 
 import {
   AgentEventType,
   ChatsNotSaved,
+  PermissionsTightened,
   RuntimeSessionNotFound,
   type AgentEvent,
 } from './application/ports/index.js';
@@ -512,6 +514,41 @@ const loseSession = () => {
     return session;
   };
 };
+
+describe('when stricter permissions have stopped the agent', () => {
+  const tighten = async () => {
+    daemon.runtime.session.events.error(new PermissionsTightened('mode'));
+    await wait();
+  };
+
+  it('explains it with a code instead of an error', async () => {
+    const chatId = await createChat();
+    await tighten();
+
+    expect(runOf(chatId)).toMatchObject({
+      status: RunStatus.Failed,
+      failureReason: null,
+      failureCode: RunFailureCode.PermissionsTightened,
+    });
+    expect(itemsOf(chatId)).toHaveLength(1);
+  });
+
+  it('tells in the chat that work in the background has stopped', async () => {
+    const chatId = await createChat();
+    daemon.runtime.session.events.next({
+      type: AgentEventType.RunFinished,
+      result: { status: RunStatus.Completed },
+    });
+    await wait();
+    await tighten();
+
+    expect(runOf(chatId).status).toBe(RunStatus.Completed);
+    expect(itemsOf(chatId).at(-1)).toMatchObject({
+      kind: ChatItemKind.WorkStopped,
+      runId: runOf(chatId).id,
+    });
+  });
+});
 
 it('goes on in a new session with a digest when the runtime lost the old one', async () => {
   const chatId = await createChat();

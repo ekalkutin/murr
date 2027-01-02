@@ -15,6 +15,7 @@ import {
   type QuestionAnswerDto,
   type QuestionDto,
   type RunDto,
+  type RunFailureCode,
 } from '@murr/contracts/daemon/chats';
 
 import type { NewChatItem } from '../../application/ports/index.js';
@@ -56,7 +57,14 @@ export const toRun = (row: Row): RunDto => {
   };
   const status = row.status as RunStatus;
   return status === RunStatus.Failed
-    ? { ...run, status, failureReason: row.failure_reason as string | null }
+    ? {
+        ...run,
+        status,
+        failureReason: row.failure_reason as string | null,
+        ...(row.failure_code !== null && {
+          failureCode: row.failure_code as RunFailureCode,
+        }),
+      }
     : { ...run, status };
 };
 
@@ -137,6 +145,7 @@ export const toItem = (row: Row): ChatItemDto => {
         : { ...form, status };
     }
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return { ...item, kind };
   }
 };
@@ -169,6 +178,7 @@ export const toItemFields = (item: NewChatItem | ChatItemDto): ItemFields => {
         answers: 'answers' in item ? JSON.stringify(item.answers) : null,
       };
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return NO_FIELDS;
   }
 };
