@@ -42,7 +42,7 @@ export const LanguagePicker: React.FC<Props> = (props) => {
     <section
       {...wheel.panelProps}
       lang={preview}
-      className='relative flex min-w-0 animate-in flex-col items-center justify-center-safe gap-3 px-2 py-8 duration-240 fade-in split:overflow-y-auto'
+      className='relative flex min-w-0 animate-in flex-col items-center justify-center-safe gap-3 px-2 py-8 duration-overlay fade-in split:overflow-y-auto'
     >
       <title>{pageTitle(t('title'))}</title>
       {preference && (

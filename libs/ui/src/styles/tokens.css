@@ -8,12 +8,18 @@
   --radius-xl: 14px;
   --radius-2xl: 20px;
   --radius-control: 12px;
+  --radius-modal: 30px;
   --ease-wheel: cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-duration-fast: 120ms;
+  --transition-duration-normal: 160ms;
+  --transition-duration-slow: 200ms;
+  --transition-duration-overlay: 240ms;
   --color-control: var(--control);
   --color-control-hover: var(--control-hover);
   --color-control-active: var(--control-active);
   --color-raised: var(--raised);
   --color-description: var(--description);
+  --color-dim-foreground: var(--dim-foreground);
   --color-navigation: var(--navigation);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -29,6 +35,7 @@
   --foreground: #141414;
   --description: #3a3a3c;
   --muted-foreground: #6b6b70;
+  --dim-foreground: #8e8e93;
   --card: #fff;
   --popover: #fff;
   --sidebar: #e8e8eb;
@@ -54,10 +61,11 @@
 
 :root.dark {
   color-scheme: dark;
-  --background: #141414;
+  --background: #1a1a1a;
   --foreground: #fff;
   --description: #dcdcdc;
   --muted-foreground: #979797;
+  --dim-foreground: #6a6a6a;
   --card: #212121;
   --popover: #141414;
   --sidebar: #0d0d0d;

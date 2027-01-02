@@ -30,7 +30,7 @@ const TITLE_ID = 'agent-templates-title';
 const EdgeFades: React.FC = () => {
   const { canScrollNext, canScrollPrev } = useCarousel();
   const fade =
-    'pointer-events-none absolute inset-y-0 w-12 from-background to-transparent transition-opacity duration-160';
+    'pointer-events-none absolute inset-y-0 w-12 from-background to-transparent transition-opacity duration-normal';
 
   return (
     <div aria-hidden>

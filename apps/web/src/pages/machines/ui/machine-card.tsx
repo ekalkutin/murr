@@ -39,7 +39,7 @@ export const MachineCard: React.FC<Props> = (props) => {
           isConnected={isConnected}
           isExpanded={isExpanded}
         />
-        <CollapsibleContent className='-mx-4 h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none'>
+        <CollapsibleContent className='-mx-4 h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-slow ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none'>
           <div className='px-4'>
             {runtimes.length > 0 && (
               <React.Fragment>

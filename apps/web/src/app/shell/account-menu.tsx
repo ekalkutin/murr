@@ -30,7 +30,7 @@ export const AccountMenu: React.FC = () => {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t('account')}
-        className='grid size-11 place-items-center rounded-md transition-colors duration-120 ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent aria-expanded:bg-sidebar-accent'
+        className='grid size-11 place-items-center rounded-md transition-colors duration-fast ease-wheel md:size-9 pointer-coarse:size-11 hover:bg-accent aria-expanded:bg-sidebar-accent'
       >
         <AccountTile email={email} />
       </DropdownMenuTrigger>
