@@ -49,6 +49,13 @@ export class RuntimeStates {
     ),
   );
 
+  public readonly isUpdating: Observable<boolean> = this.state.pipe(
+    map(({ updates }) =>
+      [...updates.values()].includes(RuntimeUpdateStatus.Updating),
+    ),
+    distinctUntilChanged(),
+  );
+
   /** Возвращает `false`, если этот runtime уже обновляется. */
   public startUpdate(kind: RuntimeKind): boolean {
     const { updates } = this.state.value;

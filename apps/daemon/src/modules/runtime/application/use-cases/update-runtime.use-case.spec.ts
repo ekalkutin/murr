@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+
 import { Logger } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -131,4 +133,24 @@ it('does not trust a check that started before the update ended', async () => {
   await Promise.all([earlyCheck, updating]);
 
   expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
+it('stops only after the updater has stopped', async () => {
+  const ended = Promise.withResolvers<void>();
+  update.mockImplementation(async (signal) => {
+    await once(signal, 'abort');
+    await ended.promise;
+    throw signal.reason;
+  });
+  const updating = updateRuntime.execute(kind);
+  const onStop = vi.fn<() => void>();
+
+  const stopping = updateRuntime.stop().then(onStop);
+  await new Promise(setImmediate);
+  expect(onStop).not.toHaveBeenCalled();
+
+  ended.resolve();
+  await Promise.all([stopping, updating]);
+  await updateRuntime.execute(kind);
+  expect(update).toHaveBeenCalledOnce();
 });

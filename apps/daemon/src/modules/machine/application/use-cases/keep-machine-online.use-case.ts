@@ -32,13 +32,14 @@ export class KeepMachineOnlineUseCase {
     if (!machine) throw new MachineNotPaired();
 
     await this.lock.acquire();
-    const background = this.updates.start();
+    const background = this.updates.start(this.updateRuntime.isUpdating);
     background.add(this.watchRuntimes.start());
     try {
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
     } finally {
       background.unsubscribe();
+      await this.updateRuntime.stop();
       await this.lock.release();
     }
   }

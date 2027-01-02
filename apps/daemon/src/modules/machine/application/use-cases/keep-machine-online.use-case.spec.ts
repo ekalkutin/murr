@@ -54,13 +54,18 @@ const watchRuntimes = {
   runtimes: NEVER,
   start: vi.fn<WatchRuntimesUseCase['start']>(),
 };
+const updateRuntime = {
+  isUpdating: NEVER,
+  execute: vi.fn<UpdateRuntimeUseCase['execute']>(),
+  stop: vi.fn<UpdateRuntimeUseCase['stop']>(),
+};
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
   lock,
   server,
   updates as unknown as KeepMurrUpdatedUseCase,
   watchRuntimes as unknown as WatchRuntimesUseCase,
-  { execute: async () => {} } as unknown as UpdateRuntimeUseCase,
+  updateRuntime as unknown as UpdateRuntimeUseCase,
 );
 
 const start = () => {
@@ -195,4 +200,19 @@ it('stops the background work once it is not online anymore', async () => {
 
   expect(updates.start.mock.results[0]?.value.closed).toBe(true);
   expect(watchRuntimes.start.mock.results[0]?.value.closed).toBe(true);
+});
+
+it('does not let another daemon start until runtime updates have stopped', async () => {
+  const updatesStopped = Promise.withResolvers<void>();
+  updateRuntime.stop.mockReturnValue(updatesStopped.promise);
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+
+  stop.abort();
+  await vi.waitFor(() => expect(updateRuntime.stop).toHaveBeenCalledOnce());
+  expect(lock.release).not.toHaveBeenCalled();
+
+  updatesStopped.resolve();
+  await finished;
+  expect(lock.release).toHaveBeenCalledOnce();
 });
