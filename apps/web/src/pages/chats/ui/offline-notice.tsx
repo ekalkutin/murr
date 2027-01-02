@@ -1,5 +1,5 @@
 import { UnplugIcon } from 'lucide-react';
-import type React from 'react';
+import React from 'react';
 
 import type { LinkFailure } from '@murr/link/client';
 import { Button } from '@murr/ui/primitives/button';
@@ -8,6 +8,7 @@ import { useMessages } from '../../../shared/i18n';
 
 import { ComposerNotice } from './composer-notice';
 import { useLinkFailureText } from './link-failure-text';
+import { OpenPortHelp } from './open-port-help';
 
 type Props = {
   machineName: string;
@@ -27,9 +28,12 @@ export const OfflineNotice: React.FC<Props> = (props) => {
       icon={UnplugIcon}
       title={title}
       action={
-        <Button variant='ghost' size='sm' onClick={onRetry}>
-          {t('retry')}
-        </Button>
+        <React.Fragment>
+          <OpenPortHelp failure={failure} />
+          <Button variant='ghost' size='sm' onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        </React.Fragment>
       }
     >
       {text}

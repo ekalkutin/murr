@@ -27,29 +27,14 @@ const TEXTS = {
 } as const;
 
 const NO_PATH_TEXTS = {
-  [NoPathReason.LocalNetworkDenied]: 'localNetworkDenied',
-  [NoPathReason.DeviceUdpBlocked]: 'deviceUdpBlocked',
+  [NoPathReason.LocalNetworkDenied]: 'allowLocalNetwork',
+  [NoPathReason.DeviceUdpBlocked]: 'changeNetwork',
   [NoPathReason.MachineFirewall]: 'machineFirewall',
   [NoPathReason.MachineUdpBlocked]: 'machineUdpBlocked',
-  [NoPathReason.DeviceNatStrict]: 'deviceNatStrict',
-  [NoPathReason.MachineNatStrict]: 'machineNatStrict',
-  [NoPathReason.PacketsBlocked]: 'packetsBlocked',
+  [NoPathReason.DeviceNatStrict]: 'changeNetwork',
+  [NoPathReason.MachineNatStrict]: 'useVpn',
+  [NoPathReason.PacketsBlocked]: 'useVpn',
 } as const;
-
-/** A VPN does not help here. */
-const WITHOUT_VPN: ReadonlySet<NoPathReason> = new Set([
-  NoPathReason.LocalNetworkDenied,
-  NoPathReason.MachineFirewall,
-]);
-
-/** A machine in a cloud does not know that its address is public. */
-const MAYBE_CLOUD: ReadonlySet<NoPathReason> = new Set([
-  NoPathReason.DeviceNatStrict,
-  NoPathReason.MachineNatStrict,
-  NoPathReason.PacketsBlocked,
-]);
-
-const SUGGESTED_PORT = 41000;
 
 export const useLinkFailureText = (
   failure: LinkFailure,
@@ -57,24 +42,14 @@ export const useLinkFailureText = (
 ): { title: string; text: string } => {
   const t = useMessages('chats');
   const { problem } = failure;
-  const title = t(
+  const title =
     problem in TITLES
       ? TITLES[problem as keyof typeof TITLES]
-      : 'linkFailedTitle',
-    { machine },
-  );
-  if (problem !== LinkProblem.NoDirectPath)
-    return { title, text: t(TEXTS[problem]) };
+      : 'linkFailedTitle';
+  const text =
+    problem === LinkProblem.NoDirectPath
+      ? NO_PATH_TEXTS[failure.reason]
+      : TEXTS[problem];
 
-  const { reason, machineUdpPort } = failure;
-  const openPort = machineUdpPort
-    ? t('openPort', { port: machineUdpPort })
-    : t('chooseAndOpenPort', { port: SUGGESTED_PORT });
-  const sentences = [
-    t(NO_PATH_TEXTS[reason]),
-    !WITHOUT_VPN.has(reason) && t('useVpn'),
-    reason === NoPathReason.MachineFirewall && openPort,
-    MAYBE_CLOUD.has(reason) && `${t('inCloud')} ${openPort}`,
-  ];
-  return { title, text: sentences.filter(Boolean).join(' ') };
+  return { title: t(title, { machine }), text: t(text) };
 };

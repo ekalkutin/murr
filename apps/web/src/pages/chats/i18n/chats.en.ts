@@ -152,44 +152,38 @@ export default {
   reconnecting: 'The connection broke, connecting again…',
   linkFailedTitle: 'No connection to “{{machine}}”',
   machineOfflineTitle: '“{{machine}}” is offline',
-  noPathTitle: 'No direct path to “{{machine}}”',
+  noPathTitle: 'No direct connection to “{{machine}}”',
   machineOutdatedTitle: 'Update Murr on “{{machine}}”',
   serverUnreachable: 'The Murr server does not answer. Check the internet.',
   signedOut: 'You are signed out. Sign in again.',
   machineOffline: 'The chats will open by themselves once it is on.',
   machineNotFound: 'It is no longer in your account.',
-  machineNotAnswering:
-    'It is online but does not answer. It may have an old Murr: run “murr update” there.',
+  machineNotAnswering: 'It may have an old Murr. Run “murr update” there.',
   machineOutdated: 'Run “murr update” there.',
-  clientOutdated: 'Murr in the browser is out of date. Reload the page.',
-  tooManyLinks:
-    'It has too many connections already. Close the tabs you do not need.',
-  machineUnable:
-    'Direct connections do not work on it. Run “murr update” there.',
+  clientOutdated: 'This page is out of date. Reload it.',
+  tooManyLinks: 'Too many connections. Close the tabs you do not need.',
+  machineUnable: 'Direct connections fail there. Run “murr update”.',
   chatsUnavailable: 'The chats on it did not open. Restart Murr there.',
-  channelLost: 'It stopped answering. We keep trying to connect.',
+  channelLost: 'It stopped answering. Connecting again.',
   machineNotVerified:
-    'Somebody else answers in its place, so we did not connect. If you reinstalled Murr, pair the machine again.',
+    'Something else answers. Reinstalled Murr? Pair the machine again.',
   deviceRefused: 'It did not accept this device. Sign out and sign in again.',
   browserUnsupported:
-    'This browser cannot connect directly. Open Murr in Chrome, Edge, Firefox or Safari.',
-  browserOutdated:
-    'This browser is too old to verify the machine. Please update it.',
-  localNetworkDenied:
-    'The browser may not use the local network. Allow it in the settings of this site.',
-  deviceUdpBlocked: 'The network of this device blocks direct connections.',
-  machineFirewall: 'It is closed from the outside.',
-  machineUdpBlocked: 'The network of the machine blocks direct connections.',
-  deviceNatStrict:
-    'The network of this device does not let it connect directly.',
-  machineNatStrict:
-    'The network of the machine does not let it connect directly.',
-  packetsBlocked: 'The networks do not let the devices reach each other.',
+    'This browser does not work. Open Murr in Chrome, Edge, Firefox or Safari.',
+  browserOutdated: 'This browser is out of date. Update it.',
+  allowLocalNetwork:
+    'Allow access to the local network in the site settings of the browser.',
+  changeNetwork:
+    'Change the network of this device or turn on Tailscale on both.',
+  machineFirewall: 'Its port for incoming connections is closed.',
+  machineUdpBlocked:
+    'Its network blocks UDP. Connect both devices to a VPN like Tailscale.',
   useVpn: 'Connect both devices to the same VPN, for example Tailscale.',
   inCloud: 'Is the machine in a cloud?',
-  openPort: 'Open the incoming UDP port {{port}} on it.',
-  chooseAndOpenPort:
-    'Run “murr udp-port {{port}}” there and open the incoming UDP port {{port}}.',
+  howToOpenPort: 'How to open the port',
+  runOnMachine: 'Run on the machine',
+  openPort:
+    'Open the incoming UDP port {{port}} in the cloud console and in the firewall of the machine.',
   dismiss: 'Dismiss',
 
   message: 'Message',

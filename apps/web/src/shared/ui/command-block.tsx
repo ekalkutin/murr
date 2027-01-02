@@ -7,23 +7,21 @@ import {
   CodeBlockCopyButton,
 } from '@murr/ui/primitives/code-block';
 
-import { useMessages } from '../../../shared/i18n';
-
 type Props = {
   command: string;
+  copyLabel: string;
 };
 
 export const CommandBlock: React.FC<Props> = (props) => {
-  const { command } = props;
-  const t = useMessages('machinesPage');
+  const { command, copyLabel } = props;
 
   return (
     <CodeBlock>
-      <CodeBlockContent wrap className='pr-10'>
+      <CodeBlockContent wrap className='pr-10 pointer-coarse:pr-12'>
         {command}
       </CodeBlockContent>
-      <CodeBlockActions className='opacity-100!'>
-        <CodeBlockCopyButton value={command} aria-label={t('copy')} />
+      <CodeBlockActions className='opacity-100! pointer-coarse:top-0.5! pointer-coarse:end-0.5!'>
+        <CodeBlockCopyButton value={command} aria-label={copyLabel} />
       </CodeBlockActions>
     </CodeBlock>
   );
