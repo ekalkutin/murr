@@ -18,7 +18,8 @@ import {
 
 import { buildFeed } from './chat-feed';
 import { isRequested, rejectedActions } from './chat-requests';
-import { agentMark, chatMark, ChatMark, parallelChats } from './chat-status';
+import { chatMark, ChatMark, chatsMark, parallelChats } from './chat-status';
+import { ConnectionStatus, OfflineReason } from './chats-source';
 import {
   initialMachineChats,
   machineChatsReducer,
@@ -108,6 +109,26 @@ const loaded = receive(
 );
 
 describe('machineChatsReducer', () => {
+  it('has lost the connection until it is online again', () => {
+    const statuses = [
+      [ConnectionStatus.Connecting, false],
+      [ConnectionStatus.Online, false],
+      [ConnectionStatus.Connecting, true],
+      [ConnectionStatus.Offline, true],
+      [ConnectionStatus.Connecting, true],
+      [ConnectionStatus.Online, false],
+    ] as const;
+    let state = initialMachineChats;
+    for (const [status, isLost] of statuses) {
+      const connection = { status, reason: OfflineReason.TimedOut };
+      state = machineChatsReducer(state, {
+        type: 'connection-changed',
+        connection,
+      });
+      expect(state.isConnectionLost).toBe(isLost);
+    }
+  });
+
   it('puts chunks where they belong even if one comes twice', () => {
     const chunk = (offset: number, text: string): ChatEventDto => ({
       event: ChatEvent.MessageChunk,
@@ -250,7 +271,7 @@ describe('chat marks', () => {
     expect(chatMark(waiting)).toBe(ChatMark.NeedsAnswer);
     expect(chatMark(chat(completed, unread))).toBe(ChatMark.Unread);
     expect(chatMark(chat(completed))).toBeNull();
-    expect(agentMark([chat(completed, unread), waiting])).toBe(
+    expect(chatsMark([chat(completed, unread), waiting])).toBe(
       ChatMark.NeedsAnswer,
     );
   });

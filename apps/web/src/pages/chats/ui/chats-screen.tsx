@@ -5,9 +5,9 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { pageTitle } from '../../../shared/lib';
+import { pageTitle, useMediaQuery } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
-import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
+import { WIDE_SCREEN } from '../lib/screen-queries';
 import { chatOfAgent } from '../model/chat-status';
 import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
 import { initialMachineChats } from '../model/machine-chats';

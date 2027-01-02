@@ -6,8 +6,9 @@ import { Button } from '@murr/ui/primitives/button';
 
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
-import { AgentAvatar, PageHeader } from '../../../shared/ui';
-import { useMediaQuery, WIDE_SCREEN } from '../lib/use-media-query';
+import { useMediaQuery } from '../../../shared/lib';
+import { AgentAvatar, AvatarMotion, PageHeader } from '../../../shared/ui';
+import { WIDE_SCREEN } from '../lib/screen-queries';
 import { chatMark, chatOfAgent, sideChatsOfAgent } from '../model/chat-status';
 import type { ChatAgent } from '../model/chats-source';
 import type { MachineChats } from '../model/machine-chats';
@@ -87,7 +88,11 @@ export const ChatsHeader: React.FC<Props> = (props) => {
             title={isMain ? undefined : t('openMainChat')}
             className='flex h-7 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 font-medium text-chat-quiet transition-colors duration-fast not-aria-[current=page]:hover:bg-control-hover hover:text-foreground focus-visible:-outline-offset-1 aria-[current=page]:text-foreground'
           >
-            <AgentAvatar avatar={agent.avatar} className='size-5' />
+            <AgentAvatar
+              avatar={agent.avatar}
+              motion={AvatarMotion.Lively}
+              className='size-5'
+            />
             <span className={`truncate ${isWide || isMain ? '' : 'sr-only'}`}>
               {agent.name}
             </span>
