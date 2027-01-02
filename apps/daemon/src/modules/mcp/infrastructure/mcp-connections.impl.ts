@@ -36,7 +36,8 @@ import { StdioTransport } from './stdio-transport.js';
 const URL_TIMEOUT_MS = 30_000;
 /** `npx` и `uvx` сначала скачивают сервер. */
 const COMMAND_TIMEOUT_MS = 120_000;
-const TOOLS_MAX_COUNT = 1_000;
+/** Сервер мог бы листать без конца. */
+const PAGES_MAX_COUNT = 50;
 const HIDDEN = '[hidden]';
 const FORBIDDEN = 403;
 
@@ -188,7 +189,7 @@ const listTools = async (
 
   const tools: McpToolDto[] = [];
   let cursor: string | undefined;
-  do {
+  for (let pages = 0; pages < PAGES_MAX_COUNT; pages++) {
     const page = await client.listTools({ cursor }, options);
     tools.push(
       ...page.tools.map(({ name, description }) => ({
@@ -197,7 +198,8 @@ const listTools = async (
       })),
     );
     cursor = page.nextCursor;
-  } while (cursor && tools.length < TOOLS_MAX_COUNT);
+    if (!cursor) break;
+  }
   return tools;
 };
 
