@@ -98,6 +98,7 @@ const describe = (item: ChatItemDto): string | null => {
     case ChatItemKind.QuestionForm:
       return describeAnswers(item);
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return null;
   }
 };

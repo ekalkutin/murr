@@ -18,6 +18,10 @@ const API_KEY_VARIABLES = [
   'OPENAI_API_KEY',
 ];
 
+/** С ним агент сам подключился бы к своим чатам и одобрил свои запросы. */
+const PRIVATE_VARIABLES = ['MURR_CHATS_SOCKET'];
+const HIDDEN_VARIABLES = [...API_KEY_VARIABLES, ...PRIVATE_VARIABLES];
+
 type Output = Readonly<{ stdout: string; stderr: string }>;
 
 type Result = Output & Readonly<{ code: number | null }>;
@@ -66,7 +70,7 @@ export class Executable {
 
     return Object.fromEntries(
       Object.entries(environment).filter(
-        ([name]) => !API_KEY_VARIABLES.includes(name),
+        ([name]) => !HIDDEN_VARIABLES.includes(name),
       ),
     );
   }

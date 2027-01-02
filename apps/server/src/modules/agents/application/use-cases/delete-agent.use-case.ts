@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
 import { UnitOfWork, type AccountId } from '../../../../shared/kernel/index.js';
-import { FindOwnerMachinesUseCase } from '../../../machines/index.js';
 import type { AgentId } from '../../domain/value-objects/index.js';
 import { AgentNotFound } from '../exceptions/index.js';
 import { AgentDeletionRepository, AgentRepository } from '../ports/index.js';
@@ -13,7 +12,6 @@ export class DeleteAgentUseCase {
   constructor(
     private readonly agents: AgentRepository,
     private readonly deletions: AgentDeletionRepository,
-    private readonly findOwnerMachines: FindOwnerMachinesUseCase,
     private readonly unitOfWork: UnitOfWork,
     private readonly syncMachineAgents: SyncMachineAgentsUseCase,
   ) {}
@@ -25,11 +23,11 @@ export class DeleteAgentUseCase {
       if (!agent?.isOwnedBy(accountId)) throw new AgentNotFound();
 
       await this.agents.delete(id);
-      // Агент мог работать на любой из них: чаты остаются на прежней машине.
-      await this.deletions.add(
-        { agentId: id, folders: agent.folders },
-        await this.findOwnerMachines.execute(accountId),
-      );
+      await this.deletions.add({
+        agentId: id,
+        ownerId: accountId,
+        folders: agent.folders,
+      });
     });
     await this.syncMachineAgents.execute(accountId);
   }

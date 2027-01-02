@@ -46,10 +46,11 @@ export class MachinePublicKey {
   public hasAskedToRestore(
     machineId: MachineId,
     code: string,
+    accountId: string | null,
     signature: string,
   ): boolean {
     return this.verify(
-      machineRestorationText(machineId.value, code),
+      machineRestorationText(machineId.value, code, accountId),
       signature,
     );
   }

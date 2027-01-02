@@ -18,6 +18,7 @@ import {
 import {
   AgentEventType,
   AgentSession,
+  PermissionsTightened,
   RuntimeUpdating,
   type AgentEvent,
 } from '../../application/ports/index.js';
@@ -45,6 +46,7 @@ export class AgentSessionImpl extends AgentSession {
   private introduction: string | null;
   private isRunning = false;
   private hasBackgroundWork = false;
+  private changedAt = Date.now();
 
   constructor(
     private readonly session: RuntimeSession,
@@ -83,6 +85,10 @@ export class AgentSessionImpl extends AgentSession {
 
   public override get isFree(): boolean {
     return !this.isRunning && !this.hasBackgroundWork;
+  }
+
+  public override get lastActiveAt(): number {
+    return this.changedAt;
   }
 
   public override get isOutdated(): boolean {
@@ -145,7 +151,8 @@ export class AgentSessionImpl extends AgentSession {
     try {
       await this.session.setPermissionMode(mode);
     } catch (error) {
-      if (mode === PermissionMode.Ask) throw error;
+      if (mode === PermissionMode.Ask)
+        throw new PermissionsTightened(String(error), { cause: error });
       // Агент и дальше спрашивает, это безопасно.
       this.logger.warn(`The agent still asks for permissions: ${error}`);
     }
@@ -161,7 +168,11 @@ export class AgentSessionImpl extends AgentSession {
         break;
       case RuntimeSessionEventType.BackgroundWork:
         this.hasBackgroundWork = event.workIds.length > 0;
+        break;
+      default:
+        return;
     }
+    this.changedAt = Date.now();
   }
 }
 

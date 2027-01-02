@@ -33,6 +33,7 @@ export const MIGRATIONS: readonly string[] = [
     position INTEGER NOT NULL,
     status TEXT NOT NULL,
     failure_reason TEXT,
+    failure_code TEXT,
     continues_work INTEGER NOT NULL DEFAULT 0,
     started_at TEXT NOT NULL,
     ended_at TEXT,

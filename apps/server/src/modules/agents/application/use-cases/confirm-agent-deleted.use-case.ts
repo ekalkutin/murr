@@ -13,6 +13,6 @@ export class ConfirmAgentDeletedUseCase {
   ) {}
 
   public async execute(agentId: AgentId, machineId: MachineId): Promise<void> {
-    await this.unitOfWork.run(() => this.deletions.remove(agentId, machineId));
+    await this.unitOfWork.run(() => this.deletions.confirm(agentId, machineId));
   }
 }

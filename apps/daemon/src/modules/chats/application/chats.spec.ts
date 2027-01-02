@@ -165,6 +165,18 @@ it('deletes an agent with its chats and folder', async () => {
   await expect(chats.deleteAgent(agentId)).resolves.toBe(true);
 });
 
+it('works again with a deleted agent the server calls alive', async () => {
+  chats.open(machineId, lock);
+  const client = await openClient();
+  await client.startChat('Before');
+  await chats.deleteAgent(agentId);
+
+  await chats.restoreAgents([agentId]);
+
+  await client.startChat('After');
+  expect((await openClient()).snapshot()).toHaveLength(1);
+});
+
 it('keeps the folder of a deleted agent while its processes may write there', async () => {
   chats.open(machineId, lock);
   await (await openClient()).startChat('Start a server');

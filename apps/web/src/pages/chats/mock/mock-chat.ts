@@ -15,6 +15,7 @@ import {
   type QuestionDto,
   type QuestionFormDto,
   type RunDto,
+  type RunFailureCode,
 } from '@murr/contracts/daemon/chats';
 
 const MINUTE_MS = 60_000;
@@ -87,7 +88,11 @@ export class MockChat {
     return run;
   }
 
-  setRunStatus(status: RunStatus, failureReason: string | null = null): RunDto {
+  setRunStatus(
+    status: RunStatus,
+    failureReason: string | null = null,
+    failureCode?: RunFailureCode,
+  ): RunDto {
     const now = this.#now();
     const { id, chatId, position, startedAt } = this.run;
     const isOpen = status === RunStatus.Running || status === RunStatus.Waiting;
@@ -100,7 +105,7 @@ export class MockChat {
     };
     const run: RunDto =
       status === RunStatus.Failed
-        ? { ...base, status, failureReason }
+        ? { ...base, status, failureReason, failureCode }
         : { ...base, status };
     this.runs[this.runs.length - 1] = run;
     this.#updatedAt = now;
@@ -165,6 +170,10 @@ export class MockChat {
 
   sessionLost(): void {
     this.#add({ ...this.#itemBase(), kind: ChatItemKind.SessionLost });
+  }
+
+  workStopped(): void {
+    this.#add({ ...this.#itemBase(), kind: ChatItemKind.WorkStopped });
   }
 
   /** Keeps the place of the item. */

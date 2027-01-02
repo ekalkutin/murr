@@ -3,9 +3,13 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   combineLatest,
+  exhaustMap,
+  filter,
   fromEvent,
+  interval,
   lastValueFrom,
   map,
+  merge,
   Subject,
   takeUntil,
   type Observable,
@@ -34,6 +38,7 @@ import { DaemonLock, PairingStore, ServerConnection } from '../ports/index.js';
 
 /** Чаты отвязанной машины нельзя оставить, а ключ нужен, чтобы повторить. */
 const DELETION_RETRY_MS = 5_000;
+const PAIRING_CHECK_INTERVAL_MS = 5_000;
 
 @Injectable()
 export class KeepMachineOnlineUseCase {
@@ -73,6 +78,7 @@ export class KeepMachineOnlineUseCase {
     background.add(this.watchRuntimes.start());
     try {
       await this.localClients.start();
+      this.chats.open(machine.id, this.lock);
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
     } finally {
@@ -83,15 +89,14 @@ export class KeepMachineOnlineUseCase {
     }
   }
 
-  /** Возвращает машину, которую привязали вместо этой, если она есть. */
+  /** Возвращает привязку, которой заменили эту, если она есть. */
   private async runUntilReplaced(
     machine: Machine,
     stop: AbortSignal,
   ): Promise<Machine | null> {
-    this.chats.open(machine.id, this.lock);
     try {
       await this.stayConnected(machine, stop);
-      return null;
+      if (stop.aborted) return null;
     } catch (error) {
       if (error instanceof MachineUnpaired) {
         if (!(await this.deleteChats(stop))) return null;
@@ -105,14 +110,27 @@ export class KeepMachineOnlineUseCase {
       return null;
     }
     // Не подключаемся снова: две копии вытесняли бы друг друга без конца.
-    if (current.id === machine.id) {
+    if (isSamePairing(current, machine)) {
       this.logger.warn(
         'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.',
       );
       return null;
     }
+    // Переехал только сервер.
+    if (current.id === machine.id) return current;
+
     // Её заменили через `--replace`, и чаты прежней привязки больше не нужны.
-    return (await this.deleteChats(stop)) ? current : null;
+    if (!(await this.deleteChats(stop))) return null;
+    this.chats.open(current.id, this.lock);
+    return current;
+  }
+
+  /** Сервер, который забыл эту машину, о замене не скажет. */
+  private watchReplacement(machine: Machine): Observable<unknown> {
+    return interval(PAIRING_CHECK_INTERVAL_MS).pipe(
+      exhaustMap(() => this.pairingStore.load().catch(() => null)),
+      filter((current) => !!current && !isSamePairing(current, machine)),
+    );
   }
 
   /**
@@ -144,6 +162,11 @@ export class KeepMachineOnlineUseCase {
         this.logger.warn(`Could not save the account: ${error}`),
       );
     this.agents.replace(agents, projectFolders);
+    this.chats
+      .restoreAgents(agents.map(({ id }) => id))
+      .catch((error: unknown) =>
+        this.logger.warn(`Could not restore a deleted agent: ${error}`),
+      );
     for (const id of deletedAgentIds)
       void this.chats.deleteAgent(id).then((isDeleted) => {
         if (isDeleted) this.deletedAgents.next(id);
@@ -163,11 +186,18 @@ export class KeepMachineOnlineUseCase {
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })
-      .pipe(takeUntil(fromEvent(stop, 'abort')));
+      .pipe(
+        takeUntil(
+          merge(fromEvent(stop, 'abort'), this.watchReplacement(machine)),
+        ),
+      );
 
     await lastValueFrom(connection, { defaultValue: undefined });
   }
 }
+
+const isSamePairing = (one: Machine, other: Machine): boolean =>
+  one.id === other.id && one.serverUrl === other.serverUrl;
 
 const anyOf = (...reasons: Observable<boolean>[]): Observable<boolean> =>
   combineLatest(reasons).pipe(map((values) => values.includes(true)));

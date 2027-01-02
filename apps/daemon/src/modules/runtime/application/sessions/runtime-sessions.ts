@@ -46,7 +46,10 @@ export class RuntimeSessions {
     );
   }
 
-  /** Новую работу не начинает: Murr сейчас перезапустят. Начатую не трогает. */
+  /**
+   * Murr сейчас перезапустят: новую работу и обновления runtime не начинает.
+   * Начатое не трогает.
+   */
   public pause(isPaused: boolean): void {
     this.isPaused = isPaused;
   }
@@ -84,6 +87,11 @@ export class RuntimeSessions {
     } finally {
       this.countRun(false);
     }
+  }
+
+  /** `null`, если на runtime работают или сейчас перезапустят сам Murr. */
+  public lockForUpdate(kind: RuntimeKind): RuntimeLock | null {
+    return this.isPaused ? null : this.locks.lockForUpdate(kind);
   }
 
   /**

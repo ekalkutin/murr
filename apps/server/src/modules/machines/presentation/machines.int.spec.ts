@@ -217,13 +217,20 @@ describe('a machine the server has forgotten', () => {
     { id, privateKey }: { id: string; privateKey: KeyObject },
     {
       account = owner,
-      accountId = owner.id as string | null,
+      accountId = owner.id,
+      signedAccountId = accountId,
       signer = privateKey,
       key = privateKey,
+    }: {
+      account?: Owner;
+      accountId?: string | null;
+      signedAccountId?: string | null;
+      signer?: KeyObject;
+      key?: KeyObject;
     } = {},
   ) => {
     const code = await createCode(account);
-    const text = machineRestorationText(id, code);
+    const text = machineRestorationText(id, code, signedAccountId);
     const send = () =>
       request('POST', MachinesApi.Restore, {
         body: {
@@ -247,7 +254,7 @@ describe('a machine the server has forgotten', () => {
     const machine = await pairMachine();
     await forget(machine.id);
 
-    const { response, send } = await restore(machine);
+    const { response } = await restore(machine);
 
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({
@@ -257,7 +264,43 @@ describe('a machine the server has forgotten', () => {
     const socket = await connect(machine.id, machine.privateKey);
     expect(await receive(socket)).toEqual({ event: ServerEvent.Authenticated });
     socket.close();
-    expect((await send()).status).toBe(404);
+  });
+
+  it('gets the same answer again when the first one is lost', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const { response, send } = await restore(machine);
+    const again = await send();
+
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(await response.json());
+  });
+
+  it('is found by a server that remembers it at a new address', async () => {
+    const machine = await pairMachine();
+
+    for (const accountId of [owner.id, null]) {
+      const { response } = await restore(machine, { accountId });
+      expect(await response.json()).toEqual({
+        machineId: machine.id,
+        accountId: owner.id,
+      });
+    }
+  });
+
+  it('cannot be passed on to another account', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const { response } = await restore(machine, {
+      account: stranger,
+      accountId: stranger.id,
+      signedAccountId: owner.id,
+    });
+
+    expect(await codeOf(response)).toBe(MachinesErrorCode.MachineNotRestorable);
+    expect(await listMachines(stranger)).toEqual([]);
   });
 
   it('has to prove its key', async () => {
@@ -276,7 +319,6 @@ describe('a machine the server has forgotten', () => {
 
     const taken = [
       await restore(machine, { key, signer: key }),
-      await restore(machine, { account: stranger, accountId: stranger.id }),
       await restore({ ...machine, id: crypto.randomUUID() }),
     ];
     for (const { response } of taken)
@@ -284,8 +326,9 @@ describe('a machine the server has forgotten', () => {
         MachinesErrorCode.MachineNotRestorable,
       );
 
-    expect(await codeOf((await restore(machine)).response)).toBe(
-      MachinesErrorCode.MachineAlreadyPaired,
+    const foreign = await restore(machine, { account: stranger });
+    expect(await codeOf(foreign.response)).toBe(
+      MachinesErrorCode.MachineOfAnotherAccount,
     );
     expect(await statusOf(machine.id)).toBe(MachineStatus.Offline);
     expect(await listMachines(stranger)).toEqual([]);
@@ -325,9 +368,9 @@ describe('a machine the server has forgotten', () => {
 
     const answers = await Promise.all([restore(machine), restore(machine)]);
 
-    expect(answers.map(({ response }) => response.status).toSorted()).toEqual([
-      201, 409,
-    ]);
+    expect(answers.map(({ response }) => response.status)).toEqual([201, 201]);
+    const machines = await listMachines(owner);
+    expect(machines.filter(({ id }) => id === machine.id)).toHaveLength(1);
   });
 });
 

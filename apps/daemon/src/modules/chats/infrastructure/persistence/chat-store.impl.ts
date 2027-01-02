@@ -95,6 +95,7 @@ const affectsChat = (item: NewChatItem | ChatItemDto): boolean => {
       return true;
     case ChatItemKind.Action:
     case ChatItemKind.SessionLost:
+    case ChatItemKind.WorkStopped:
       return false;
   }
 };
@@ -273,9 +274,11 @@ export class ChatStoreImpl extends ChatStore {
 
   public saveRun(run: RunDto): void {
     this.run(
-      'UPDATE run SET status = ?, failure_reason = ?, ended_at = ? WHERE id = ?',
+      `UPDATE run SET status = ?, failure_reason = ?, failure_code = ?,
+         ended_at = ? WHERE id = ?`,
       run.status,
       run.status === RunStatus.Failed ? run.failureReason : null,
+      (run.status === RunStatus.Failed && run.failureCode) || null,
       run.endedAt,
       run.id,
     );
@@ -576,6 +579,16 @@ export class ChatStoreImpl extends ChatStore {
       this.run('UPDATE chat SET is_deleted = 1 WHERE id = ?', chatId);
       this.touch(Entity.DeletedChat, chatId, chatId);
     }
+  }
+
+  public restoreAgent(agentId: string): void {
+    this.run('DELETE FROM deleted_agent WHERE id = ?', agentId);
+    // Основной чат агента получит тот же номер.
+    this.run(
+      'DELETE FROM change WHERE entity = ? AND entity_id = ?',
+      Entity.DeletedChat,
+      agentId,
+    );
   }
 
   public eraseDeleted(): boolean {

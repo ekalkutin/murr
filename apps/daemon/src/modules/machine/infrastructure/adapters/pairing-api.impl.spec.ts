@@ -7,10 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MachinesErrorCode } from '@murr/contracts/server/machines';
 
 import {
-  MachineNotForgotten,
-  MachineNotRestored,
   PairingCodeInvalid,
   PairingUnconfirmed,
+  RestorationRefused,
 } from '../../application/exceptions/index.js';
 
 import { PairingApiImpl } from './pairing-api.impl.js';
@@ -66,11 +65,18 @@ it('does not ask again about a wrong code', async () => {
 });
 
 it.each([
-  [404, 'NOT_FOUND', MachineNotForgotten],
-  [409, MachinesErrorCode.MachineAlreadyPaired, MachineNotForgotten],
-  [409, MachinesErrorCode.MachineOfAnotherAccount, MachineNotRestored],
-  [409, MachinesErrorCode.MachineNotRestorable, MachineNotRestored],
-  [404, MachinesErrorCode.PairingCodeInvalid, PairingCodeInvalid],
+  [404, 'NOT_FOUND', new RestorationRefused('unsupported')],
+  [
+    409,
+    MachinesErrorCode.MachineOfAnotherAccount,
+    new RestorationRefused('another-account'),
+  ],
+  [
+    409,
+    MachinesErrorCode.MachineNotRestorable,
+    new RestorationRefused('not-restorable'),
+  ],
+  [404, MachinesErrorCode.PairingCodeInvalid, new PairingCodeInvalid()],
 ])(
   'explains the answer %i %s to a restoration',
   async (status, code, error) => {

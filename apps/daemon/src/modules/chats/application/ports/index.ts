@@ -2,6 +2,7 @@ export {
   AgentEventType,
   AgentRuntime,
   AgentSession,
+  PermissionsTightened,
   RuntimeSessionNotFound,
   RuntimeUpdating,
   type AgentEvent,

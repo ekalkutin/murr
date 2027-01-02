@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -83,17 +84,37 @@ it('keeps a folder with a project inside, whoever it was added to', async () => 
   expect(existsSync(folder)).toBe(false);
 });
 
-it('keeps a folder when it cannot tell where a project is, and logs it', async () => {
-  const warn = vi.spyOn(Logger.prototype, 'warn');
+it.each([
+  ['behind a closed folder', () => join(home, 'closed', 'project')],
+  ['behind a file', () => join(home, 'file', 'project')],
+  ['in a loop of links', () => join(home, 'loop')],
+])('deletes a folder when a project is %s elsewhere', async (_, locate) => {
   const folder = await folders.provide(agentId);
-  const loop = join(home, 'loop');
-  symlinkSync(loop, loop);
-  addProject(loop);
+  mkdirSync(join(home, 'closed', 'project'), { recursive: true });
+  chmodSync(join(home, 'closed'), 0);
+  writeFileSync(join(home, 'file'), '');
+  symlinkSync(join(home, 'loop'), join(home, 'loop'));
+  addProject(locate());
 
   await folders.delete(agentId);
 
+  expect(existsSync(folder)).toBe(false);
+  chmodSync(join(home, 'closed'), 0o700);
+});
+
+it('neither deletes nor reports a folder when it cannot look inside', async () => {
+  const folder = await folders.provide(agentId);
+  const closed = join(folder, 'closed');
+  mkdirSync(closed);
+  const link = join(home, 'link');
+  symlinkSync(closed, link);
+  chmodSync(closed, 0);
+  addProject(join(link, 'project'));
+
+  await expect(folders.delete(agentId)).rejects.toThrow('cannot tell');
+
   expect(existsSync(folder)).toBe(true);
-  expect(warn.mock.calls.flat().join()).toContain(loop);
+  chmodSync(closed, 0o700);
 });
 
 it('deletes a folder when the project is not on this machine', async () => {

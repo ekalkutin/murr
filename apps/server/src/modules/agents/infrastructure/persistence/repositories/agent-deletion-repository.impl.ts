@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { agentSchema } from '@murr/contracts/server/agents';
 
 import { Database } from '../../../../../shared/database/index.js';
+import { AccountId } from '../../../../../shared/kernel/index.js';
 import type { MachineId } from '../../../../machines/index.js';
 import {
   AgentDeletionRepository,
@@ -16,38 +17,53 @@ export class AgentDeletionRepositoryImpl extends AgentDeletionRepository {
     super();
   }
 
-  public override async add(
-    { agentId, folders }: AgentDeletion,
-    machineIds: MachineId[],
-  ): Promise<void> {
-    for (const machineId of machineIds)
-      await this.database.writer.orm.agents.AgentDeletion.create({
-        agentId: agentId.value,
-        machineId: machineId.value,
-        folders: [...folders],
-      });
+  public override async add(deletion: AgentDeletion): Promise<void> {
+    const { agentId, ownerId, folders } = deletion;
+    await this.database.writer.orm.agents.DeletedAgent.create({
+      id: agentId.value,
+      ownerId: ownerId.value,
+      folders: [...folders],
+    });
   }
 
-  public override async findByMachine(
-    machineId: MachineId,
+  public override async findByOwner(
+    ownerId: AccountId,
   ): Promise<AgentDeletion[]> {
-    const rows = await this.database.reader.orm.agents.AgentDeletion.where({
-      machineId: machineId.value,
+    const rows = await this.database.reader.orm.agents.DeletedAgent.where({
+      ownerId: ownerId.value,
     }).all();
 
-    return rows.map(({ agentId, folders }) => ({
-      agentId: new AgentId(agentId),
+    return rows.map(({ id, folders }) => ({
+      agentId: new AgentId(id),
+      ownerId,
       folders: agentSchema.shape.folders.parse(folders),
     }));
   }
 
-  public override async remove(
+  public override async findConfirmed(
+    machineId: MachineId,
+  ): Promise<AgentId[]> {
+    const { DeletionConfirmation } = this.database.reader.orm.agents;
+    const rows = await DeletionConfirmation.where({
+      machineId: machineId.value,
+    }).all();
+
+    return rows.map(({ agentId }) => new AgentId(agentId));
+  }
+
+  public override async confirm(
     agentId: AgentId,
     machineId: MachineId,
   ): Promise<void> {
-    await this.database.writer.orm.agents.AgentDeletion.where({
-      agentId: agentId.value,
-      machineId: machineId.value,
-    }).deleteFirst();
+    const { DeletedAgent, DeletionConfirmation } =
+      this.database.writer.orm.agents;
+    const agent = await DeletedAgent.where({ id: agentId.value }).first();
+    if (!agent) return;
+
+    const confirmation = { agentId: agentId.value, machineId: machineId.value };
+    await DeletionConfirmation.upsert({
+      create: confirmation,
+      update: confirmation,
+    });
   }
 }

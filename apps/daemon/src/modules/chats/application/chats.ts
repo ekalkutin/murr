@@ -73,6 +73,16 @@ export class Chats {
     return deletion;
   }
 
+  /**
+   * Базу сервера могли восстановить из копии, в которой удалённые агенты ещё
+   * есть. Их прежние чаты не вернутся, но можно начать новые.
+   */
+  public async restoreAgents(agentIds: string[]): Promise<void> {
+    await this.opened;
+    for (const id of agentIds)
+      if (!this.deletions.has(id)) this.current?.restoreAgent.execute(id);
+  }
+
   /** Записывает всё, что успели агенты, и прерывает их работу. */
   public async close(): Promise<void> {
     await this.shutDown((chats) => chats.shutDownChats.execute());

@@ -32,7 +32,7 @@ export class Machine {
 
   /** Подтверждает, что вернуть просит сама машина. */
   public signRestoration(code: string): string {
-    return this.key.sign(machineRestorationText(this.id, code));
+    return this.key.sign(machineRestorationText(this.id, code, this.accountId));
   }
 
   public answerChallenge(nonce: string): string {

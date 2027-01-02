@@ -57,11 +57,9 @@ export const LostNote: React.FC<Props> = (props) => {
         <TriangleAlertIcon aria-hidden className='mt-0.75 size-3.5 shrink-0' />
         {t(isUnknown ? 'deliveryUnknown' : 'undelivered')}
       </p>
-      {isUnknown && (
-        <p className='max-w-100 px-3 text-right text-[13px]/5 text-muted-foreground'>
-          {t('deliveryUnknownWarning')}
-        </p>
-      )}
+      <p className='max-w-100 px-3 text-right text-[13px]/5 text-muted-foreground'>
+        {t(isUnknown ? 'deliveryUnknownWarning' : 'undeliveredHint')}
+      </p>
       <Button
         variant='secondary'
         size='sm'

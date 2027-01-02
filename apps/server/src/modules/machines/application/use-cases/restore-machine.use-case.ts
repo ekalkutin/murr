@@ -12,7 +12,6 @@ import {
   MachinePublicKey,
 } from '../../domain/value-objects/index.js';
 import {
-  MachineAlreadyPaired,
   MachineNotRestorable,
   MachineOfAnotherAccount,
   PairingCodeInvalid,
@@ -21,7 +20,8 @@ import { MachineRepository, PairingCodeRepository } from '../ports/index.js';
 
 /**
  * Базу сервера могли восстановить из копии, в которой этой машины ещё нет. С
- * прежним номером к ней вернутся и чаты: они хранятся у неё.
+ * прежним номером к ней вернутся и чаты: они хранятся у неё. Машина, которую
+ * сервер помнит, так узнаёт его новый адрес.
  */
 @Injectable()
 export class RestoreMachineUseCase {
@@ -35,30 +35,45 @@ export class RestoreMachineUseCase {
   public async execute(dto: RestoreMachineDto): Promise<PairedMachineDto> {
     const id = new MachineId(dto.machineId);
     const key = new MachinePublicKey(dto.publicKey);
+    const isSigned = key.hasAskedToRestore(
+      id,
+      dto.code,
+      dto.accountId,
+      dto.signature,
+    );
 
     return this.unitOfWork.run(async () => {
       const code = await this.pairingCodes.take(dto.code);
-      if (!code || code.isExpired) throw new PairingCodeInvalid();
-      if (!key.hasAskedToRestore(id, dto.code, dto.signature))
-        throw new MachineNotRestorable();
-
       await this.machines.lockById(id);
       const known = await this.machines.findById(id);
-      if (known?.publicKey.value === key.value && known.isOwnedBy(code.ownerId))
-        throw new MachineAlreadyPaired();
+      const isKnown = isSigned && known?.publicKey.value === key.value;
 
-      const isTaken =
-        known ||
-        (await this.machines.findByPublicKey(key)) ||
-        (await this.machines.findUnpairedKey(id));
-      if (isTaken) throw new MachineNotRestorable();
-      if (dto.accountId !== code.ownerId.value)
-        throw new MachineOfAnotherAccount();
+      if (!code || code.isExpired) {
+        // Машину уже вернули этим кодом, но ответ до неё не дошёл.
+        if (isKnown) return toPaired(known);
+        throw new PairingCodeInvalid();
+      }
+      if (!isSigned) throw new MachineNotRestorable();
+      if (isKnown) {
+        if (!known.isOwnedBy(code.ownerId)) throw new MachineOfAnotherAccount();
+      } else {
+        const isTaken =
+          known ||
+          (await this.machines.findByPublicKey(key)) ||
+          (await this.machines.findUnpairedKey(id));
+        if (isTaken) throw new MachineNotRestorable();
+        if (dto.accountId !== code.ownerId.value)
+          throw new MachineOfAnotherAccount();
+      }
 
-      await this.machines.save(
-        Machine.restore(id, code.ownerId, dto.name, key),
-      );
-      return { machineId: id.value, accountId: code.ownerId.value };
+      const machine = Machine.restore(id, code.ownerId, dto.name, key);
+      await this.machines.save(machine);
+      return toPaired(machine);
     });
   }
 }
+
+const toPaired = ({ id, ownerId }: Machine): PairedMachineDto => ({
+  machineId: id.value,
+  accountId: ownerId.value,
+});

@@ -8,7 +8,6 @@ import type { RuntimeKind } from '@murr/contracts/server/machines';
 import { RuntimeStates } from '../../domain/entities/index.js';
 import {
   RUNTIME_UPDATERS,
-  RuntimeLocks,
   type RuntimeLock,
   type RuntimeUpdater,
 } from '../ports/index.js';
@@ -30,7 +29,6 @@ export class UpdateRuntimeUseCase {
     private readonly updaters: RuntimeUpdater[],
     private readonly watchRuntimes: WatchRuntimesUseCase,
     private readonly states: RuntimeStates,
-    private readonly locks: RuntimeLocks,
     private readonly sessions: RuntimeSessions,
   ) {}
 
@@ -82,7 +80,7 @@ export class UpdateRuntimeUseCase {
 
   /** Статус меняет сразу, до первого `await`: иначе обновлений стало бы два. */
   private async lockWhenIdle(kind: RuntimeKind): Promise<RuntimeLock> {
-    let lock = this.locks.lockForUpdate(kind);
+    let lock = this.sessions.lockForUpdate(kind);
     if (!lock) {
       this.logger.log(`${kind} will be updated when its agents finish`);
       this.states.postponeUpdate(kind);
@@ -91,7 +89,7 @@ export class UpdateRuntimeUseCase {
       await wait(WORK_CHECK_INTERVAL_MS, undefined, {
         signal: this.stopping.signal,
       });
-      lock = this.locks.lockForUpdate(kind);
+      lock = this.sessions.lockForUpdate(kind);
     }
 
     this.logger.log(`Updating ${kind}`);

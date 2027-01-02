@@ -18,6 +18,7 @@ export class FakeAgentSession extends AgentSession {
   public readonly received: unknown[] = [];
   public runtimeKind: RuntimeKind = RuntimeKind.Codex;
   public isFree = true;
+  public lastActiveAt = 0;
   public isOutdated = false;
   public isStopped = false;
   public isClosed = false;

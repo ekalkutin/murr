@@ -86,3 +86,11 @@ it('does not wait for what the program left in the background', async () => {
 
   expect(Date.now() - startedAt).toBeLessThan(2_000);
 });
+
+it('does not tell a program where the socket with the chats is', async () => {
+  vi.stubEnv('MURR_CHATS_SOCKET', '1');
+  const cli = await create('echo "[$MURR_CHATS_SOCKET]"');
+
+  expect((await cli.run()).stdout.trim()).toBe('[]');
+  vi.unstubAllEnvs();
+});

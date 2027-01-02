@@ -1,14 +1,19 @@
+import { hostname } from 'node:os';
+
 import { Injectable, Logger } from '@nestjs/common';
+
+import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 
 import { ChatStorage } from '../../../chats/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   DaemonAlreadyRunning,
-  MachineAlreadyPaired,
-  MachineNotForgotten,
+  MachineNotRestored,
   PairingFailed,
+  PairingUnconfirmed,
   PairingUnreadable,
+  RestorationRefused,
 } from '../exceptions/index.js';
 import {
   DaemonLock,
@@ -19,8 +24,10 @@ import {
 
 type PairMachineParams = Readonly<{
   code: string;
-  name: string;
-  serverUrl: string;
+  /** Если не задано, остаётся прежнее. */
+  name: string | null;
+  /** Если не задан, остаётся прежний сервер. */
+  serverUrl: string | null;
   replace: boolean;
 }>;
 
@@ -36,13 +43,17 @@ export class PairMachineUseCase {
     private readonly chats: ChatStorage,
   ) {}
 
-  public async execute(params: PairMachineParams): Promise<void> {
-    const { code, name, serverUrl, replace } = params;
+  public async execute(params: PairMachineParams): Promise<Machine> {
+    const { code, replace } = params;
 
     const previous = replace
       ? await this.loadReplaced()
       : await this.pairingStore.load();
-    if (previous && !replace) return this.restore(previous, params);
+    const name = params.name ?? previous?.name ?? hostname();
+    const serverUrl =
+      params.serverUrl ?? previous?.serverUrl ?? DEFAULT_SERVER_URL;
+    if (previous && !replace)
+      return this.restore(previous, { code, name, serverUrl });
 
     const key = MachineKey.generate();
     const { machineId, accountId = null } = await this.pairingApi.pair(
@@ -61,16 +72,26 @@ export class PairMachineUseCase {
     // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
     if (previous) await this.unpairReplaced(previous);
     if (replace) await this.deleteChats();
+    return machine;
   }
 
   /**
    * Сервер мог забыть эту машину, например после восстановления базы из копии.
-   * Тогда она возвращается с прежним номером, и чаты остаются.
+   * Тогда она возвращается с прежним номером, и чаты остаются. Если сервер её
+   * помнит, здесь меняется только его адрес.
    */
   private async restore(
     machine: Machine,
-    { code, name, serverUrl }: PairMachineParams,
-  ): Promise<void> {
+    {
+      code,
+      name,
+      serverUrl,
+    }: Readonly<{
+      code: string;
+      name: string;
+      serverUrl: string;
+    }>,
+  ): Promise<Machine> {
     const { id, key } = machine;
     try {
       const { accountId = null } = await this.pairingApi.restore(serverUrl, {
@@ -81,12 +102,18 @@ export class PairMachineUseCase {
         accountId: machine.accountId,
         signature: machine.signRestoration(code),
       });
-      await this.pairingStore.save(
-        new Machine({ id, name, serverUrl, key, accountId }),
-      );
+      const restored = new Machine({ id, name, serverUrl, key, accountId });
+      await this.pairingStore.save(restored);
+      return restored;
     } catch (error) {
-      if (error instanceof MachineNotForgotten)
-        throw new MachineAlreadyPaired(machine.name);
+      if (error instanceof RestorationRefused)
+        throw new MachineNotRestored(machine, error.refusal, this.chats.path);
+      // Отвязывать машину, как после первой привязки, нельзя: это удалит чаты.
+      if (error instanceof PairingUnconfirmed)
+        throw new PairingFailed(
+          `no answer from ${serverUrl}. Run the same command again, do not unpair the machine`,
+          { cause: error },
+        );
       throw error;
     }
   }
@@ -156,7 +183,7 @@ export class PairMachineUseCase {
       await this.server.unpair(machine);
     } catch {
       this.logger.warn(
-        `Could not unpair the previous machine "${machine.name}". Unpair it on the Machines page. If Murr is running, restart it.`,
+        `Could not unpair the previous machine "${machine.name}". Unpair it on the Machines page.`,
       );
     }
   }

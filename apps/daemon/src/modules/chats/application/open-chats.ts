@@ -5,6 +5,7 @@ import {
   DeleteAgentChatsUseCase,
   EraseDeletedChatsUseCase,
   ExecuteChatCommandUseCase,
+  RestoreAgentUseCase,
   ShutDownChatsUseCase,
   StartChatsUseCase,
 } from './use-cases/index.js';
@@ -31,6 +32,7 @@ export const openChats = (store: ChatStore, runtime: AgentRuntime) => {
       sessions,
       eraseDeletedChats,
     ),
+    restoreAgent: new RestoreAgentUseCase(store),
     shutDownChats: new ShutDownChatsUseCase(
       startChats,
       sessions,

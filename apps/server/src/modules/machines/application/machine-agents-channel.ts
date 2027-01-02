@@ -14,7 +14,7 @@ type AgentDeletion = Readonly<{ machineId: MachineId; agentId: string }>;
 export class MachineAgentsChannel {
   /** Машина подключилась и готова принять список агентов. */
   public readonly connected = new Subject<MachineId>();
-  /** На машине ничего не осталось от удалённого агента. */
+  /** Машина удалила агента, см. `DaemonEvent.ConfirmAgentDeleted`. */
   public readonly deleted = new Subject<AgentDeletion>();
 
   constructor(private readonly connections: MachineConnections) {}
