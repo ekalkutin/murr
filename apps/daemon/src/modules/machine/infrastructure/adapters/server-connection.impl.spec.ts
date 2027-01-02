@@ -206,6 +206,7 @@ it('tells the server about the runtimes after every connection', async () => {
       kind: RuntimeKind.Codex,
       status: RuntimeStatus.Ready,
       version: '1.0.0',
+      availableVersion: null,
       updateStatus: null,
     },
   ];

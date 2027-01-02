@@ -18,12 +18,14 @@ const codex = (status: RuntimeStatus): ReportedRuntimeDto => ({
   kind: RuntimeKind.Codex,
   status,
   version: null,
+  availableVersion: null,
   updateStatus: null,
 });
 const claudeCode: ReportedRuntimeDto = {
   kind: RuntimeKind.ClaudeCode,
   status: RuntimeStatus.Ready,
   version: '2.1.358',
+  availableVersion: null,
   updateStatus: null,
 };
 

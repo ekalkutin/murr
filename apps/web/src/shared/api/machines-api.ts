@@ -8,7 +8,7 @@ import {
 
 import { baseApi, MACHINES_TAG } from './base-api';
 
-const machinesApi = baseApi.injectEndpoints({
+export const machinesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getMachines: build.query<MachineDto[], void>({
       query: () => MachinesApi.List,

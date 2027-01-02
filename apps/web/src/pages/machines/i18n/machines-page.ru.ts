@@ -36,6 +36,7 @@ export default {
   installing: 'Устанавливается…',
   installFailed: 'Не удалось установить',
   update: 'Обновить',
+  updateAvailable: 'Доступна {{version}}',
   signIn: 'Войти',
   details: 'Подробности о «{{name}}»',
   unpair: 'Отвязать',

@@ -482,12 +482,14 @@ it('keeps the id of a runtime when its status changes', async () => {
     kind,
     status: RuntimeStatus.NotInstalled,
     version: null,
+    availableVersion: null,
     updateStatus: null,
   });
   const ready = await report({
     kind,
     status: RuntimeStatus.Ready,
     version: '0.180.0',
+    availableVersion: '0.181.0',
     updateStatus: null,
   });
 
@@ -503,6 +505,7 @@ it('asks the machine to update a runtime and follows the progress', async () => 
     kind: RuntimeKind.Codex,
     status: RuntimeStatus.Outdated,
     version: '0.99.0',
+    availableVersion: '0.180.0',
     updateStatus: null,
   };
   const report = (runtime: ReportedRuntimeDto) =>

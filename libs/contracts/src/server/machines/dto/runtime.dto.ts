@@ -7,6 +7,8 @@ export const reportedRuntimeSchema = z.object({
   kind: z.enum(RuntimeKind),
   status: z.enum(RuntimeStatus),
   version: z.string().max(50).nullable(),
+  /** Set only when it is newer than the installed one. */
+  availableVersion: z.string().max(50).nullable(),
   updateStatus: z.enum(RuntimeUpdateStatus).nullable(),
 });
 export type ReportedRuntimeDto = z.infer<typeof reportedRuntimeSchema>;

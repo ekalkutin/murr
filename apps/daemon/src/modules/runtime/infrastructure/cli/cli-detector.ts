@@ -8,6 +8,7 @@ import {
 
 import type { Executable } from './executable.js';
 import type { Executables } from './executables.js';
+import type { LatestVersions } from './latest-versions.js';
 
 const VERSION = /\d+\.\d+\.\d+/;
 
@@ -15,8 +16,12 @@ const VERSION = /\d+\.\d+\.\d+/;
 export abstract class CliDetector extends RuntimeDetector {
   protected abstract readonly command: string;
   protected abstract readonly minimumVersion: string;
+  protected abstract readonly packageName: string;
 
-  constructor(private readonly executables: Executables) {
+  constructor(
+    private readonly executables: Executables,
+    private readonly latestVersions: LatestVersions,
+  ) {
     super();
   }
 
@@ -24,18 +29,33 @@ export abstract class CliDetector extends RuntimeDetector {
     const { kind } = this;
     const cli = await this.executables.find(this.command);
     if (!cli)
-      return { kind, status: RuntimeStatus.NotInstalled, version: null };
+      return {
+        kind,
+        status: RuntimeStatus.NotInstalled,
+        version: null,
+        availableVersion: null,
+      };
 
     const { stdout, stderr } = await cli.run('--version');
     const version = VERSION.exec(stdout)?.[0];
     if (!version)
       throw new Error(`${cli.path} did not tell its version. ${stderr}`.trim());
 
-    return { kind, status: await this.statusOf(cli, version), version };
+    const [status, availableVersion] = await Promise.all([
+      this.statusOf(cli, version),
+      this.versionNewerThan(version),
+    ]);
+    return { kind, status, version, availableVersion };
   }
 
   /** Вход по API-ключу не считается. */
   protected abstract hasSubscription(cli: Executable): Promise<boolean>;
+
+  private async versionNewerThan(version: string): Promise<string | null> {
+    const latest = await this.latestVersions.find(this.packageName);
+
+    return latest && isNewerVersion(latest, version) ? latest : null;
+  }
 
   private async statusOf(
     cli: Executable,

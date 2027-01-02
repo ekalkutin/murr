@@ -20,12 +20,17 @@ import { CodexDetector } from './adapters/codex-detector.impl.js';
 import { CodexLauncher } from './adapters/codex-launcher.impl.js';
 import { CodexUpdater } from './adapters/codex-updater.impl.js';
 import { Executables } from './cli/executables.js';
+import { LatestVersions } from './cli/latest-versions.js';
 import { readShellPath } from './cli/read-shell-path.js';
 
 const NPM_REGISTRY_URL = 'https://registry.npmjs.org';
 
 export const INFRASTRUCTURE_PROVIDERS: Provider[] = [
   { provide: Executables, useFactory: () => new Executables(readShellPath) },
+  {
+    provide: LatestVersions,
+    useFactory: () => new LatestVersions(NPM_REGISTRY_URL),
+  },
   ClaudeCodeDetector,
   CodexDetector,
   {

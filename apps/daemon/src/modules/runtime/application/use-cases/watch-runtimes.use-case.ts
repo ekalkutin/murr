@@ -28,12 +28,14 @@ import {
 
 const CHECK_INTERVAL_MS = 60_000;
 
+type Versions = Partial<Record<RuntimeKind, string | null>>;
 type UpdateStatuses = Partial<Record<RuntimeKind, RuntimeUpdateStatus | null>>;
 
 @Injectable()
 export class WatchRuntimesUseCase {
   private readonly detected = new ReplaySubject<DetectedRuntime[]>(1);
   private readonly updateStatuses = new BehaviorSubject<UpdateStatuses>({});
+  private readonly unreachableVersions: Versions = {};
   /** Сразу присылает последний результат, новый — только если он изменился. */
   public readonly runtimes: Observable<ReportedRuntimeDto[]> = combineLatest([
     this.detected,
@@ -42,6 +44,7 @@ export class WatchRuntimesUseCase {
     map(([detected, updateStatuses]) =>
       detected.map((runtime) => ({
         ...runtime,
+        availableVersion: this.reachable(runtime),
         updateStatus: updateStatuses[runtime.kind] ?? null,
       })),
     ),
@@ -89,6 +92,20 @@ export class WatchRuntimesUseCase {
     this.updateStatuses.next({ ...this.updateStatuses.value, [kind]: status });
   }
 
+  /**
+   * Не предлагать эту версию: обновление прошло, но CLI остался на прежней. Так
+   * бывает, если он настроен на канал `stable` или поставлен из Homebrew.
+   */
+  public markUnreachable(kind: RuntimeKind, version: string): void {
+    this.unreachableVersions[kind] = version;
+  }
+
+  private reachable({ kind, availableVersion }: DetectedRuntime) {
+    return availableVersion === this.unreachableVersions[kind]
+      ? null
+      : availableVersion;
+  }
+
   /** Пользователь мог обновить runtime сам, в терминале. */
   private forgetFixedFailures(
     previous: DetectedRuntime[],
@@ -113,7 +130,12 @@ export class WatchRuntimesUseCase {
       return runtime;
     } catch (error) {
       this.reportFailure(kind, error);
-      return { kind, status: RuntimeStatus.Failed, version: null };
+      return {
+        kind,
+        status: RuntimeStatus.Failed,
+        version: null,
+        availableVersion: null,
+      };
     }
   }
 

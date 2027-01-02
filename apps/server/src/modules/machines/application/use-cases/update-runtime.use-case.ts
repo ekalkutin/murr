@@ -40,6 +40,7 @@ export class UpdateRuntimeUseCase {
         runtime.update({
           status: runtime.status,
           version: runtime.version,
+          availableVersion: runtime.availableVersion,
           updateStatus: RuntimeUpdateStatus.Updating,
         }),
       ),

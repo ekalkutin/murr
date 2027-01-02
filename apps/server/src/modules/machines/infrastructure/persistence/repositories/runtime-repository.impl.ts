@@ -16,7 +16,15 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
   }
 
   public override async save(runtime: Runtime): Promise<void> {
-    const { id, machineId, kind, status, version, updateStatus } = runtime;
+    const {
+      id,
+      machineId,
+      kind,
+      status,
+      version,
+      availableVersion,
+      updateStatus,
+    } = runtime;
 
     await this.database.writer.orm.machines.Runtime.upsert({
       create: {
@@ -25,9 +33,10 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
         kind,
         status,
         version,
+        availableVersion,
         updateStatus,
       },
-      update: { status, version, updateStatus },
+      update: { status, version, availableVersion, updateStatus },
     });
   }
 

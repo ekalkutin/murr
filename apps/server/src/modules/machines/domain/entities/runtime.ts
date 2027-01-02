@@ -14,12 +14,14 @@ type CreateProps = Readonly<{
   kind: RuntimeKind;
   status: RuntimeStatus;
   version: string | null;
+  availableVersion: string | null;
   updateStatus: RuntimeUpdateStatus | null;
 }>;
 
 type UpdateProps = Readonly<{
   status: RuntimeStatus;
   version: string | null;
+  availableVersion: string | null;
   updateStatus: RuntimeUpdateStatus | null;
 }>;
 
@@ -29,6 +31,7 @@ type ReconstituteProps = Readonly<{
   kind: string;
   status: string;
   version: string | null;
+  availableVersion: string | null;
   updateStatus: string | null;
 }>;
 
@@ -40,6 +43,7 @@ export class Runtime extends Aggregate<RuntimeId> {
     readonly kind: RuntimeKind,
     readonly status: RuntimeStatus,
     readonly version: string | null,
+    readonly availableVersion: string | null,
     readonly updateStatus: RuntimeUpdateStatus | null,
   ) {
     super(id);
@@ -52,6 +56,7 @@ export class Runtime extends Aggregate<RuntimeId> {
       props.kind,
       props.status,
       props.version,
+      props.availableVersion,
       props.updateStatus,
     );
   }
@@ -63,18 +68,25 @@ export class Runtime extends Aggregate<RuntimeId> {
       z.enum(RuntimeKind).parse(props.kind),
       z.enum(RuntimeStatus).parse(props.status),
       props.version,
+      props.availableVersion,
       z.enum(RuntimeUpdateStatus).nullable().parse(props.updateStatus),
     );
   }
 
   /** Сохраняет `id`: на него ссылаются агенты. */
-  public update({ status, version, updateStatus }: UpdateProps): Runtime {
+  public update({
+    status,
+    version,
+    availableVersion,
+    updateStatus,
+  }: UpdateProps): Runtime {
     return new Runtime(
       this.id,
       this.machineId,
       this.kind,
       status,
       version,
+      availableVersion,
       updateStatus,
     );
   }

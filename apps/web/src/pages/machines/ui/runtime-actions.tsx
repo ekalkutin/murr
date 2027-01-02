@@ -1,7 +1,6 @@
 import React from 'react';
 
 import {
-  RuntimeStatus,
   RuntimeUpdateStatus,
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
@@ -23,7 +22,7 @@ type Props = {
 
 export const RuntimeActions: React.FC<Props> = (props) => {
   const { runtime } = props;
-  const { id, kind, status, updateStatus } = runtime;
+  const { id, kind, availableVersion, updateStatus } = runtime;
   const name = RUNTIME_NAMES[kind];
   const { text, needsAttention, update, signInCommand } = runtimeState(runtime);
   const [updateRuntime, { isError, isLoading }] = useUpdateRuntimeMutation();
@@ -53,7 +52,13 @@ export const RuntimeActions: React.FC<Props> = (props) => {
       );
     if (!text) return null;
     if (needsAttention) return <WarningBadge>{t(text)}</WarningBadge>;
-    return <span className='text-[13px] text-muted-foreground'>{t(text)}</span>;
+    return (
+      <span className='text-[13px] text-muted-foreground tabular-nums'>
+        {availableVersion
+          ? t('updateAvailable', { version: availableVersion })
+          : t(text)}
+      </span>
+    );
   };
 
   return (
@@ -61,7 +66,7 @@ export const RuntimeActions: React.FC<Props> = (props) => {
       {statusText()}
       {update && (
         <Button
-          variant={status === RuntimeStatus.Ready ? 'ghost' : 'secondary'}
+          variant='secondary'
           size='sm'
           aria-label={`${t(update.label)}: ${name}`}
           onClick={() => void updateRuntime(id)}

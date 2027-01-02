@@ -511,6 +511,13 @@
           },
           "Runtime": {
             "fields": {
+              "availableVersion": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -574,6 +581,9 @@
             },
             "storage": {
               "fields": {
+                "availableVersion": {
+                  "column": "availableVersion"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -1014,6 +1024,11 @@
             },
             "runtime": {
               "columns": {
+                "availableVersion": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -1104,7 +1119,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "06568c9216f221014f2cc0d652243b3dd5668fa71d96b32451ef7cb4722423d0"
+    "storageHash": "a64ec37289a5274ebc5cc50530577d0d7bec1a7a67d2154bc01cc451e7b8e250"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

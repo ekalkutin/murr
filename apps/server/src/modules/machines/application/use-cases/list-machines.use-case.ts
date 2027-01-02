@@ -49,11 +49,13 @@ const toRuntimeDto = ({
   kind,
   status,
   version,
+  availableVersion,
   updateStatus,
 }: Runtime): RuntimeDto => ({
   id: id.value,
   kind,
   status,
   version,
+  availableVersion,
   updateStatus,
 });

@@ -56,6 +56,9 @@ export class UpdateRuntimeUseCase {
     if (!runtime || UNUSABLE_STATUSES.includes(runtime.status))
       throw new Error(`it is still ${runtime?.status}`);
 
+    if (runtime.availableVersion)
+      this.watchRuntimes.markUnreachable(kind, runtime.availableVersion);
+
     return runtime.version;
   }
 }

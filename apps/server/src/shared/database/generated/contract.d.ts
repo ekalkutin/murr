@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'06568c9216f221014f2cc0d652243b3dd5668fa71d96b32451ef7cb4722423d0'>;
+  StorageHashBase<'a64ec37289a5274ebc5cc50530577d0d7bec1a7a67d2154bc01cc451e7b8e250'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -375,6 +375,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'owner';
   };
   export type machines_Runtime = {
+    availableVersion: FieldOutputTypes['machines']['Runtime']['availableVersion'];
     id: FieldOutputTypes['machines']['Runtime']['id'];
     kind: FieldOutputTypes['machines']['Runtime']['kind'];
     machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
@@ -745,6 +746,12 @@ type ContractBase = Omit<
             };
             readonly runtime: {
               columns: {
+                readonly availableVersion: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -1156,6 +1163,10 @@ type ContractBase = Omit<
           };
           readonly Runtime: {
             readonly fields: {
+              readonly availableVersion: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -1199,6 +1210,7 @@ type ContractBase = Omit<
               readonly table: 'runtime';
               readonly namespaceId: 'machines';
               readonly fields: {
+                readonly availableVersion: { readonly column: 'availableVersion' };
                 readonly id: { readonly column: 'id' };
                 readonly kind: { readonly column: 'kind' };
                 readonly machineId: { readonly column: 'machineId' };

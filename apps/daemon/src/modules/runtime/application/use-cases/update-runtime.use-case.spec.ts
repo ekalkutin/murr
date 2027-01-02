@@ -22,11 +22,13 @@ const outdated: DetectedRuntime = {
   kind,
   status: RuntimeStatus.Outdated,
   version: '0.99.0',
+  availableVersion: '0.180.0',
 };
 const updated: DetectedRuntime = {
   kind,
   status: RuntimeStatus.SignedOut,
   version: '0.180.0',
+  availableVersion: null,
 };
 
 const detect = vi.fn<RuntimeDetector['detect']>();
@@ -84,6 +86,23 @@ it('forgets the failure once the runtime is updated by hand', async () => {
   detect.mockResolvedValue(updated);
   await watchRuntimes.check();
   expect(reports.at(-1)).toEqual({ ...updated, updateStatus: null });
+});
+
+it('stops offering a version that the update does not bring', async () => {
+  const ready = { ...updated, availableVersion: '0.181.0' };
+  detect.mockResolvedValue(ready);
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toMatchObject({ availableVersion: '0.181.0' });
+
+  await updateRuntime.execute(kind);
+  expect(reports.at(-1)).toMatchObject({
+    availableVersion: null,
+    updateStatus: null,
+  });
+
+  detect.mockResolvedValue({ ...ready, availableVersion: '0.182.0' });
+  await watchRuntimes.check();
+  expect(reports.at(-1)).toMatchObject({ availableVersion: '0.182.0' });
 });
 
 it('runs one update of a runtime at a time', async () => {

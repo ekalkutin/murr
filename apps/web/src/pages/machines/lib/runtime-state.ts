@@ -6,7 +6,11 @@ import {
 import { RUNTIME_COMMANDS } from './runtime-commands';
 
 /** What the row says and offers, the texts are keys of messages. */
-export const runtimeState = ({ kind, status }: RuntimeDto) => {
+export const runtimeState = ({
+  kind,
+  status,
+  availableVersion,
+}: RuntimeDto) => {
   const { installCommand, signInCommand, updateCommand } =
     RUNTIME_COMMANDS[kind];
   const install = {
@@ -24,7 +28,10 @@ export const runtimeState = ({ kind, status }: RuntimeDto) => {
 
   switch (status) {
     case RuntimeStatus.Ready:
-      return { text: 'runtimeReady', update } as const;
+      return {
+        text: 'runtimeReady',
+        update: availableVersion ? update : undefined,
+      } as const;
     case RuntimeStatus.NotInstalled:
       return { update: install } as const;
     case RuntimeStatus.Outdated:
