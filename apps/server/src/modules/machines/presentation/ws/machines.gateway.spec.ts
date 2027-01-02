@@ -11,6 +11,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import type { MachineAgentsChannel } from '../../application/machine-agents-channel.js';
+import type { MachineLinksChannel } from '../../application/machine-links-channel.js';
 import {
   ConnectResult,
   type ConnectMachineUseCase,
@@ -37,6 +38,7 @@ const connect = () => {
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { execute: () => {} } as unknown as DisconnectMachineUseCase,
     { connected: { next: () => {} } } as unknown as MachineAgentsChannel,
+    { connected: { next: () => {} } } as unknown as MachineLinksChannel,
   );
   const terminate = vi.fn<() => void>();
   const socket = {

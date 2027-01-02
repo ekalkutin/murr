@@ -1,5 +1,10 @@
 export { MachineAgentsChannel } from './application/machine-agents-channel.js';
 export {
+  MachineNotFound,
+  MachineOffline,
+} from './application/exceptions/index.js';
+export { MachineLinksChannel } from './application/machine-links-channel.js';
+export {
   CheckRuntimeOwnerUseCase,
   FindMachineUseCase,
   FindOwnerMachinesUseCase,

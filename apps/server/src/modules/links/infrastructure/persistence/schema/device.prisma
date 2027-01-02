@@ -1,0 +1,15 @@
+// use prisma-8
+
+namespace links {
+  model Device {
+    id        String           @id
+    ownerId   Uuid
+    publicKey String
+    seenAt    DateTime
+    revokedAt DateTime?
+    owner     identity.Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+    @@index([ownerId])
+    @@map("device")
+  }
+}

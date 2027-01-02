@@ -28,17 +28,18 @@ export class ListMachinesUseCase {
       machines.map(({ id }) => id),
     );
 
-    return machines.map(({ id, name, lastSeenAt, version, updateStatus }) => ({
-      id: id.value,
-      name,
-      status: this.connections.has(id)
+    return machines.map((machine) => ({
+      id: machine.id.value,
+      name: machine.name,
+      publicKey: machine.publicKey.value,
+      status: this.connections.has(machine.id)
         ? MachineStatus.Online
         : MachineStatus.Offline,
-      lastSeenAt: lastSeenAt?.toISOString() ?? null,
-      version,
-      updateStatus,
+      lastSeenAt: machine.lastSeenAt?.toISOString() ?? null,
+      version: machine.version,
+      updateStatus: machine.updateStatus,
       runtimes: runtimes
-        .filter(({ machineId }) => machineId.equals(id))
+        .filter(({ machineId }) => machineId.equals(machine.id))
         .map(toRuntimeDto),
     }));
   }

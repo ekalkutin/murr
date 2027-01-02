@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+import {
+  deviceIdSchema,
+  linkAnswerSchema,
+  linkOfferSchema,
+} from '../../daemon/links/index.ts';
+
 import { machineAgentListSchema } from './dto/machine-agent.dto.ts';
 import { reportedRuntimeSchema } from './dto/runtime.dto.ts';
 import { RuntimeKind } from './runtime.ts';
@@ -17,6 +23,10 @@ export const ServerEvent = {
   AgentsSettled: 'agents-settled',
   /** Ignored once the update has started. */
   CancelRuntimeUpdate: 'cancel-runtime-update',
+  /** Comes after `authenticated` and after every change of the devices. */
+  Devices: 'devices',
+  /** A device wants a direct link, answered with `DaemonEvent.AnswerLink`. */
+  OpenLink: 'open-link',
 } as const;
 
 export const machineAgentsSchema = z.object({
@@ -47,6 +57,22 @@ export type MachineAgentsDto = z.infer<typeof machineAgentsSchema>;
  */
 export const agentsSettledSchema = z.object({ agentIds: z.array(z.uuid()) });
 
+export const machineDevicesSchema = z.object({
+  /** Keys of all devices that may connect. Replaces the previous list. */
+  publicKeys: z.array(z.base64()),
+  /**
+   * The machine never accepts them again, even if a server restored from a copy
+   * names them in `publicKeys`.
+   */
+  revokedDeviceIds: z.array(deviceIdSchema),
+});
+export type MachineDevicesDto = z.infer<typeof machineDevicesSchema>;
+
+export const openLinkSchema = z.object({
+  requestId: z.uuid(),
+  offer: linkOfferSchema,
+});
+
 export const serverEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ServerEvent.Challenge),
@@ -67,6 +93,11 @@ export const serverEventSchema = z.discriminatedUnion('event', [
     event: z.literal(ServerEvent.CancelRuntimeUpdate),
     data: z.object({ kind: z.enum(RuntimeKind) }),
   }),
+  z.object({
+    event: z.literal(ServerEvent.Devices),
+    data: machineDevicesSchema,
+  }),
+  z.object({ event: z.literal(ServerEvent.OpenLink), data: openLinkSchema }),
 ]);
 export type ServerEventDto = z.infer<typeof serverEventSchema>;
 
@@ -85,6 +116,7 @@ export const DaemonEvent = {
    * lost them with a part of its database, then it takes them back with their ids.
    */
   OfferAgents: 'offer-agents',
+  AnswerLink: 'answer-link',
   /** Unpairs the authenticated machine, the server answers by closing. */
   Unpair: 'unpair',
 } as const;
@@ -119,6 +151,12 @@ export const offerAgentsSchema = z.object({
 });
 export type OfferAgentsDto = z.infer<typeof offerAgentsSchema>;
 
+export const answerLinkSchema = z.object({
+  requestId: z.uuid(),
+  answer: linkAnswerSchema,
+});
+export type AnswerLinkDto = z.infer<typeof answerLinkSchema>;
+
 export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.Authenticate),
@@ -140,6 +178,10 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.OfferAgents),
     data: offerAgentsSchema,
+  }),
+  z.object({
+    event: z.literal(DaemonEvent.AnswerLink),
+    data: answerLinkSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Unpair) }),
 ]);

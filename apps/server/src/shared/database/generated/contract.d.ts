@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c3e229db4d6cc526af35c9917b5f5fbcec8c856d46190b08740c2dfd698b34c6'>;
+  StorageHashBase<'f9de8f32baeaaf37084be77b9ad63f05e5106af2afb9fbacaae2dd33068f2242'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -370,6 +370,15 @@ export namespace Models {
     passwordHash: FieldOutputTypes['identity']['Account']['passwordHash'];
     readonly [RelationKeys]?: never;
   };
+  export type links_Device = {
+    id: FieldOutputTypes['links']['Device']['id'];
+    ownerId: FieldOutputTypes['links']['Device']['ownerId'];
+    publicKey: FieldOutputTypes['links']['Device']['publicKey'];
+    revokedAt: FieldOutputTypes['links']['Device']['revokedAt'];
+    seenAt: FieldOutputTypes['links']['Device']['seenAt'];
+    owner: identity_Account;
+    readonly [RelationKeys]?: 'owner';
+  };
   export type machines_Machine = {
     createdAt: FieldOutputTypes['machines']['Machine']['createdAt'];
     id: FieldOutputTypes['machines']['Machine']['id'];
@@ -420,6 +429,9 @@ export declare const models: {
   };
   identity: {
     Account: Models.identity_Account;
+  };
+  links: {
+    Device: Models.links_Device;
   };
   machines: {
     Machine: Models.machines_Machine;
@@ -761,6 +773,74 @@ type ContractBase = Omit<
           };
         };
       };
+      readonly links: {
+        readonly id: 'links';
+        readonly kind: 'postgres-schema';
+        readonly entries: {
+          readonly table: {
+            readonly device: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly ownerId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly publicKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly revokedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly seenAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'device_ownerId_idx_e2d0c1ef';
+                  readonly prefix: 'device_ownerId_idx';
+                  readonly columns: readonly ['ownerId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'links' & NamespaceId;
+                    readonly tableName: 'device';
+                    readonly columns: readonly ['ownerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'identity' & NamespaceId;
+                    readonly tableName: 'account';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+          };
+        };
+      };
       readonly machines: {
         readonly id: 'machines';
         readonly kind: 'postgres-schema';
@@ -1034,6 +1114,7 @@ type ContractBase = Omit<
       readonly namespace: 'agents' & NamespaceId;
       readonly model: 'DeletionConfirmation';
     };
+    readonly device: { readonly namespace: 'links' & NamespaceId; readonly model: 'Device' };
     readonly machine: { readonly namespace: 'machines' & NamespaceId; readonly model: 'Machine' };
     readonly pairing_code: {
       readonly namespace: 'machines' & NamespaceId;
@@ -1327,6 +1408,67 @@ type ContractBase = Omit<
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
                 readonly passwordHash: { readonly column: 'passwordHash' };
+              };
+            };
+          };
+        };
+      };
+      readonly links: {
+        readonly models: {
+          readonly Device: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly ownerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly publicKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revokedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly seenAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly owner: {
+                readonly to: {
+                  readonly namespace: 'identity' & NamespaceId;
+                  readonly model: 'Account';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['ownerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'device';
+              readonly namespaceId: 'links';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly ownerId: { readonly column: 'ownerId' };
+                readonly publicKey: { readonly column: 'publicKey' };
+                readonly revokedAt: { readonly column: 'revokedAt' };
+                readonly seenAt: { readonly column: 'seenAt' };
               };
             };
           };
