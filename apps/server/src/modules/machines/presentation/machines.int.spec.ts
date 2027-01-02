@@ -607,6 +607,57 @@ it('keeps the last of two reports that come back to back', async () => {
   socket.close();
 });
 
+it('ignores a late report of a connection that was replaced', async () => {
+  const { id, privateKey } = await pairMachine();
+  const report = (
+    socket: WebSocket,
+    updateStatus: RuntimeUpdateStatus | null,
+  ) =>
+    send(socket, {
+      event: DaemonEvent.ReportRuntimes,
+      data: {
+        runtimes: [
+          {
+            kind: RuntimeKind.Codex,
+            status: RuntimeStatus.Ready,
+            version: '1.0.0',
+            availableVersion: null,
+            updateStatus,
+          },
+        ],
+      },
+    });
+  const runtimes = app.get(RuntimeRepository);
+  const { lockByMachine } = runtimes;
+  const firstWrite = Promise.withResolvers<void>();
+  const lock = vi
+    .spyOn(runtimes, 'lockByMachine')
+    .mockImplementationOnce(async (machineId) => {
+      await lockByMachine.call(runtimes, machineId);
+      await firstWrite.promise;
+    });
+
+  const old = await connect(id, privateKey);
+  await receive(old);
+  report(old, null);
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledOnce());
+  report(old, RuntimeUpdateStatus.Updating);
+
+  const current = await connect(id, privateKey);
+  await receive(current);
+  report(current, null);
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledTimes(2));
+  firstWrite.resolve();
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledTimes(3));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200);
+  });
+
+  expect((await findMachine(id))?.runtimes[0]?.updateStatus).toBeNull();
+  lock.mockRestore();
+  current.close();
+});
+
 it('does not accept runtimes from a machine that has not proved its identity', async () => {
   const socket = new WebSocket(
     `${url.replace('http', 'ws')}${MachinesApi.Connect}`,

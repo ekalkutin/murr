@@ -136,7 +136,7 @@ it('saves the reports of a machine in the order they came', async () => {
   firstSave.resolve();
   await Promise.all([first, second]);
   expect(
-    saveRuntimes.mock.calls.map(([, [runtime]]) => runtime?.updateStatus),
+    saveRuntimes.mock.calls.map(([, , [runtime]]) => runtime?.updateStatus),
   ).toEqual([RuntimeUpdateStatus.Updating, null]);
 });
 

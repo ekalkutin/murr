@@ -61,6 +61,7 @@ type SocketState = {
   readonly silenceTimer: NodeJS.Timeout;
   /** Есть только у подтверждённого соединения. */
   machineId?: MachineId;
+  connection?: MachineConnection;
   /** Завершается, когда обработаны все полученные списки runtime. */
   runtimesSaved: Promise<void>;
 };
@@ -145,6 +146,7 @@ export class MachinesGateway
     }
 
     state.machineId = id;
+    state.connection = connection;
     state.silenceTimer.refresh();
     return { event: ServerEvent.Authenticated };
   }
@@ -178,17 +180,21 @@ export class MachinesGateway
     @MessageBody() body: unknown,
   ): Promise<void> {
     const state = this.states.get(socket);
-    const machineId = state?.machineId;
     const report = reportRuntimesSchema.safeParse(body);
-    if (!machineId || !report.success) {
+    if (!state?.machineId || !state.connection || !report.success) {
       socket.close();
       return;
     }
 
+    const { machineId, connection } = state;
     // Nest обрабатывает сообщения параллельно, и старый список мог бы
     // записаться после нового.
     const saving = state.runtimesSaved.then(() =>
-      this.reportMachineRuntimes.execute(machineId, report.data.runtimes),
+      this.reportMachineRuntimes.execute(
+        machineId,
+        connection,
+        report.data.runtimes,
+      ),
     );
     state.runtimesSaved = saving.catch(() => {});
     await saving;

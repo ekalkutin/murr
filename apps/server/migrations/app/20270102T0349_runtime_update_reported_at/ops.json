@@ -1,0 +1,62 @@
+[
+  {
+    "id": "column.machines.runtime.updateReportedAt",
+    "label": "Add column \"updateReportedAt\" to \"runtime\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "machines",
+        "objectType": "column",
+        "name": "updateReportedAt",
+        "table": "runtime"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updateReportedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "runtime",
+          "updateReportedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"updateReportedAt\" on \"runtime\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"updateReportedAt\"",
+        "sql": "ALTER TABLE \"machines\".\"runtime\" ADD COLUMN \"updateReportedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updateReportedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "machines",
+          "runtime",
+          "updateReportedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updateReportedAt\" on \"runtime\""
+        }
+      },
+      {
+        "description": "verify column \"updateReportedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "machines",
+          "runtime",
+          "updateReportedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  }
+]

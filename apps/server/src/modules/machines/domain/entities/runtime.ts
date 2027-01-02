@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  RUNTIME_UPDATE_LIMIT_MS,
   RuntimeKind,
   RuntimeStatus,
   RuntimeUpdateStatus,
@@ -33,6 +34,12 @@ type ReconstituteProps = Readonly<{
   version: string | null;
   availableVersion: string | null;
   updateStatus: string | null;
+  updateReportedAt: Date | null;
+}>;
+
+type ReportedUpdate = Readonly<{
+  status: RuntimeUpdateStatus;
+  reportedAt: Date;
 }>;
 
 /** На машине один runtime каждого вида. */
@@ -44,7 +51,7 @@ export class Runtime extends Aggregate<RuntimeId> {
     readonly status: RuntimeStatus,
     readonly version: string | null,
     readonly availableVersion: string | null,
-    readonly updateStatus: RuntimeUpdateStatus | null,
+    private readonly reportedUpdate: ReportedUpdate | null,
   ) {
     super(id);
   }
@@ -57,7 +64,7 @@ export class Runtime extends Aggregate<RuntimeId> {
       props.status,
       props.version,
       props.availableVersion,
-      props.updateStatus,
+      reportNow(props.updateStatus),
     );
   }
 
@@ -69,8 +76,24 @@ export class Runtime extends Aggregate<RuntimeId> {
       z.enum(RuntimeStatus).parse(props.status),
       props.version,
       props.availableVersion,
-      z.enum(RuntimeUpdateStatus).nullable().parse(props.updateStatus),
+      restoreUpdate(props),
     );
+  }
+
+  /** Машину могли выключить посреди обновления, или до неё не дошла команда. */
+  public get updateStatus(): RuntimeUpdateStatus | null {
+    if (!this.reportedUpdate) return null;
+
+    const { status, reportedAt } = this.reportedUpdate;
+    const isInterrupted =
+      status === RuntimeUpdateStatus.Updating &&
+      Date.now() - reportedAt.getTime() > RUNTIME_UPDATE_LIMIT_MS;
+
+    return isInterrupted ? null : status;
+  }
+
+  public get updateReportedAt(): Date | null {
+    return this.reportedUpdate?.reportedAt ?? null;
   }
 
   /** Сохраняет `id`: на него ссылаются агенты. */
@@ -87,7 +110,21 @@ export class Runtime extends Aggregate<RuntimeId> {
       status,
       version,
       availableVersion,
-      updateStatus,
+      reportNow(updateStatus),
     );
   }
 }
+
+const reportNow = (status: RuntimeUpdateStatus | null): ReportedUpdate | null =>
+  status && { status, reportedAt: new Date() };
+
+const restoreUpdate = ({
+  updateStatus,
+  updateReportedAt,
+}: ReconstituteProps): ReportedUpdate | null => {
+  const status = z.enum(RuntimeUpdateStatus).nullable().parse(updateStatus);
+
+  return status && updateReportedAt
+    ? { status, reportedAt: updateReportedAt }
+    : null;
+};

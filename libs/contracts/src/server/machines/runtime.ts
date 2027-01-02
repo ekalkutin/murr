@@ -22,3 +22,6 @@ export const RuntimeUpdateStatus = {
 } as const;
 export type RuntimeUpdateStatus =
   (typeof RuntimeUpdateStatus)[keyof typeof RuntimeUpdateStatus];
+
+/** The daemon gives up in 15 minutes and may need a few more to check. */
+export const RUNTIME_UPDATE_LIMIT_MS = 20 * 60_000;

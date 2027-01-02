@@ -8,6 +8,7 @@ namespace machines {
     status           String
     version          String?
     updateStatus     String?
+    updateReportedAt DateTime?
     availableVersion String?
     machine          Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
 

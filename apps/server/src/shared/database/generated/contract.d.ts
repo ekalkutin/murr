@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a64ec37289a5274ebc5cc50530577d0d7bec1a7a67d2154bc01cc451e7b8e250'>;
+  StorageHashBase<'e9e17e8459a8308ff79937fbc05396ff1c6b6b3afdd1a16b7653f00b61d05039'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c'>;
 export type ProfileHash =
@@ -380,6 +380,7 @@ export namespace Models {
     kind: FieldOutputTypes['machines']['Runtime']['kind'];
     machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
     status: FieldOutputTypes['machines']['Runtime']['status'];
+    updateReportedAt: FieldOutputTypes['machines']['Runtime']['updateReportedAt'];
     updateStatus: FieldOutputTypes['machines']['Runtime']['updateStatus'];
     version: FieldOutputTypes['machines']['Runtime']['version'];
     machine: machines_Machine;
@@ -774,6 +775,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updateReportedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly updateStatus: {
@@ -1183,6 +1191,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly updateReportedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly updateStatus: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1215,6 +1231,7 @@ type ContractBase = Omit<
                 readonly kind: { readonly column: 'kind' };
                 readonly machineId: { readonly column: 'machineId' };
                 readonly status: { readonly column: 'status' };
+                readonly updateReportedAt: { readonly column: 'updateReportedAt' };
                 readonly updateStatus: { readonly column: 'updateStatus' };
                 readonly version: { readonly column: 'version' };
               };

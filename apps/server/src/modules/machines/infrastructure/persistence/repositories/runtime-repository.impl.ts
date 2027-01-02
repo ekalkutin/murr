@@ -34,6 +34,7 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
       version,
       availableVersion,
       updateStatus,
+      updateReportedAt,
     } = runtime;
 
     await this.database.writer.orm.machines.Runtime.upsert({
@@ -45,8 +46,15 @@ export class RuntimeRepositoryImpl extends RuntimeRepository {
         version,
         availableVersion,
         updateStatus,
+        updateReportedAt,
       },
-      update: { status, version, availableVersion, updateStatus },
+      update: {
+        status,
+        version,
+        availableVersion,
+        updateStatus,
+        updateReportedAt,
+      },
     });
   }
 
