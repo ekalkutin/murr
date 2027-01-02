@@ -38,6 +38,6 @@ export class Account extends Aggregate<AccountId> {
   }
 
   public accepts(signedInAt: Date): boolean {
-    return !this.sessionsValidFrom || signedInAt >= this.sessionsValidFrom;
+    return !this.sessionsValidFrom || signedInAt > this.sessionsValidFrom;
   }
 }

@@ -5,15 +5,16 @@ import { parseCookie } from 'cookie';
 import type { Request, Response } from 'express';
 
 import type { Env } from '../../../../env.js';
-import { AccountId } from '../../../../shared/kernel/index.js';
+import { AccountId, SessionId } from '../../../../shared/kernel/index.js';
 
 import { cookieOptions } from './cookie-options.js';
+import type { SessionRef } from './session-cookie.js';
 
 const cookieName = 'murr_known_browser';
 /** Дольше браузеры cookie не хранят. */
 const LIFETIME_SECONDS = 400 * 24 * 60 * 60;
 
-type KnownBrowserToken = { sub: string; at: number };
+type KnownBrowserToken = { sub: string; sid: string; at: number };
 
 /**
  * Помнит, что в этом браузере уже входили в аккаунт. Войти с ней нельзя: она
@@ -26,9 +27,13 @@ export class KnownBrowserCookie {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  public async set(response: Response, accountId: AccountId): Promise<void> {
+  public async set(response: Response, session: SessionRef): Promise<void> {
     const token = await this.jwt.signAsync(
-      { sub: accountId.value, at: Date.now() },
+      {
+        sub: session.accountId.value,
+        sid: session.sessionId.value,
+        at: Date.now(),
+      },
       { secret: this.secret, expiresIn: LIFETIME_SECONDS },
     );
     response.cookie(cookieName, token, {
@@ -39,15 +44,22 @@ export class KnownBrowserCookie {
 
   public async read(
     request: Request,
-  ): Promise<{ accountId: AccountId; at: Date } | null> {
+  ): Promise<(SessionRef & { at: Date }) | null> {
     const token = parseCookie(request.headers.cookie ?? '')[cookieName];
     if (!token) return null;
 
     try {
-      const { sub, at } = await this.jwt.verifyAsync<KnownBrowserToken>(token, {
-        secret: this.secret,
-      });
-      return { accountId: new AccountId(sub), at: new Date(at) };
+      const { sub, sid, at } = await this.jwt.verifyAsync<KnownBrowserToken>(
+        token,
+        {
+          secret: this.secret,
+        },
+      );
+      return {
+        accountId: new AccountId(sub),
+        sessionId: new SessionId(sid),
+        at: new Date(at),
+      };
     } catch {
       return null;
     }

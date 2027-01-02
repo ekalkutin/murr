@@ -12,6 +12,8 @@ type StartProps = Readonly<{
   isNewDevice: boolean;
   startedAt: Date;
   expiresAt: Date;
+  /** Если не задано, о более ранних входах не спрашиваем. */
+  newDevicesSeenAt?: Date;
 }>;
 
 type ReconstituteProps = Readonly<{
@@ -41,7 +43,7 @@ export class Session extends Aggregate<SessionId> {
     readonly seenAt: Date,
     readonly expiresAt: Date,
     readonly endedAt: Date | null,
-    /** О более поздних входах это устройство ещё не ответило. */
+    /** О входах, которые начались позже, это устройство ещё не ответило. */
     readonly newDevicesSeenAt: Date,
   ) {
     super(id);
@@ -58,7 +60,7 @@ export class Session extends Aggregate<SessionId> {
       startedAt,
       props.expiresAt,
       null,
-      startedAt,
+      props.newDevicesSeenAt ?? startedAt,
     );
   }
 
@@ -80,17 +82,28 @@ export class Session extends Aggregate<SessionId> {
     return this.endedAt !== null || this.expiresAt <= new Date();
   }
 
+  /** Когда вход закончился или закончится сам. */
+  public get overAt(): Date {
+    return this.endedAt && this.endedAt < this.expiresAt
+      ? this.endedAt
+      : this.expiresAt;
+  }
+
   public get isSeenLongAgo(): boolean {
     return Date.now() - this.seenAt.getTime() > SEEN_PRECISION_MS;
   }
 
-  /** Более поздний вход не может судить о более раннем. */
+  /**
+   * О тех, кто вошёл раньше и ещё не вышел, спрашиваем, даже если браузер
+   * знакомый: познакомиться он мог, пока владельца не было.
+   */
   public shouldAskAbout(other: Session): boolean {
     return (
-      other.isNewDevice &&
       other.accountId.equals(this.accountId) &&
       !other.id.equals(this.id) &&
-      other.createdAt > this.newDevicesSeenAt
+      other.createdAt > this.newDevicesSeenAt &&
+      other.overAt > this.createdAt &&
+      (other.isNewDevice || other.createdAt < this.createdAt)
     );
   }
 }
