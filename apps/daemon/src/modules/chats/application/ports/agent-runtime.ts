@@ -1,0 +1,103 @@
+import type { Observable } from 'rxjs';
+
+import type {
+  ActionStatus,
+  ApprovalOptionDto,
+  QuestionAnswerDto,
+  QuestionDto,
+} from '@murr/contracts/daemon/chats';
+
+import type { RunResult } from '../../domain/chat-rules.js';
+
+export const AgentEventType = {
+  RunStarted: 'run-started',
+  RunWaiting: 'run-waiting',
+  RunResumed: 'run-resumed',
+  RunFinished: 'run-finished',
+  MessageChunk: 'message-chunk',
+  Message: 'message',
+  Action: 'action',
+  ApprovalRequested: 'approval-requested',
+  ApprovalClosed: 'approval-closed',
+  QuestionsAsked: 'questions-asked',
+  QuestionsClosed: 'questions-closed',
+} as const;
+
+/**
+ * Все id здесь выдаёт runtime. Id сообщений и действий различаются в пределах
+ * run, id одобрений и вопросов — пока на них не ответили. Всё, что относится к
+ * run, приходит до `RunFinished`: записи законченного run уже не меняются.
+ */
+export type AgentEvent = Readonly<
+  | { type: typeof AgentEventType.RunStarted }
+  | { type: typeof AgentEventType.RunWaiting }
+  | { type: typeof AgentEventType.RunResumed }
+  | { type: typeof AgentEventType.RunFinished; result: RunResult }
+  | {
+      type: typeof AgentEventType.MessageChunk;
+      messageId: string;
+      text: string;
+    }
+  /** Заменяет всё, что пришло частями. */
+  | { type: typeof AgentEventType.Message; messageId: string; text: string }
+  | {
+      type: typeof AgentEventType.Action;
+      actionId: string;
+      title: string;
+      status: ActionStatus;
+    }
+  | {
+      type: typeof AgentEventType.ApprovalRequested;
+      approvalId: string;
+      title: string;
+      description: string | null;
+      options: ApprovalOptionDto[];
+    }
+  | { type: typeof AgentEventType.ApprovalClosed; approvalId: string }
+  | {
+      type: typeof AgentEventType.QuestionsAsked;
+      formId: string;
+      questions: QuestionDto[];
+    }
+  /** Агенту ответ больше не нужен. */
+  | { type: typeof AgentEventType.QuestionsClosed; formId: string }
+>;
+
+export abstract class AgentSession {
+  /** По нему сессию продолжают, даже после перезапуска daemon. */
+  public abstract readonly id: string;
+  /** Завершается после `close()`, а если runtime упал — ошибкой. */
+  public abstract readonly events: Observable<AgentEvent>;
+
+  /** Во время работы агента сообщение дополняет текущий run. */
+  public abstract send(text: string): Promise<void>;
+  public abstract stop(): Promise<void>;
+  public abstract answerApproval(approvalId: string, optionId: string): void;
+  /** `null` — пользователь не стал отвечать, агент при этом продолжает работу. */
+  public abstract answerQuestions(
+    formId: string,
+    answers: QuestionAnswerDto[] | null,
+  ): void;
+  /** Ждёт, пока завершатся все процессы: потом папку агента могут удалить. */
+  public abstract close(): Promise<void>;
+}
+
+/** Runtime ответил, что такой сессии у него нет. Другие сбои сюда не относятся. */
+export class RuntimeSessionNotFound extends Error {}
+
+export type OpenSessionOptions = Readonly<{
+  agentId: string;
+  /** `null` начинает новую сессию. */
+  sessionId: string | null;
+  /**
+   * Срабатывает, если сессия не открылась или не закрылась вовремя: сразу
+   * завершите её процессы.
+   */
+  signal: AbortSignal;
+}>;
+
+/** Открывает сессию агента в его папке и с его инструкциями. */
+export abstract class AgentRuntime {
+  /** Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет. */
+  public abstract open(options: OpenSessionOptions): Promise<AgentSession>;
+}

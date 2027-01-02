@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MessageDelivery } from './dto/chat-item.dto.ts';
 import { questionAnswersSchema } from './dto/question-form.dto.ts';
 import { ChatsLimits } from './validation.ts';
 
@@ -10,18 +11,24 @@ export const ChatCommand = {
   /**
    * Joins the current run if there is one, otherwise starts a run in the same
    * runtime session. So a message also continues an interrupted work, without
-   * `continue-run`. Undelivered messages of earlier runs are left behind, the
-   * user has to send them anew.
+   * `continue-run`. Undelivered messages of earlier runs are left behind, only
+   * `resend-message` passes them.
    *
    * Open questions of the agent become skipped first, but open approvals stay,
    * and the message waits for them as `MessageDelivery.Pending`.
    */
   SendMessage: 'send-message',
+  /**
+   * Passes one message again, as `send-message` would. The message keeps its id
+   * and place in the chat, but moves to the current or a new run.
+   */
+  ResendMessage: 'resend-message',
   /** Accepted for a finished run too: it may end while the command is on its way. */
   StopRun: 'stop-run',
   /**
    * Starts a new run that picks up the work of a failed or interrupted one. It
    * passes the undelivered messages of that run to the agent, not of earlier ones.
+   * Rejected while `unknownMessageId` of the chat is set.
    */
   ContinueRun: 'continue-run',
   AnswerApproval: 'answer-approval',
@@ -89,6 +96,19 @@ export const sendMessageSchema = z.object({
 });
 export type SendMessageDto = z.infer<typeof sendMessageSchema>;
 
+export const resendMessageSchema = z.object({
+  messageId: z.uuid(),
+  /**
+   * `runId` and `delivery` are what the user saw when they chose to send it again.
+   * Rejected if they have changed since: an `unknown` message may reach the agent
+   * twice, and the user has to know that. `runId` tells a late repeat from a new
+   * attempt, because a message becomes `unknown` at most once in a run.
+   */
+  runId: z.uuid(),
+  delivery: z.enum(MessageDelivery).extract(['Undelivered', 'Unknown']),
+});
+export type ResendMessageDto = z.infer<typeof resendMessageSchema>;
+
 export const stopRunSchema = z.object({ runId: z.uuid() });
 export type StopRunDto = z.infer<typeof stopRunSchema>;
 
@@ -117,6 +137,7 @@ export type MarkReadDto = z.infer<typeof markReadSchema>;
 
 /**
  * Commands that change something run once, even if sent again with the same `id`.
+ * The same `id` with other data is rejected with `ID_TAKEN`.
  * The daemon rejects an invalid command by its `id`, and without an `id` it
  * closes the connection.
  */
@@ -147,6 +168,10 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.SendMessage),
     data: sendMessageSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ResendMessage),
+    data: resendMessageSchema,
   }),
   commandIdSchema.extend({
     command: z.literal(ChatCommand.StopRun),

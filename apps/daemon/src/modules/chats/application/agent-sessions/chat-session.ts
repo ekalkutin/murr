@@ -1,0 +1,627 @@
+import { Logger } from '@nestjs/common';
+import type { Subscription } from 'rxjs';
+
+import {
+  ApprovalStatus,
+  ChatItemKind,
+  MessageAuthor,
+  MessageDelivery,
+  MessageStatus,
+  QuestionFormStatus,
+  RunStatus,
+  type AccountMessageDto,
+  type ChatItemDto,
+  type MessageChunkDto,
+  type QuestionAnswerDto,
+  type RunDto,
+} from '@murr/contracts/daemon/chats';
+
+import { isWorking, type RunResult } from '../../domain/chat-rules.js';
+import { createHistoryDigest } from '../../domain/history-digest.js';
+import {
+  AgentEventType,
+  ChatsNotSaved,
+  RuntimeSessionNotFound,
+  type AgentEvent,
+  type AgentRuntime,
+  type AgentSession,
+  type ChatStore,
+} from '../ports/index.js';
+
+import { closeForms, closeRun, settleChat } from './close-run.js';
+import { SaveQueue } from './save-queue.js';
+import { settlesWithin } from './settles-within.js';
+
+const SAVE_STREAM_INTERVAL_MS = 5000;
+const STOP_TIMEOUT_MS = 10_000;
+/** Больше, чем runtime даёт своим процессам, чтобы завершиться самим. */
+const CLOSE_TIMEOUT_MS = 10_000;
+const FORCED_CLOSE_TIMEOUT_MS = 2000;
+const DIGEST_ITEMS = 500;
+const CONTINUE_PROMPT =
+  'Your work was interrupted. Check what is already done and continue.';
+
+type WithoutIdentity<Item> = Item extends unknown
+  ? Omit<Item, 'id' | 'chatId' | 'runId' | 'position' | 'createdAt'>
+  : never;
+type ItemContent = WithoutIdentity<ChatItemDto>;
+
+type Stream = { text: string; isSaved: boolean };
+
+type ChatSessionOptions = Readonly<{
+  chatId: string;
+  store: ChatStore;
+  runtime: AgentRuntime;
+  onChunk: (chunk: MessageChunkDto) => void;
+  /** Прошлые сессии чата: пока они не закрылись, новую не открываем. */
+  previous: Promise<unknown>;
+  onClosing: (session: ChatSession) => void;
+}>;
+
+const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** Ведёт сессию runtime одного чата и записывает всё, что в ней происходит. */
+export class ChatSession {
+  private readonly logger = new Logger('Chats');
+  private opening: Promise<AgentSession> | null = null;
+  private session: AgentSession | null = null;
+  private subscription: Subscription | null = null;
+  private deliveries: Promise<unknown>;
+  private closing: Promise<void> | null = null;
+  private readonly unsaved = new SaveQueue((error) => {
+    // База скоро освободится, агента из-за этого не останавливаем.
+    if (!(error instanceof ChatsNotSaved && error.isBusy)) this.fail(error);
+  });
+  /** Срабатывает, когда ждать runtime больше нельзя. */
+  private readonly forcedEnd = new AbortController();
+  private isPassing = false;
+  /** Остановили, пока передавали сообщение: runtime мог ещё не начать работу. */
+  private stopsAfterPassing = false;
+  private stopTimer: NodeJS.Timeout | null = null;
+  private streamTimer: NodeJS.Timeout | null = null;
+
+  /** Незаконченные сообщения агента по id записи. */
+  private readonly streams = new Map<string, Stream>();
+  /** Id, которые выдал runtime, → id записей. */
+  private readonly messages = new Map<string, string>();
+  private readonly actions = new Map<string, string>();
+  private readonly approvals = new Map<string, string>();
+  private readonly forms = new Map<string, string>();
+
+  constructor(private readonly options: ChatSessionOptions) {
+    this.deliveries = options.previous;
+  }
+
+  public get chatId(): string {
+    return this.options.chatId;
+  }
+
+  public get isOpen(): boolean {
+    return !!this.session;
+  }
+
+  /**
+   * Передаёт runtime сообщения, которые он ещё не получал. Пока открыто
+   * одобрение, они ждут: вызовите снова, когда оно закроется.
+   */
+  public deliver(): void {
+    this.enqueue((session) => this.sendPending(session));
+  }
+
+  public continue(runId: string): void {
+    this.enqueue(async (session) => {
+      const run = this.options.store.findRun(runId);
+      if (run && isWorking(run)) await this.pass(session, CONTINUE_PROMPT);
+    });
+  }
+
+  public async stop(): Promise<void> {
+    this.stopsAfterPassing = this.isPassing;
+    this.limitStopping();
+    try {
+      await this.session?.stop();
+    } catch (error) {
+      this.logger.warn(`Could not stop the agent: ${reasonOf(error)}`);
+      this.end({ status: RunStatus.Cancelled });
+    }
+  }
+
+  public answerApproval(itemId: string, optionId: string): void {
+    const approval = [...this.approvals].find(([, id]) => id === itemId);
+    try {
+      if (approval) this.session?.answerApproval(approval[0], optionId);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** `null` пропускает вопросы. */
+  public answerQuestions(
+    itemId: string,
+    answers: QuestionAnswerDto[] | null,
+  ): void {
+    const form = [...this.forms].find(([, id]) => id === itemId);
+    try {
+      if (form) this.session?.answerQuestions(form[0], answers);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  public streamedText(messageId: string): string | undefined {
+    return this.streams.get(messageId)?.text;
+  }
+
+  public streamedMessages(): MessageChunkDto[] {
+    const { chatId } = this.options;
+    return [...this.streams].map(([messageId, { text }]) => ({
+      chatId,
+      messageId,
+      offset: 0,
+      text,
+    }));
+  }
+
+  /** Возвращает, всё ли записано. */
+  public saveUnsaved(): boolean {
+    return this.unsaved.retry();
+  }
+
+  /** Чат удалён: записывать больше нечего. */
+  public discard(): void {
+    this.close();
+    this.unsaved.clear();
+  }
+
+  public interrupt(): void {
+    this.end({ status: RunStatus.Interrupted });
+  }
+
+  /** Завершается, когда всё записано и не осталось процессов, даже от прошлых сессий. */
+  public get closed(): Promise<void> {
+    return this.closing ?? Promise.resolve();
+  }
+
+  private get isClosed(): boolean {
+    return !!this.closing;
+  }
+
+  /** Сразу перестаёт слушать runtime. Что не успел записать, ещё запишет. */
+  public close(): void {
+    if (this.closing) return;
+    this.subscription?.unsubscribe();
+    for (const timer of [this.stopTimer, this.streamTimer])
+      if (timer) clearTimeout(timer);
+
+    this.closing = this.finishClosing();
+    this.options.onClosing(this);
+  }
+
+  private async finishClosing(): Promise<void> {
+    const closing = this.closeRuntime();
+    if (!(await settlesWithin(closing, CLOSE_TIMEOUT_MS))) {
+      this.logger.warn('The runtime did not close in time, ending it');
+      this.forcedEnd.abort();
+      await settlesWithin(closing, FORCED_CLOSE_TIMEOUT_MS);
+    }
+    await this.unsaved.whenEmpty();
+    await this.options.previous;
+  }
+
+  private async closeRuntime(): Promise<void> {
+    // Об ошибке открытия уже сообщил тот, кто открывал.
+    const session = await this.opening?.catch(() => null);
+    try {
+      await session?.close();
+    } catch (error) {
+      this.logger.warn(`Could not close a session: ${reasonOf(error)}`);
+    }
+  }
+
+  private enqueue(work: (session: AgentSession) => Promise<unknown>): void {
+    this.deliveries = this.deliveries.then(async () => {
+      if (this.isClosed) return;
+      try {
+        const session = await this.open();
+        if (!this.isClosed) await work(session);
+      } catch (error) {
+        this.fail(error);
+      }
+    });
+  }
+
+  private async open(): Promise<AgentSession> {
+    if (this.session) return this.session;
+
+    this.opening = this.openRuntime();
+    const session = await this.opening;
+    if (this.isClosed) return session;
+
+    this.session = session;
+    this.subscription = session.events.subscribe({
+      next: (event) => this.receive(event),
+      error: (error) => this.fail(error),
+      complete: () => this.fail(new Error('The runtime closed the session')),
+    });
+    return session;
+  }
+
+  private async openRuntime(): Promise<AgentSession> {
+    const { chatId, store, runtime } = this.options;
+    const agentId = store.findChat(chatId)?.agentId;
+    if (!agentId) throw new Error(`Chat ${chatId} does not exist`);
+
+    const open = (sessionId: string | null) =>
+      runtime.open({ agentId, sessionId, signal: this.forcedEnd.signal });
+    const sessionId = store.findRuntimeSessionId(chatId);
+    try {
+      return await open(sessionId);
+    } catch (error) {
+      const isLost = sessionId && error instanceof RuntimeSessionNotFound;
+      if (!isLost || this.isClosed) throw error;
+    }
+
+    await this.unsaved.add(() => {
+      if (!this.isClosed) store.write(() => this.recordLostSession());
+    });
+    if (this.isClosed) throw new Error('The chat was closed');
+    return open(null);
+  }
+
+  private recordLostSession(): void {
+    const { chatId, store } = this.options;
+    store.forgetRuntimeSession(chatId);
+    store.addItem({
+      kind: ChatItemKind.SessionLost,
+      id: crypto.randomUUID(),
+      chatId,
+      runId: this.latestRun().id,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  private async sendPending(session: AgentSession): Promise<void> {
+    const { chatId, store } = this.options;
+
+    for (const { message } of store.listPendingMessages(chatId)) {
+      let isMarked = false;
+      await this.unsaved.add(() => {
+        isMarked = !this.isClosed && this.markSending(message.id);
+      });
+      if (this.isClosed || this.hasOpenApproval()) return;
+      if (!isMarked) continue;
+
+      await this.pass(session, message.text, () => {
+        const sent = store.findItem(message.id) as AccountMessageDto;
+        store.saveItem({ ...sent, delivery: MessageDelivery.Delivered });
+      });
+      if (this.isClosed) return;
+    }
+  }
+
+  /**
+   * Отмечает до отправки: повтор мог бы дважды выполнить одну просьбу. Возвращает
+   * `false`, если отправлять не нужно: пока передавали прошлое сообщение, это
+   * могла отменить остановка или задержать новое одобрение.
+   */
+  private markSending(messageId: string): boolean {
+    const { chatId, store } = this.options;
+    const pending = store
+      .listPendingMessages(chatId)
+      .find(({ message }) => message.id === messageId);
+    if (!pending || pending.isSending || this.hasOpenApproval()) return false;
+
+    store.write(() => {
+      const { message } = pending;
+      const runId = this.startRunIfIdle();
+      if (runId !== message.runId) store.saveItem({ ...message, runId });
+      store.markSending(messageId);
+    });
+    return true;
+  }
+
+  /** `onPassed` вызывается внутри `store.write()`. */
+  private async pass(
+    session: AgentSession,
+    text: string,
+    onPassed = () => {},
+  ): Promise<void> {
+    const { chatId, store } = this.options;
+    const digest = store.needsDigest(chatId) ? this.createDigest() : null;
+
+    this.isPassing = true;
+    try {
+      await session.send(digest ? `${digest}\n\n${text}` : text);
+    } finally {
+      this.isPassing = false;
+    }
+    if (this.isClosed) return;
+
+    await this.unsaved.add(() =>
+      store.write(() => {
+        onPassed();
+        // Сессию, которая ничего не получила, runtime мог и не сохранить.
+        if (store.findRuntimeSessionId(chatId) !== session.id)
+          store.saveRuntimeSessionId(chatId, session.id);
+      }),
+    );
+    if (this.stopsAfterPassing && !this.isClosed) await this.stop();
+  }
+
+  private createDigest(): string | null {
+    const { chatId, store } = this.options;
+    const items: ChatItemDto[] = [];
+    let hasMore = true;
+    while (hasMore && items.length < DIGEST_ITEMS) {
+      const page = store.listItems(chatId, items[0]?.position ?? null);
+      items.unshift(...page.items);
+      hasMore = page.hasMore;
+    }
+    return createHistoryDigest(items, hasMore);
+  }
+
+  /** Если runtime не останавливается сам, закрывает сессию. */
+  private limitStopping(): void {
+    const { id } = this.latestRun();
+    if (this.stopTimer) clearTimeout(this.stopTimer);
+    this.stopTimer = setTimeout(() => {
+      const run = this.latestRun();
+      if (run.id !== id || !isWorking(run)) return;
+      this.logger.warn('The agent did not stop in time, closing its session');
+      this.end({ status: RunStatus.Cancelled });
+    }, STOP_TIMEOUT_MS);
+    this.stopTimer.unref();
+  }
+
+  private hasOpenApproval(): boolean {
+    const { chatId, store } = this.options;
+    return store
+      .listOpenItems(chatId)
+      .some(({ kind }) => kind === ChatItemKind.Approval);
+  }
+
+  private receive(event: AgentEvent): void {
+    if (this.isClosed) return;
+    void this.unsaved.add(() => this.record(event));
+  }
+
+  /** Может повториться, поэтому меняет состояние в памяти только после записи. */
+  private record(event: AgentEvent): void {
+    const { store } = this.options;
+
+    switch (event.type) {
+      case AgentEventType.RunStarted:
+        store.write(() => this.startRunIfIdle());
+        return;
+      case AgentEventType.RunWaiting:
+        return this.setRunStatus(RunStatus.Waiting);
+      case AgentEventType.RunResumed:
+        return this.setRunStatus(RunStatus.Running);
+      case AgentEventType.RunFinished:
+        this.finishRun(event.result);
+        return this.deliver();
+      case AgentEventType.MessageChunk:
+        return this.appendToMessage(event.messageId, event.text);
+      case AgentEventType.Message:
+        return this.completeMessage(event.messageId, event.text);
+      case AgentEventType.Action: {
+        const { actionId, title, status } = event;
+        return this.saveItem(this.actions, actionId, {
+          kind: ChatItemKind.Action,
+          title,
+          status,
+        });
+      }
+      case AgentEventType.ApprovalRequested: {
+        const { approvalId, title, description, options } = event;
+        return this.saveItem(this.approvals, approvalId, {
+          kind: ChatItemKind.Approval,
+          status: ApprovalStatus.Pending,
+          title,
+          description,
+          options,
+        });
+      }
+      case AgentEventType.ApprovalClosed:
+        this.expireApproval(event.approvalId);
+        return this.deliver();
+      case AgentEventType.QuestionsAsked:
+        return this.saveItem(this.forms, event.formId, {
+          kind: ChatItemKind.QuestionForm,
+          status: QuestionFormStatus.Pending,
+          questions: event.questions,
+        });
+      case AgentEventType.QuestionsClosed:
+        return this.expireForm(event.formId);
+    }
+  }
+
+  /** Возвращает id текущего run. Вызывается внутри `store.write()`. */
+  private startRunIfIdle(): string {
+    const { chatId, store } = this.options;
+    const latestRun = this.latestRun();
+    return isWorking(latestRun) ? latestRun.id : store.addRun(chatId).id;
+  }
+
+  private latestRun(): RunDto {
+    const { chatId, store } = this.options;
+    const run = store.findLatestRun(chatId);
+    if (!run) throw new Error(`Chat ${chatId} does not exist`);
+    return run;
+  }
+
+  private setRunStatus(
+    status: typeof RunStatus.Running | typeof RunStatus.Waiting,
+  ): void {
+    const { store } = this.options;
+    const latestRun = this.latestRun();
+    if (!isWorking(latestRun)) return;
+
+    const { id, chatId, position, startedAt } = latestRun;
+    store.write(() =>
+      store.saveRun({
+        id,
+        chatId,
+        position,
+        startedAt,
+        endedAt: null,
+        status,
+      }),
+    );
+  }
+
+  /** Ещё не переданные сообщения ждут своей очереди и начнут новый run. */
+  private finishRun(result: RunResult): void {
+    this.options.store.write(() => this.closeCurrentRun(result));
+    this.streams.clear();
+  }
+
+  private closeCurrentRun(result: RunResult): void {
+    const latestRun = this.latestRun();
+    if (isWorking(latestRun))
+      closeRun(this.options.store, latestRun, result, (messageId) =>
+        this.streamedText(messageId),
+      );
+  }
+
+  private appendToMessage(runtimeId: string, text: string): void {
+    const { chatId, onChunk } = this.options;
+    const messageId = this.messages.get(runtimeId);
+    const stream = messageId && this.streams.get(messageId);
+    if (stream) {
+      const offset = stream.text.length;
+      stream.text += text;
+      stream.isSaved = false;
+      this.saveStreamsLater();
+      onChunk({ chatId, messageId, offset, text });
+      return;
+    }
+    if (this.findOwnItem(messageId)) return;
+
+    this.saveItem(this.messages, runtimeId, {
+      kind: ChatItemKind.Message,
+      author: MessageAuthor.Agent,
+      status: MessageStatus.Streaming,
+      text,
+    });
+    this.streams.set(this.messages.get(runtimeId)!, { text, isSaved: true });
+  }
+
+  private saveStreamsLater(): void {
+    if (this.streamTimer) return;
+    this.streamTimer = setTimeout(() => {
+      this.streamTimer = null;
+      this.saveStreams();
+    }, SAVE_STREAM_INTERVAL_MS);
+    this.streamTimer.unref();
+  }
+
+  private saveStreams(): void {
+    const { store } = this.options;
+    const unsaved = [...this.streams].filter(([, { isSaved }]) => !isSaved);
+    if (!unsaved.length) return;
+    try {
+      store.write(() => {
+        for (const [messageId, { text }] of unsaved)
+          store.saveStreamedText(messageId, text);
+      });
+      for (const [, stream] of unsaved) stream.isSaved = true;
+    } catch (error) {
+      this.logger.warn(`Could not save a part of a reply: ${reasonOf(error)}`);
+      this.saveStreamsLater();
+    }
+  }
+
+  private completeMessage(runtimeId: string, text: string): void {
+    this.saveItem(this.messages, runtimeId, {
+      kind: ChatItemKind.Message,
+      author: MessageAuthor.Agent,
+      status: MessageStatus.Completed,
+      text,
+    });
+    this.streams.delete(this.messages.get(runtimeId)!);
+  }
+
+  private expireApproval(runtimeId: string): void {
+    const { store } = this.options;
+    const itemId = this.approvals.get(runtimeId);
+    if (!itemId) return;
+
+    store.write(() => {
+      const item = store.findItem(itemId);
+      if (
+        item?.kind === ChatItemKind.Approval &&
+        item.status === ApprovalStatus.Pending
+      )
+        store.saveItem({ ...item, status: ApprovalStatus.Expired });
+    });
+  }
+
+  private expireForm(runtimeId: string): void {
+    const { chatId, store } = this.options;
+    const itemId = this.forms.get(runtimeId);
+    store.write(() =>
+      closeForms(
+        store,
+        store.listPendingForms(chatId).filter(({ id }) => id === itemId),
+        QuestionFormStatus.Expired,
+      ),
+    );
+  }
+
+  /** Id из прошлого run runtime мог выдать ещё раз, это уже другая запись. */
+  private findOwnItem(id: string | undefined): ChatItemDto | null {
+    const item = id ? this.options.store.findItem(id) : null;
+    return item?.runId === this.latestRun().id ? item : null;
+  }
+
+  private saveItem(
+    ids: Map<string, string>,
+    runtimeId: string,
+    content: ItemContent,
+  ): void {
+    const { chatId, store } = this.options;
+    const latestRun = this.latestRun();
+    const known = this.findOwnItem(ids.get(runtimeId));
+    if (known) {
+      // Опоздавшее не меняет то, что уже закончилось вместе с run.
+      if (isWorking(latestRun))
+        store.write(() =>
+          store.saveItem({ ...known, ...content } as ChatItemDto),
+        );
+      return;
+    }
+
+    const id = crypto.randomUUID();
+    store.write(() =>
+      store.addItem({
+        ...content,
+        id,
+        chatId,
+        runId: latestRun.id,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+    ids.set(runtimeId, id);
+  }
+
+  private fail(error: unknown): void {
+    this.end({ status: RunStatus.Failed, failureReason: reasonOf(error) });
+  }
+
+  /**
+   * Закрывает сессию и run. Итог записывает последним, после всего, что ещё не
+   * удалось записать, и до этого новую сессию чата не открывают.
+   */
+  private end(result: RunResult): void {
+    if (this.isClosed) return;
+    const { chatId, store } = this.options;
+    this.close();
+    void this.unsaved.add(() =>
+      store.write(() =>
+        settleChat(store, chatId, result, (id) => this.streamedText(id)),
+      ),
+    );
+  }
+}

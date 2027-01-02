@@ -11,12 +11,20 @@ import {
 const id = '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11';
 const date = '2027-01-02T03:04:05.000Z';
 const message = { id, text: 'Fix the build' };
-const run = { id, chatId: id, position: 0, status: 'running' };
+const run = {
+  id,
+  chatId: id,
+  position: 0,
+  status: 'running',
+  startedAt: date,
+  endedAt: null,
+};
 const chat = {
   id,
   agentId: id,
   title: 'Fix the build',
   latestRun: run,
+  unknownMessageId: null,
   readPosition: 0,
   latestAgentMessagePosition: 2,
   needsAnswer: false,
@@ -87,6 +95,8 @@ describe('commands', () => {
     ['load-items', { chatId: id, beforePosition: null }],
     ['create-chat', { chatId: id, agentId: id, message }],
     ['send-message', { chatId: id, message }],
+    ['resend-message', { messageId: id, runId: id, delivery: 'undelivered' }],
+    ['resend-message', { messageId: id, runId: id, delivery: 'unknown' }],
     ['stop-run', { runId: id }],
     ['continue-run', { runId: id }],
     ['answer-approval', { approvalId: id, optionId: 'yes' }],
@@ -106,6 +116,19 @@ describe('commands', () => {
 
     expect(chatCommandSchema.safeParse(command).success).toBe(false);
   });
+
+  it.each(['pending', 'delivered'])(
+    'does not send a %s message again',
+    (delivery) => {
+      const command = {
+        id,
+        command: 'resend-message',
+        data: { messageId: id, runId: id, delivery },
+      };
+
+      expect(chatCommandSchema.safeParse(command).success).toBe(false);
+    },
+  );
 
   it('keeps the text of a message as it was written', () => {
     const text = '    indented\n';
@@ -161,6 +184,7 @@ describe('events', () => {
           action,
           approval,
           questionForm,
+          { ...item, kind: 'session-lost' },
           { ...questionForm, status: 'answered', answers },
         ],
         runs: [run],

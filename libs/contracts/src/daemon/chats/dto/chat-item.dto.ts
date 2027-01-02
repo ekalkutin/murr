@@ -11,6 +11,11 @@ export const ChatItemKind = {
   Action: 'action',
   Approval: 'approval',
   QuestionForm: 'question-form',
+  /**
+   * The runtime has lost its session, so the agent goes on in a new one. Of the
+   * chat before this item it knows only a digest.
+   */
+  SessionLost: 'session-lost',
   /** Never sent: an item of a newer daemon that this client cannot show. */
   Unknown: 'unknown',
 } as const;
@@ -28,12 +33,14 @@ export const MessageDelivery = {
   Pending: 'pending',
   Delivered: 'delivered',
   /**
-   * The agent has not got it. Only `continue-run` of its own run passes it again.
-   * Once another run has started or this one was cancelled, the user has to send
-   * the message anew.
+   * The agent has not got it. `continue-run` of its own run passes it again, and
+   * `resend-message` does at any time.
    */
   Undelivered: 'undelivered',
-  /** The daemon or the runtime stopped while passing it. It is not passed again. */
+  /**
+   * The daemon or the runtime stopped while passing it. Only `resend-message`
+   * passes it again.
+   */
   Unknown: 'unknown',
 } as const;
 export type MessageDelivery =
@@ -157,11 +164,17 @@ export const questionFormSchema = z.discriminatedUnion('status', [
 ]);
 export type QuestionFormDto = z.infer<typeof questionFormSchema>;
 
+export const sessionLostSchema = baseItemSchema.extend({
+  kind: z.literal(ChatItemKind.SessionLost),
+});
+export type SessionLostDto = z.infer<typeof sessionLostSchema>;
+
 export const chatItemSchema = z.discriminatedUnion('kind', [
   messageSchema,
   actionSchema,
   approvalSchema,
   questionFormSchema,
+  sessionLostSchema,
 ]);
 export type ChatItemDto = z.infer<typeof chatItemSchema>;
 
@@ -170,6 +183,7 @@ const KNOWN_KINDS: ReadonlySet<string> = new Set([
   ChatItemKind.Action,
   ChatItemKind.Approval,
   ChatItemKind.QuestionForm,
+  ChatItemKind.SessionLost,
 ]);
 
 const unknownItemSchema = baseItemSchema
