@@ -1,5 +1,9 @@
+import { createPublicKey, verify } from 'node:crypto';
+
 import { Logger } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
+
+import { machineRestorationText } from '@murr/contracts/server/machines';
 
 import type { ChatStorage } from '../../../chats/index.js';
 import { Machine } from '../../domain/entities/index.js';
@@ -7,6 +11,8 @@ import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   DaemonAlreadyRunning,
   MachineAlreadyPaired,
+  MachineNotForgotten,
+  MachineNotRestored,
   PairingFailed,
   PairingUnreadable,
 } from '../exceptions/index.js';
@@ -24,15 +30,20 @@ const previous = new Machine({
   name: 'old-pc',
   serverUrl: 'https://murr.test',
   key: MachineKey.generate(),
+  accountId: crypto.randomUUID(),
 });
 const machineId = crypto.randomUUID();
 
 const pairingStore = {
   load: vi.fn<PairingStore['load']>(),
   save: vi.fn<PairingStore['save']>(),
+  rememberAccount: vi.fn<PairingStore['rememberAccount']>(),
   delete: vi.fn<PairingStore['delete']>(),
 };
-const pairingApi = { pair: vi.fn<PairingApi['pair']>() };
+const pairingApi = {
+  pair: vi.fn<PairingApi['pair']>(),
+  restore: vi.fn<PairingApi['restore']>(),
+};
 const server = {
   connect: vi.fn<ServerConnection['connect']>(),
   unpair: vi.fn<ServerConnection['unpair']>(),
@@ -72,12 +83,53 @@ beforeEach(() => {
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(previous);
   pairingApi.pair.mockResolvedValue({ machineId });
+  pairingApi.restore.mockRejectedValue(new MachineNotForgotten());
 });
 
 it('keeps the previous pairing unless asked to replace it', async () => {
   await expect(pair(false)).rejects.toThrow(MachineAlreadyPaired);
 
   expect(pairingApi.pair).not.toHaveBeenCalled();
+});
+
+it('brings back a machine the server has forgotten, with its chats', async () => {
+  const accountId = previous.accountId!;
+  pairingApi.restore.mockResolvedValue({ machineId: previous.id, accountId });
+
+  await pair(false);
+
+  const [, request] = pairingApi.restore.mock.lastCall!;
+  expect(request).toMatchObject({
+    machineId: previous.id,
+    accountId,
+    publicKey: previous.key.publicKey,
+  });
+  expect(
+    verify(
+      null,
+      Buffer.from(machineRestorationText(previous.id, 'ABCD-2345')),
+      createPublicKey({
+        key: Buffer.from(request.publicKey, 'base64'),
+        format: 'der',
+        type: 'spki',
+      }),
+      Buffer.from(request.signature, 'base64'),
+    ),
+  ).toBe(true);
+  expect(pairingStore.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: previous.id, key: previous.key, accountId }),
+  );
+  expect(pairingApi.pair).not.toHaveBeenCalled();
+  expect(chats.delete).not.toHaveBeenCalled();
+});
+
+it('changes nothing when the machine belongs to another account', async () => {
+  pairingApi.restore.mockRejectedValue(new MachineNotRestored('old-pc', 'no'));
+
+  await expect(pair(false)).rejects.toThrow('--replace');
+
+  expect(pairingStore.save).not.toHaveBeenCalled();
+  expect(chats.delete).not.toHaveBeenCalled();
 });
 
 it('unpairs the replaced machine once the new one is saved', async () => {

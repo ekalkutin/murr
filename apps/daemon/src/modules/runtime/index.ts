@@ -11,6 +11,7 @@ export {
   type OpenRuntimeSessionOptions,
   type RuntimeSessionEvent,
 } from './application/ports/index.js';
+export { RuntimeSessions } from './application/sessions/index.js';
 export {
   OpenRuntimeSessionUseCase,
   UpdateRuntimeUseCase,

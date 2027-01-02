@@ -13,11 +13,13 @@ import {
   MachinesApi,
   machineSchema,
   pairMachineSchema,
+  restoreMachineSchema,
   runtimeSchema,
   type CreatedPairingCodeDto,
   type MachineDto,
   type PairedMachineDto,
   type PairMachineDto,
+  type RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
 import { CurrentAccountId, Public } from '../../../../shared/http/index.js';
@@ -26,6 +28,7 @@ import {
   CreatePairingCodeUseCase,
   ListMachinesUseCase,
   PairMachineUseCase,
+  RestoreMachineUseCase,
   UnpairMachineUseCase,
   UpdateRuntimeUseCase,
 } from '../../application/use-cases/index.js';
@@ -36,6 +39,7 @@ export class MachinesController {
   constructor(
     private readonly createPairingCodeUseCase: CreatePairingCodeUseCase,
     private readonly pairMachineUseCase: PairMachineUseCase,
+    private readonly restoreMachineUseCase: RestoreMachineUseCase,
     private readonly listMachinesUseCase: ListMachinesUseCase,
     private readonly unpairMachineUseCase: UnpairMachineUseCase,
     private readonly updateRuntimeUseCase: UpdateRuntimeUseCase,
@@ -62,6 +66,15 @@ export class MachinesController {
     @Body({ schema: pairMachineSchema }) dto: PairMachineDto,
   ): Promise<PairedMachineDto> {
     return this.pairMachineUseCase.execute(dto);
+  }
+
+  /** Запрос тоже шлёт daemon, а кто он, подтверждает подпись его ключом. */
+  @Public()
+  @Post(MachinesApi.Restore)
+  public async restore(
+    @Body({ schema: restoreMachineSchema }) dto: RestoreMachineDto,
+  ): Promise<PairedMachineDto> {
+    return this.restoreMachineUseCase.execute(dto);
   }
 
   @Post(MachinesApi.UpdateRuntime)

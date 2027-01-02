@@ -16,6 +16,7 @@ const machineFileSchema = z.object({
   name: z.string(),
   serverUrl: z.url(),
   privateKey: z.string(),
+  accountId: z.uuid().nullable().default(null),
 });
 type MachineFile = z.infer<typeof machineFileSchema>;
 
@@ -42,8 +43,14 @@ export class PairingStoreImpl extends PairingStore {
   }
 
   public override async save(machine: Machine): Promise<void> {
-    const { id, name, serverUrl, key } = machine;
-    const file: MachineFile = { id, name, serverUrl, privateKey: key.toPem() };
+    const { id, name, serverUrl, key, accountId } = machine;
+    const file: MachineFile = {
+      id,
+      name,
+      serverUrl,
+      privateKey: key.toPem(),
+      accountId,
+    };
     const temporaryPath = `${this.path}.${process.pid}.tmp`;
 
     await mkdir(this.directory, {
@@ -54,6 +61,16 @@ export class PairingStoreImpl extends PairingStore {
       mode: OWNER_ONLY_FILE,
     });
     await rename(temporaryPath, this.path);
+  }
+
+  public override async rememberAccount(
+    { id }: Machine,
+    accountId: string,
+  ): Promise<void> {
+    // Пока daemon работал, машину могли привязать заново.
+    const stored = await this.load();
+    if (stored?.id === id && !stored.accountId)
+      await this.save(new Machine({ ...stored, accountId }));
   }
 
   public override async delete(machine: Machine): Promise<void> {

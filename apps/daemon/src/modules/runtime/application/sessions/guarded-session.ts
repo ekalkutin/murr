@@ -33,6 +33,9 @@ export class GuardedSession extends RuntimeSession {
   private readonly requests = new Set<string>();
   private messagesInTransit = 0;
   private isRunning = false;
+  /** Run идёт, но без ответа пользователя не продолжится. */
+  private isWaiting = false;
+  private isCountedAsRunning = false;
   private runStartTimer?: NodeJS.Timeout;
   private runExpectedUntil = 0;
   private followUpWaitsLeft = 0;
@@ -48,6 +51,7 @@ export class GuardedSession extends RuntimeSession {
     private readonly lockForWork: () => RuntimeLock | null,
     private lock: RuntimeLock | null,
     private readonly onEnd: (session: GuardedSession) => void,
+    private readonly onRunning: (isRunning: boolean) => void,
   ) {
     super();
     session.events.subscribe({
@@ -66,6 +70,7 @@ export class GuardedSession extends RuntimeSession {
     });
     // Сессию открывают, чтобы сразу отправить сообщение.
     this.expectRun(RUN_START_TIMEOUT_MS);
+    this.countRunning();
   }
 
   public override get id(): string {
@@ -77,6 +82,7 @@ export class GuardedSession extends RuntimeSession {
     if (!this.lock) throw new RuntimeUpdatingException(this.kind);
 
     this.messagesInTransit += 1;
+    this.countRunning();
     try {
       await this.session.send(text);
       this.expectRun(RUN_START_TIMEOUT_MS);
@@ -120,10 +126,18 @@ export class GuardedSession extends RuntimeSession {
     switch (event.type) {
       case RuntimeSessionEventType.RunStarted:
         this.isRunning = true;
+        this.isWaiting = false;
         this.stopExpectingRun();
+        break;
+      case RuntimeSessionEventType.RunWaiting:
+        this.isWaiting = true;
+        break;
+      case RuntimeSessionEventType.RunResumed:
+        this.isWaiting = false;
         break;
       case RuntimeSessionEventType.RunFinished:
         this.isRunning = false;
+        this.isWaiting = false;
         this.expectFollowUp();
         break;
       case RuntimeSessionEventType.ApprovalRequested:
@@ -212,8 +226,21 @@ export class GuardedSession extends RuntimeSession {
     );
   }
 
+  private countRunning(): void {
+    const isRunning =
+      !this.isEnded &&
+      ((this.isRunning && !this.isWaiting) ||
+        this.messagesInTransit > 0 ||
+        !!this.runStartTimer);
+    if (isRunning === this.isCountedAsRunning) return;
+
+    this.isCountedAsRunning = isRunning;
+    this.onRunning(isRunning);
+  }
+
   /** Run может начаться и без сообщения, например после фоновой работы. */
   private updateLock(): void {
+    this.countRunning();
     if (this.isWorking) {
       this.lock ??= this.tryLock();
       return;

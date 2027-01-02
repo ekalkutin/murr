@@ -1,8 +1,13 @@
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import {
+  createPublicKey,
+  generateKeyPairSync,
+  sign,
+  type KeyObject,
+} from 'node:crypto';
 import { on, once } from 'node:events';
 
 import type { INestApplication } from '@nestjs/common';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { z } from 'zod';
 
@@ -16,6 +21,7 @@ import {
   MACHINE_UNPAIRED_REASON,
   machineAuthenticationText,
   MachineCloseCode,
+  machineRestorationText,
   MachinesApi,
   machineSchema,
   MachinesErrorCode,
@@ -204,6 +210,125 @@ it('pairs a machine with the account that created the code', async () => {
     runtimes: [],
   });
   expect(await listMachines(stranger)).toEqual([]);
+});
+
+describe('a machine the server has forgotten', () => {
+  const restore = async (
+    { id, privateKey }: { id: string; privateKey: KeyObject },
+    {
+      account = owner,
+      accountId = owner.id as string | null,
+      signer = privateKey,
+      key = privateKey,
+    } = {},
+  ) => {
+    const code = await createCode(account);
+    const text = machineRestorationText(id, code);
+    const send = () =>
+      request('POST', MachinesApi.Restore, {
+        body: {
+          code,
+          name: 'home-pc',
+          publicKey: createPublicKey(key)
+            .export({ type: 'spki', format: 'der' })
+            .toString('base64'),
+          machineId: id,
+          accountId,
+          signature: sign(null, Buffer.from(text), signer).toString('base64'),
+        },
+      });
+    return { response: await send(), send, code };
+  };
+  const newKey = () => generateKeyPairSync('ed25519').privateKey;
+  const codeOf = async (response: Response) =>
+    ((await response.json()) as { code: string }).code;
+
+  it('comes back with the same id', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const { response, send } = await restore(machine);
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      machineId: machine.id,
+      accountId: owner.id,
+    });
+    const socket = await connect(machine.id, machine.privateKey);
+    expect(await receive(socket)).toEqual({ event: ServerEvent.Authenticated });
+    socket.close();
+    expect((await send()).status).toBe(404);
+  });
+
+  it('has to prove its key', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const { response } = await restore(machine, { signer: newKey() });
+
+    expect(response.status).toBe(409);
+    expect(await findMachine(machine.id)).toBeUndefined();
+  });
+
+  it('does not take an id or a key that is in use', async () => {
+    const machine = await pairMachine();
+    const key = newKey();
+
+    const taken = [
+      await restore(machine, { key, signer: key }),
+      await restore(machine, { account: stranger, accountId: stranger.id }),
+      await restore({ ...machine, id: crypto.randomUUID() }),
+    ];
+    for (const { response } of taken)
+      expect(await codeOf(response)).toBe(
+        MachinesErrorCode.MachineNotRestorable,
+      );
+
+    expect(await codeOf((await restore(machine)).response)).toBe(
+      MachinesErrorCode.MachineAlreadyPaired,
+    );
+    expect(await statusOf(machine.id)).toBe(MachineStatus.Offline);
+    expect(await listMachines(stranger)).toEqual([]);
+  });
+
+  it('does not come back after the user has unpaired it', async () => {
+    const machine = await pairMachine();
+    await unpair(machine.id, owner);
+
+    expect(await codeOf((await restore(machine)).response)).toBe(
+      MachinesErrorCode.MachineNotRestorable,
+    );
+  });
+
+  it('does not bring the chats of one account to another', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const { response, code } = await restore(machine, { account: stranger });
+    expect(await codeOf(response)).toBe(
+      MachinesErrorCode.MachineOfAnotherAccount,
+    );
+    const unsure = await restore(machine, { accountId: null });
+    expect(await codeOf(unsure.response)).toBe(
+      MachinesErrorCode.MachineOfAnotherAccount,
+    );
+
+    // Код не потрачен: им машину можно привязать заново.
+    const paired = await (await pair(code)).json();
+    expect(paired).toMatchObject({ accountId: stranger.id });
+    await unpair(pairedMachineSchema.parse(paired).machineId, stranger);
+  });
+
+  it('is restored once when asked twice at the same time', async () => {
+    const machine = await pairMachine();
+    await forget(machine.id);
+
+    const answers = await Promise.all([restore(machine), restore(machine)]);
+
+    expect(answers.map(({ response }) => response.status).toSorted()).toEqual([
+      201, 409,
+    ]);
+  });
 });
 
 it('pairs only one machine with a code', async () => {

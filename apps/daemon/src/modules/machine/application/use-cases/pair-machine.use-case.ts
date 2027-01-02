@@ -6,6 +6,7 @@ import { MachineKey } from '../../domain/value-objects/index.js';
 import {
   DaemonAlreadyRunning,
   MachineAlreadyPaired,
+  MachineNotForgotten,
   PairingFailed,
   PairingUnreadable,
 } from '../exceptions/index.js';
@@ -41,20 +42,53 @@ export class PairMachineUseCase {
     const previous = replace
       ? await this.loadReplaced()
       : await this.pairingStore.load();
-    if (previous && !replace) throw new MachineAlreadyPaired(previous.name);
+    if (previous && !replace) return this.restore(previous, params);
 
     const key = MachineKey.generate();
-    const { machineId } = await this.pairingApi.pair(serverUrl, {
-      code,
-      name,
-      publicKey: key.publicKey,
-    });
+    const { machineId, accountId = null } = await this.pairingApi.pair(
+      serverUrl,
+      { code, name, publicKey: key.publicKey },
+    );
 
-    const machine = new Machine({ id: machineId, name, serverUrl, key });
+    const machine = new Machine({
+      id: machineId,
+      name,
+      serverUrl,
+      key,
+      accountId,
+    });
     await this.saveOrUnpair(machine);
     // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
     if (previous) await this.unpairReplaced(previous);
     if (replace) await this.deleteChats();
+  }
+
+  /**
+   * Сервер мог забыть эту машину, например после восстановления базы из копии.
+   * Тогда она возвращается с прежним номером, и чаты остаются.
+   */
+  private async restore(
+    machine: Machine,
+    { code, name, serverUrl }: PairMachineParams,
+  ): Promise<void> {
+    const { id, key } = machine;
+    try {
+      const { accountId = null } = await this.pairingApi.restore(serverUrl, {
+        code,
+        name,
+        publicKey: key.publicKey,
+        machineId: id,
+        accountId: machine.accountId,
+        signature: machine.signRestoration(code),
+      });
+      await this.pairingStore.save(
+        new Machine({ id, name, serverUrl, key, accountId }),
+      );
+    } catch (error) {
+      if (error instanceof MachineNotForgotten)
+        throw new MachineAlreadyPaired(machine.name);
+      throw error;
+    }
   }
 
   private async loadReplaced(): Promise<Machine | null> {

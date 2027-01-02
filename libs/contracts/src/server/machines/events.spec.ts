@@ -17,6 +17,7 @@ it('keeps known agents and deletions next to an agent of a newer server', () => 
     data: {
       agents: [{ ...agent, runtimeKind: 'openrouter' }, agent],
       deletedAgentIds: [agent.id],
+      accountId: agent.id,
       projectFolders: ['/home/ann/murr'],
     },
   };

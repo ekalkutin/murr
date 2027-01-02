@@ -14,6 +14,8 @@ export type MachineReport = Readonly<{
 }>;
 
 export abstract class MachineRepository {
+  /** До конца транзакции никто другой не займёт этот номер. */
+  public abstract lockById(id: MachineId): Promise<void>;
   /** Не сохраняет то, что пишут `markSeen()` и `saveReport()`. */
   public abstract save(machine: Machine): Promise<void>;
   /**

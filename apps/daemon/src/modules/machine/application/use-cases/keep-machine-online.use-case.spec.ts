@@ -8,10 +8,12 @@ import {
 } from 'rxjs';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { MachineUpdateStatus } from '@murr/contracts/server/machines';
+
 import { KnownAgents } from '../../../agents/index.js';
 import type { Chats, LocalClients } from '../../../chats/index.js';
 import type {
-  OpenRuntimeSessionUseCase,
+  RuntimeSessions,
   UpdateRuntimeUseCase,
   WatchRuntimesUseCase,
 } from '../../../runtime/index.js';
@@ -38,12 +40,14 @@ const createMachine = () =>
     name: 'home-pc',
     serverUrl: 'https://murr.test',
     key: MachineKey.generate(),
+    accountId: null,
   });
 const machine = createMachine();
 
 const pairingStore = {
   load: vi.fn<PairingStore['load']>(),
   save: vi.fn<PairingStore['save']>(),
+  rememberAccount: vi.fn<PairingStore['rememberAccount']>(),
   delete: vi.fn<PairingStore['delete']>(),
 };
 const server = {
@@ -56,7 +60,7 @@ const lock = {
   release: vi.fn<DaemonLock['release']>(),
 };
 const updates = {
-  status: new BehaviorSubject(null),
+  status: new BehaviorSubject<MachineUpdateStatus | null>(null),
   start: vi.fn<KeepMurrUpdatedUseCase['start']>(),
   checkNow: vi.fn<KeepMurrUpdatedUseCase['checkNow']>(),
 };
@@ -69,6 +73,8 @@ const updateRuntime = {
   stop: vi.fn<UpdateRuntimeUseCase['stop']>(),
 };
 const isWorking = new BehaviorSubject(false);
+const isRunning = new BehaviorSubject(false);
+const pause = vi.fn<RuntimeSessions['pause']>();
 const isUpdating = new BehaviorSubject(false);
 const agents = new KnownAgents();
 const chats = {
@@ -88,7 +94,7 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   updates as unknown as KeepMurrUpdatedUseCase,
   watchRuntimes as unknown as WatchRuntimesUseCase,
   { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
-  { isWorking } as unknown as OpenRuntimeSessionUseCase,
+  { isRunning, isWorking, pause } as unknown as RuntimeSessions,
   agents,
   chats as unknown as Chats,
   localClients as unknown as LocalClients,
@@ -103,6 +109,7 @@ beforeEach(() => {
   Logger.overrideLogger(false);
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(machine);
+  pairingStore.rememberAccount.mockResolvedValue();
   updates.start.mockImplementation(() => NEVER.subscribe());
   watchRuntimes.start.mockImplementation(() => NEVER.subscribe());
 });
@@ -146,6 +153,7 @@ it('keeps the key of an unpaired machine until its chats are deleted', async () 
 });
 
 it('confirms a deleted agent only when nothing is left of it', async () => {
+  const accountId = crypto.randomUUID();
   const [gone, stuck] = [crypto.randomUUID(), crypto.randomUUID()];
   chats.deleteAgent.mockImplementation(async (id) => id === gone);
   server.connect.mockReturnValue(NEVER);
@@ -155,27 +163,55 @@ it('confirms a deleted agent only when nothing is left of it', async () => {
   const confirmed: string[] = [];
   deletedAgents.subscribe((id) => confirmed.push(id));
 
-  onAgents({ agents: [], deletedAgentIds: [stuck, gone], projectFolders: [] });
+  onAgents({
+    agents: [],
+    deletedAgentIds: [stuck, gone],
+    projectFolders: [],
+    accountId,
+  });
   await vi.waitFor(() => expect(confirmed).toEqual([gone]));
+  expect(pairingStore.rememberAccount).toHaveBeenCalledWith(machine, accountId);
 
   stop.abort();
   await finished;
 });
 
-it('updates Murr only while neither agents nor runtimes are busy', async () => {
+it('tells what an update of Murr would interrupt', async () => {
   server.connect.mockReturnValue(NEVER);
   const { finished, stop } = start();
   await vi.waitFor(() => expect(updates.start).toHaveBeenCalled());
-  const isBusy = updates.start.mock.lastCall![0];
+  const work = updates.start.mock.lastCall![0];
+  const now = async () => [
+    await firstValueFrom(work.isBusy),
+    await firstValueFrom(work.isRunning),
+  ];
 
-  expect(await firstValueFrom(isBusy)).toBe(false);
+  expect(await now()).toEqual([false, false]);
   isWorking.next(true);
-  expect(await firstValueFrom(isBusy)).toBe(true);
+  expect(await now()).toEqual([true, false]);
+  isRunning.next(true);
+  expect(await now()).toEqual([true, true]);
   isWorking.next(false);
+  isRunning.next(false);
   isUpdating.next(true);
-  expect(await firstValueFrom(isBusy)).toBe(true);
+  expect(await now()).toEqual([true, true]);
   isUpdating.next(false);
 
+  stop.abort();
+  await finished;
+});
+
+it('starts no new work once Murr is being updated', async () => {
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(pause).toHaveBeenLastCalledWith(false));
+
+  updates.status.next(MachineUpdateStatus.Updating);
+  expect(pause).toHaveBeenLastCalledWith(true);
+  updates.status.next(MachineUpdateStatus.Failed);
+  expect(pause).toHaveBeenLastCalledWith(false);
+
+  updates.status.next(null);
   stop.abort();
   await finished;
 });
