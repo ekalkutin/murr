@@ -1,4 +1,4 @@
-import { ArrowUpIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import type React from 'react';
 
 import { Button } from '@murr/ui/primitives/button';
@@ -26,13 +26,17 @@ export const AnswerJump: React.FC<Props> = (props) => {
   );
 
   if (!target || visibleMessageIds.includes(target.id)) return null;
+  const firstVisible = feed.findIndex(({ id }) =>
+    visibleMessageIds.includes(id),
+  );
+  const isBelow = firstVisible !== -1 && firstVisible < feed.indexOf(target);
   return (
     <Button
       size='sm'
       className='absolute top-3 left-1/2 z-1 -translate-x-1/2 animate-chat-entry rounded-full px-3 shadow-md'
       onClick={() => scrollToMessage(target.id, { align: 'center' })}
     >
-      <ArrowUpIcon />
+      {isBelow ? <ArrowDownIcon /> : <ArrowUpIcon />}
       {t('toAnswer')}
     </Button>
   );
