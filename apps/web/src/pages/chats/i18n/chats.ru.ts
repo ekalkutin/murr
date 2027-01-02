@@ -102,6 +102,8 @@ export default {
   undelivered: 'Не доставлено',
   undeliveredHint:
     'Агент остановился раньше, чем получил сообщение. Само оно не отправится.',
+  unconfirmedHint:
+    'Страница закрылась раньше, чем машина подтвердила сообщение. Само оно не отправится.',
   deliveryUnknown: 'Возможно, не доставлено',
   deliveryUnknownWarning:
     'Связь с агентом оборвалась, пока сообщение было в пути. Если он его получил, повторная отправка повторит и задачу.',
@@ -127,7 +129,7 @@ export default {
   approvalMcpUrl: 'Открыть ссылку сервера MCP',
   approvalPlan: 'Приступить к плану',
   approvalTool: 'Использовать инструмент',
-  approvalReason: 'Причина: {{reason}}',
+  approvalReason: 'Агент поясняет: {{reason}}',
   approveForTurn: 'Разрешить на этот раз',
   approveWithReview: 'Разрешить с проверкой',
   rejectAndContinue: 'Продолжить без этого',
@@ -178,6 +180,8 @@ export default {
   browserUnsupported:
     'Этот браузер не подходит. Откройте Murr в Chrome, Edge, Firefox или Safari.',
   browserOutdated: 'Браузер устарел. Обновите его.',
+  machineUdpPortBusy:
+    'UDP-порт {{port}} на ней занят. Выберите там другой: «murr udp-port {{freePort}}».',
   allowLocalNetwork:
     'Разрешите доступ к локальной сети в настройках сайта в браузере.',
   changeNetwork:
@@ -186,6 +190,7 @@ export default {
   machineUdpBlocked:
     'Её сеть блокирует UDP. Подключите оба устройства к VPN, например Tailscale.',
   useVpn: 'Подключите оба устройства к одному VPN, например Tailscale.',
+  inSameNetwork: 'Машина в этой же сети?',
   inCloud: 'Машина в облаке?',
   howToOpenPort: 'Как открыть порт',
   runOnMachine: 'Выполните на машине',

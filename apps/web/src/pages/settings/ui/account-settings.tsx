@@ -7,10 +7,11 @@ import { useAccount, useSignOut } from '../../../shared/session';
 
 import { SettingRow } from './setting-row';
 import { SettingsSection } from './settings-section';
+import { SignOutEverywhere } from './sign-out-everywhere';
 
 export const AccountSettings: React.FC = () => {
   const { email } = useAccount();
-  const { signOut, isError, isLoading } = useSignOut();
+  const { signOut, hasFailed, isLoading } = useSignOut();
   const t = useMessages('settingsPage');
 
   return (
@@ -19,12 +20,13 @@ export const AccountSettings: React.FC = () => {
       <SettingRow
         title={t('session')}
         description={t('sessionDescription')}
-        error={isError ? t('signOutFailed') : undefined}
+        error={hasFailed ? t('signOutFailed') : undefined}
       >
         <Button variant='secondary' disabled={isLoading} onClick={signOut}>
           {t('signOut')}
         </Button>
       </SettingRow>
+      <SignOutEverywhere />
     </SettingsSection>
   );
 };

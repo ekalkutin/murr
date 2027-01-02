@@ -21,7 +21,7 @@ import { AccountTile } from './account-tile';
 
 export const AccountMenu: React.FC = () => {
   const { email } = useAccount();
-  const { signOut, isError } = useSignOut();
+  const { signOut, hasFailed } = useSignOut();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const t = useMessages('shell');
@@ -52,7 +52,7 @@ export const AccountMenu: React.FC = () => {
           <LogOutIcon />
           {t('signOut')}
         </DropdownMenuItem>
-        {isError && (
+        {hasFailed && (
           <p role='alert' className='px-2.5 py-1.5 text-sm text-destructive'>
             {t('signOutFailed')}
           </p>

@@ -30,6 +30,12 @@ const LIVE = {
   refetchOnMountOrArgChange: true,
 };
 
+/** Signing out on all devices also revokes them. */
+const LOST_SESSION: ReadonlySet<LinkProblem> = new Set([
+  LinkProblem.SignedOut,
+  LinkProblem.DeviceRefused,
+]);
+
 const toChatAgents = (
   agents: AgentDto[],
   machines: MachineDto[],
@@ -61,7 +67,7 @@ const connectorOf = (
           onState(link);
           if (
             link.status === LinkStatus.Offline &&
-            link.failure.problem === LinkProblem.SignedOut
+            LOST_SESSION.has(link.failure.problem)
           )
             onSignedOut();
         },

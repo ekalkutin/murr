@@ -14,7 +14,8 @@ import { admitDevice, MessageStream, type MachineIdentity } from '@murr/link';
 import { Chats } from '../../chats/index.js';
 
 import { AllowedDevices, shortId } from './allowed-devices.js';
-import { PeerConnector, type Peer } from './ports/index.js';
+import { CrashGuard } from './crash-guard.js';
+import { PeerConnector, UdpPortBusy, type Peer } from './ports/index.js';
 import { RateLimit } from './rate-limit.js';
 
 /** Столько молчит вкладка, которую уже закрыли, а живая отвечает чаще. */
@@ -34,7 +35,9 @@ type Link = {
 const silenceMsOf = ({ stream, createdAt }: Link): number =>
   stream?.silenceMs ?? performance.now() - createdAt;
 
-const refused = (reason: LinkRefusal): LinkAnswerDto => ({
+const refused = (
+  reason: Exclude<LinkRefusal, typeof LinkRefusal.UdpPortBusy>,
+): LinkAnswerDto => ({
   status: 'refused',
   reason,
   protocolVersion: LINK_PROTOCOL_VERSION,
@@ -54,12 +57,14 @@ export class Links {
   constructor(
     private readonly devices: AllowedDevices,
     private readonly connector: PeerConnector,
+    private readonly crashes: CrashGuard,
     private readonly chats: Chats,
   ) {
     devices.changes.subscribe(() => this.closeRevoked());
   }
 
   public open(machine: LinkedMachine): void {
+    this.crashes.start();
     if (this.machine?.id !== machine.id) this.close();
     this.machine = machine;
   }
@@ -68,6 +73,7 @@ export class Links {
     this.machine = null;
     this.offerLimits.clear();
     for (const link of this.links) this.drop(link, LinkCloseReason.Done);
+    this.crashes.stop();
   }
 
   /** Ошибок не бросает: устройство должно узнать, почему связи не будет. */
@@ -80,7 +86,8 @@ export class Links {
     const { machine } = this;
     const { deviceId } = offer;
     if (!machine || !this.devices.keyOf(deviceId))
-      return refused(LinkRefusal.DeviceUnknown);
+      return this.refuseDevice(deviceId);
+    if (this.crashes.isTripped) return refused(LinkRefusal.Unavailable);
     if (!this.takeOffer(deviceId) || !this.makeRoom(deviceId))
       return refused(LinkRefusal.TooManyLinks);
 
@@ -91,10 +98,11 @@ export class Links {
       stream: null,
     };
     this.links.add(link);
+    this.crashes.watch();
     try {
       this.connector.load();
     } catch (error) {
-      this.links.delete(link);
+      this.remove(link);
       this.logger.error('WebRTC does not work on this machine', error);
       return refused(LinkRefusal.Unavailable);
     }
@@ -105,7 +113,7 @@ export class Links {
       if (!this.links.has(link)) {
         peer.close();
         peer.opened.catch(() => {});
-        return refused(LinkRefusal.DeviceUnknown);
+        return this.refuseDevice(deviceId);
       }
       void this.serve(link, peer, offer.sessionId, machine);
       return {
@@ -114,10 +122,17 @@ export class Links {
         network: peer.network,
       };
     } catch (error) {
-      this.links.delete(link);
+      this.remove(link);
       this.logger.warn(
         `Could not answer device ${shortId(deviceId)}: ${error}`,
       );
+      if (error instanceof UdpPortBusy)
+        return {
+          status: 'refused',
+          reason: LinkRefusal.UdpPortBusy,
+          udpPort: error.port,
+          protocolVersion: LINK_PROTOCOL_VERSION,
+        };
       return refused(LinkRefusal.OfferInvalid);
     }
   }
@@ -240,8 +255,21 @@ export class Links {
         this.drop(link, LinkCloseReason.DeviceRefused);
   }
 
+  private refuseDevice(deviceId: string): LinkAnswerDto {
+    return refused(
+      this.devices.isRevoked(deviceId)
+        ? LinkRefusal.DeviceRevoked
+        : LinkRefusal.DeviceUnknown,
+    );
+  }
+
+  private remove(link: Link): void {
+    if (this.links.delete(link) && this.links.size === 0)
+      this.crashes.release();
+  }
+
   private drop(link: Link, reason: LinkCloseReason): void {
-    this.links.delete(link);
+    this.remove(link);
     // Канал закроет и соединение, но сначала отправит причину.
     if (link.stream) link.stream.close(reason);
     else link.peer?.close();

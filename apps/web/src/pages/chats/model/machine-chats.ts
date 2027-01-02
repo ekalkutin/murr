@@ -13,6 +13,7 @@ import {
 import { LinkStatus, type LinkState } from '@murr/link/client';
 
 import { chatIdOf } from './request-chat';
+import type { UnsentMessage } from './unsent-messages';
 
 /** A command the daemon has not accepted yet. */
 export type Request = {
@@ -21,6 +22,10 @@ export type Request = {
   /** Done, but the message has not come back yet. */
   isAccepted: boolean;
   rejection: ChatsErrorCode | null;
+  /** From before the page was opened, so the machine may have it already. */
+  isLeftover: boolean;
+  /** Waits for the user to send it again. */
+  isHeld: boolean;
 };
 
 export type MachineChats = {
@@ -47,6 +52,7 @@ export type MachineChatsAction =
   | { type: 'link-changed'; link: LinkState }
   | { type: 'event-received'; event: ChatEventDto }
   | { type: 'command-sent'; command: ChatCommandDto; sentAt: string }
+  | { type: 'messages-restored'; messages: UnsentMessage[] }
   | { type: 'rejection-dismissed'; commandId: string };
 
 export const initialMachineChats: MachineChats = {
@@ -86,7 +92,10 @@ export const newMessageOf = ({ command, data }: ChatCommandDto) =>
 const accept = (state: MachineChats, commandId: string): MachineChats => {
   const request = state.requests[commandId];
   const message = request && newMessageOf(request.command);
-  if (!message || state.items[message.id])
+  // No item comes for a leftover that the machine has had all along.
+  const chatId = request && chatIdOf(state, request);
+  const isOld = request?.isLeftover && !!chatId && !!state.histories[chatId];
+  if (!message || isOld || state.items[message.id])
     return { ...state, requests: omit(state.requests, commandId) };
   // Stays on screen until the daemon sends the item itself.
   return {
@@ -140,6 +149,11 @@ const replaceChats = (
       state.requests,
       (request) =>
         !isErased(chatIdOf(state, request)) &&
+        // A leftover may be for a chat that was erased while the page was closed.
+        !(
+          request.command.command === ChatCommand.SendMessage &&
+          !chats[request.command.data.chatId]
+        ) &&
         // The last page comes first now.
         !(
           request.command.command === ChatCommand.LoadItems &&
@@ -269,10 +283,36 @@ export const machineChatsReducer = (
         ...state,
         requests: {
           ...state.requests,
-          [command.id]: { command, sentAt, isAccepted: false, rejection: null },
+          [command.id]: {
+            command,
+            sentAt,
+            isAccepted: false,
+            rejection: null,
+            isLeftover: !!state.requests[command.id],
+            isHeld: false,
+          },
         },
       };
     }
+    case 'messages-restored':
+      return {
+        ...state,
+        requests: {
+          ...Object.fromEntries(
+            action.messages.map((message) => [
+              message.command.id,
+              {
+                ...message,
+                isAccepted: false,
+                rejection: null,
+                isLeftover: true,
+                isHeld: true,
+              },
+            ]),
+          ),
+          ...state.requests,
+        },
+      };
     case 'rejection-dismissed':
       return { ...state, requests: omit(state.requests, action.commandId) };
   }

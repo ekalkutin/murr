@@ -1,6 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
 
-import type { OnModuleDestroy } from '@nestjs/common';
 import type { PeerConnection } from 'node-datachannel';
 
 import { LinkLimits } from '@murr/contracts/daemon/links';
@@ -8,6 +7,7 @@ import { dtlsBinding, fingerprintOf, normalizeFingerprint } from '@murr/link';
 
 import {
   PeerConnector,
+  UdpPortBusy,
   type Peer,
   type UdpPort,
 } from '../../application/ports/index.js';
@@ -22,8 +22,8 @@ import {
 } from '../webrtc/candidates.js';
 import { isWsl } from '../webrtc/is-wsl.js';
 import { resolveMdns } from '../webrtc/mdns.js';
-import { loadWebRtc, unloadWebRtc } from '../webrtc/native-library.js';
-import { CLOSING_MS, toPacketChannel } from '../webrtc/packet-channel.js';
+import { loadWebRtc } from '../webrtc/native-library.js';
+import { toPacketChannel } from '../webrtc/packet-channel.js';
 import type { StunServers } from '../webrtc/stun-servers.js';
 
 const GATHERING_MS = 2_000;
@@ -34,27 +34,17 @@ const GATHERING_MS = 2_000;
  */
 const HEAD_START_MS = 300;
 const CONNECTING_MS = 30_000;
+/** Так библиотека сообщает, что не заняла порт. */
+const NO_SOCKET = /gather local ICE candidates/;
 
 type Opened = Awaited<Peer['opened']>;
 
-export class PeerConnectorImpl
-  extends PeerConnector
-  implements OnModuleDestroy
-{
-  private isUsed = false;
-
+export class PeerConnectorImpl extends PeerConnector {
   constructor(
     private readonly stunServers: StunServers,
     private readonly udpPort: UdpPort,
   ) {
     super();
-  }
-
-  /** Каналы к этому времени закрыты, осталось дать уйти последним пакетам. */
-  public async onModuleDestroy(): Promise<void> {
-    if (!this.isUsed) return;
-    await wait(CLOSING_MS);
-    unloadWebRtc();
   }
 
   public override load(): void {
@@ -63,7 +53,6 @@ export class PeerConnectorImpl
 
   public override async connect(offerSdp: string): Promise<Peer> {
     const { PeerConnection } = loadWebRtc();
-    this.isUsed = true;
     fingerprintOf(offerSdp);
     const { server, network } = await this.stunServers.find();
 
@@ -99,6 +88,12 @@ export class PeerConnectorImpl
       };
     } catch (error) {
       peer.close();
+      if (
+        port &&
+        NO_SOCKET.test(String(error)) &&
+        !(await this.udpPort.isFree(port))
+      )
+        throw new UdpPortBusy(port);
       throw error;
     }
   }
@@ -148,9 +143,9 @@ const waitForChannel = (peer: PeerConnection): Promise<Opened> => {
   peer.onDataChannel((dataChannel) => {
     // Один канал на связь, остальные никто не слушает.
     if (closeChannel) return dataChannel.close();
-    const channel = toPacketChannel(peer, dataChannel);
-    closeChannel = channel.closed;
     try {
+      const channel = toPacketChannel(peer, dataChannel);
+      closeChannel = channel.closed;
       const { algorithm, value } = peer.remoteFingerprint();
       resolve({
         channel,

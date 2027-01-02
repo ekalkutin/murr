@@ -1,3 +1,5 @@
+import { createSocket } from 'node:dgram';
+import { once } from 'node:events';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,5 +27,18 @@ export class UdpPortImpl extends UdpPort {
     if (port === null) return rmSync(this.path, { force: true });
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     writeFileSync(this.path, `${port}\n`);
+  }
+
+  public override async isFree(port: number): Promise<boolean> {
+    const socket = createSocket('udp4');
+    try {
+      socket.bind(port);
+      await once(socket, 'listening');
+      return true;
+    } catch {
+      return false;
+    } finally {
+      socket.close();
+    }
   }
 }

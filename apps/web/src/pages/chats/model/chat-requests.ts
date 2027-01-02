@@ -35,6 +35,7 @@ export const isRequested = (
   Object.values(state.requests).some(
     (request) =>
       request.rejection === null &&
+      !request.isHeld &&
       commands.includes(request.command.command) &&
       chatIdOf(state, request) === chatId,
   );

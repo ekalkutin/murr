@@ -133,7 +133,7 @@ const DEPLOY_APPROVAL: Pick<ApprovalDto, 'title' | 'description' | 'options'> =
   {
     title: 'pnpm --filter @shop/api db:migrate',
     description:
-      'Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
+      'Reason: Добавит в таблицу orders колонку delivered_at. Данные не изменятся.',
     options: [
       { id: 'reject', kind: ApprovalOptionKind.Reject, name: 'Запретить' },
       { id: 'once', kind: ApprovalOptionKind.Approve, name: 'Разрешить' },
@@ -520,6 +520,7 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       problem: LinkProblem.NoDirectPath,
       reason: NoPathReason.DeviceNatStrict,
       machineUdpPort: null,
+      isLocalNetworkDenied: false,
     }),
   [Scenario.MachineOutdated]: () =>
     unreachable({ problem: LinkProblem.MachineOutdated }),

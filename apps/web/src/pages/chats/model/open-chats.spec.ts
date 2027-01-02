@@ -261,6 +261,8 @@ it('lists a chat before its machine creates it', () => {
     sentAt: '2026-01-01T00:00:00.000Z',
     isAccepted: false,
     rejection,
+    isLeftover: false,
+    isHeld: false,
   });
   expect(
     listedIds({

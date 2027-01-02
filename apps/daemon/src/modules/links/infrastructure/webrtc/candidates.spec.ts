@@ -55,6 +55,17 @@ it('removes addresses and keeps the rest', () => {
   ).toBe('v=0\r\na=mid:0\r\n');
 });
 
+it.each(['', '\r\n', '\n', '\u2028x', '\rx'])(
+  'hands no name from the last line over to the library: %j',
+  (end) => {
+    const line = candidate('leak.attacker.example');
+    expect(withoutCandidates(`v=0\r\n${line}${end}`)).not.toContain('leak');
+    expect(
+      withoutCandidates(`v=0\r\n ${line.toUpperCase()}${end}`),
+    ).not.toContain('LEAK');
+  },
+);
+
 it('adds the address of this computer with the same port', () => {
   const sdp = `v=0\r\na=candidate:1 1 UDP 2122317823 172.20.1.2 40123 typ host\r\n`;
   expect(withLoopback(sdp)).toContain(' 127.0.0.1 40123 typ host');

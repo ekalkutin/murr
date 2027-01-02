@@ -2,6 +2,7 @@ import type React from 'react';
 import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 
+import { NewDeviceNotice } from '../../features/new-device';
 import { PagePanel } from '../../shared/ui';
 
 import { Rail } from './rail';
@@ -17,6 +18,7 @@ export const AppShell: React.FC = () => {
           <Outlet />
         </Suspense>
       </main>
+      <NewDeviceNotice />
     </div>
   );
 };

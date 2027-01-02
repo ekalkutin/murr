@@ -43,6 +43,9 @@ type Options = Readonly<{
   hasLostFolder: () => boolean;
 }>;
 
+/** `/compact`, но не сообщение, которое начинается с пути. */
+const COMMAND = /^\/[^\s/]+(?:\s|$)/;
+
 /** Сессия runtime на языке чатов. */
 export class AgentSessionImpl extends AgentSession {
   public override readonly events = new Subject<AgentEvent>();
@@ -117,8 +120,8 @@ export class AgentSessionImpl extends AgentSession {
     await this.modeChanged;
     this.isRunning = true;
     try {
-      // Команду вроде `/compact` runtime узнаёт только в самом начале.
-      if (text.startsWith('/')) await this.session.send(text);
+      // Команду runtime узнаёт только в самом начале.
+      if (COMMAND.test(text)) await this.session.send(text);
       else await this.sendWithNews(text);
     } catch (error) {
       if (error instanceof RuntimeUpdatingException)

@@ -10,6 +10,8 @@ export type Chats = ChatAgents & {
   storage: AccountStorage;
   machines: Record<string, MachineChats>;
   send: (machineId: string, command: NewCommand) => void;
+  /** What was left unconfirmed when the page closed. */
+  sendHeld: (machineId: string, commandId: string) => void;
   dismissRejection: (machineId: string, commandId: string) => void;
   reconnect: (machineId: string) => void;
 };

@@ -64,6 +64,7 @@ export const EditAgentPage: React.FC = () => {
       defaultValues={defaultValues}
       machines={withUsableRuntimes(machines, agent.runtimeId)}
       onSubmit={save}
+      isExisting
     />
   );
 };

@@ -850,6 +850,34 @@ it('stops again after the message that was on its way has arrived', async () => 
   expect(daemon.runtime.session.isClosed).toBe(false);
 });
 
+it('does not go back to stopped work when a message on its way is sent again', async () => {
+  const chatId = await createChat();
+  act(ActionStatus.Running);
+  const { session } = daemon.runtime;
+  const sent = Promise.withResolvers<void>();
+  session.send = () => sent.promise;
+  session.stop = async () => sent.reject(new Error('cancelled'));
+  say(chatId, 'And the tests');
+  await wait();
+
+  stopRun(chatId);
+  await wait();
+  expect(runOf(chatId).status).toBe(RunStatus.Cancelled);
+
+  const message = itemsOf(chatId).at(-1)!;
+  client.send({
+    command: ChatCommand.ResendMessage,
+    data: {
+      messageId: message.id,
+      runId: message.runId,
+      delivery: MessageDelivery.Unknown,
+    },
+  });
+  await wait();
+  expect(daemon.runtime.session).not.toBe(session);
+  expect(daemon.runtime.session.sent).toEqual(['And the tests']);
+});
+
 it('closes the session of an agent that does not stop', async () => {
   const chatId = await createChat();
   stopRun(chatId);

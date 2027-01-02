@@ -40,6 +40,10 @@
       "model": "Runtime",
       "namespace": "machines"
     },
+    "session": {
+      "model": "Session",
+      "namespace": "identity"
+    },
     "unpaired_machine": {
       "model": "UnpairedMachine",
       "namespace": "machines"
@@ -137,12 +141,8 @@
                 "cardinality": "1:1",
                 "nullable": true,
                 "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "agentId"
-                  ]
+                  "localFields": ["id"],
+                  "targetFields": ["agentId"]
                 },
                 "to": {
                   "model": "AvatarImage",
@@ -153,12 +153,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "ownerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Account",
@@ -169,12 +165,8 @@
                 "cardinality": "N:1",
                 "nullable": true,
                 "on": {
-                  "localFields": [
-                    "runtimeId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["runtimeId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Runtime",
@@ -251,12 +243,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "agentId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["agentId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Agent",
@@ -308,12 +296,8 @@
               "confirmations": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "agentId"
-                  ]
+                  "localFields": ["id"],
+                  "targetFields": ["agentId"]
                 },
                 "to": {
                   "model": "DeletionConfirmation",
@@ -324,12 +308,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "ownerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Account",
@@ -375,12 +355,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "agentId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["agentId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "DeletedAgent",
@@ -391,12 +367,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "machineId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["machineId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Machine",
@@ -453,6 +425,16 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "sessionsValidFrom": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
               }
             },
             "relations": {},
@@ -469,10 +451,152 @@
                 },
                 "passwordHash": {
                   "column": "passwordHash"
+                },
+                "sessionsValidFrom": {
+                  "column": "sessionsValidFrom"
                 }
               },
               "namespaceId": "identity",
               "table": "account"
+            }
+          },
+          "Session": {
+            "fields": {
+              "accountId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "browser": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "endedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "isNewDevice": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "newDevicesSeenAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "seenAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "system": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "account": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["accountId"],
+                  "targetFields": ["id"]
+                },
+                "to": {
+                  "model": "Account",
+                  "namespace": "identity"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "accountId": {
+                  "column": "accountId"
+                },
+                "browser": {
+                  "column": "browser"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "endedAt": {
+                  "column": "endedAt"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isNewDevice": {
+                  "column": "isNewDevice"
+                },
+                "newDevicesSeenAt": {
+                  "column": "newDevicesSeenAt"
+                },
+                "seenAt": {
+                  "column": "seenAt"
+                },
+                "system": {
+                  "column": "system"
+                }
+              },
+              "namespaceId": "identity",
+              "table": "session"
             }
           }
         }
@@ -521,6 +645,13 @@
                     "precision": 3
                   }
                 }
+              },
+              "sessionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -528,15 +659,23 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "ownerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Account",
+                  "namespace": "identity"
+                }
+              },
+              "session": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["sessionId"],
+                  "targetFields": ["id"]
+                },
+                "to": {
+                  "model": "Session",
                   "namespace": "identity"
                 }
               }
@@ -557,6 +696,9 @@
                 },
                 "seenAt": {
                   "column": "seenAt"
+                },
+                "sessionId": {
+                  "column": "sessionId"
                 }
               },
               "namespaceId": "links",
@@ -647,12 +789,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "ownerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Account",
@@ -662,12 +800,8 @@
               "runtimes": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "machineId"
-                  ]
+                  "localFields": ["id"],
+                  "targetFields": ["machineId"]
                 },
                 "to": {
                   "model": "Runtime",
@@ -741,12 +875,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "ownerId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Account",
@@ -837,12 +967,8 @@
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
-                  "localFields": [
-                    "machineId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
+                  "localFields": ["machineId"],
+                  "targetFields": ["id"]
                 },
                 "to": {
                   "model": "Machine",
@@ -1014,16 +1140,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "ownerId"
-                    ],
+                    "columns": ["ownerId"],
                     "namespaceId": "agents",
                     "tableName": "agent"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "identity",
                     "tableName": "account"
                   }
@@ -1034,16 +1156,12 @@
                   },
                   "onDelete": "setNull",
                   "source": {
-                    "columns": [
-                      "runtimeId"
-                    ],
+                    "columns": ["runtimeId"],
                     "namespaceId": "agents",
                     "tableName": "agent"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "machines",
                     "tableName": "runtime"
                   }
@@ -1051,33 +1169,24 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "ownerId"
-                  ],
+                  "columns": ["ownerId"],
                   "name": "agent_ownerId_idx_e2d0c1ef",
                   "prefix": "agent_ownerId_idx",
                   "unique": false
                 },
                 {
-                  "columns": [
-                    "runtimeId"
-                  ],
+                  "columns": ["runtimeId"],
                   "name": "agent_runtimeId_idx_dd339145",
                   "prefix": "agent_runtimeId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": [
                 {
-                  "columns": [
-                    "ownerId",
-                    "nameKey"
-                  ]
+                  "columns": ["ownerId", "nameKey"]
                 }
               ]
             },
@@ -1102,22 +1211,16 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "unique": [
-                      "agentId"
-                    ]
+                    "unique": ["agentId"]
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "agentId"
-                    ],
+                    "columns": ["agentId"],
                     "namespaceId": "agents",
                     "tableName": "avatar_image"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "agents",
                     "tableName": "agent"
                   }
@@ -1125,15 +1228,11 @@
               ],
               "indexes": [],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": [
                 {
-                  "columns": [
-                    "agentId"
-                  ]
+                  "columns": ["agentId"]
                 }
               ]
             },
@@ -1166,16 +1265,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "ownerId"
-                    ],
+                    "columns": ["ownerId"],
                     "namespaceId": "agents",
                     "tableName": "deleted_agent"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "identity",
                     "tableName": "account"
                   }
@@ -1183,18 +1278,14 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "ownerId"
-                  ],
+                  "columns": ["ownerId"],
                   "name": "deleted_agent_ownerId_idx_e2d0c1ef",
                   "prefix": "deleted_agent_ownerId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": []
             },
@@ -1218,16 +1309,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "agentId"
-                    ],
+                    "columns": ["agentId"],
                     "namespaceId": "agents",
                     "tableName": "deletion_confirmation"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "agents",
                     "tableName": "deleted_agent"
                   }
@@ -1238,16 +1325,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "machineId"
-                    ],
+                    "columns": ["machineId"],
                     "namespaceId": "agents",
                     "tableName": "deletion_confirmation"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "machines",
                     "tableName": "machine"
                   }
@@ -1255,27 +1338,20 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "agentId"
-                  ],
+                  "columns": ["agentId"],
                   "name": "deletion_confirmation_agentId_idx_8d0ba4f0",
                   "prefix": "deletion_confirmation_agentId_idx",
                   "unique": false
                 },
                 {
-                  "columns": [
-                    "machineId"
-                  ],
+                  "columns": ["machineId"],
                   "name": "deletion_confirmation_machineId_idx_285fc70b",
                   "prefix": "deletion_confirmation_machineId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "agentId",
-                  "machineId"
-                ]
+                "columns": ["agentId", "machineId"]
               },
               "uniques": []
             }
@@ -1315,22 +1391,131 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "sessionsValidFrom": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [],
               "indexes": [],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": [
                 {
-                  "columns": [
-                    "email"
-                  ]
+                  "columns": ["email"]
                 }
               ]
+            },
+            "session": {
+              "columns": {
+                "accountId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "browser": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "endedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "isNewDevice": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": false
+                },
+                "newDevicesSeenAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "seenAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "system": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "session_accountId_idx_cbfb3085"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": ["accountId"],
+                    "namespaceId": "identity",
+                    "tableName": "session"
+                  },
+                  "target": {
+                    "columns": ["id"],
+                    "namespaceId": "identity",
+                    "tableName": "account"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": ["accountId"],
+                  "name": "session_accountId_idx_cbfb3085",
+                  "prefix": "session_accountId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": ["expiresAt"],
+                  "name": "session_expiresAt_idx_6b6b8c10",
+                  "prefix": "session_expiresAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": ["id"]
+              },
+              "uniques": []
             }
           }
         },
@@ -1372,6 +1557,11 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "sessionId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -1381,35 +1571,49 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "ownerId"
-                    ],
+                    "columns": ["ownerId"],
                     "namespaceId": "links",
                     "tableName": "device"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "identity",
                     "tableName": "account"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "device_sessionId_idx_29f415d4"
+                  },
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": ["sessionId"],
+                    "namespaceId": "links",
+                    "tableName": "device"
+                  },
+                  "target": {
+                    "columns": ["id"],
+                    "namespaceId": "identity",
+                    "tableName": "session"
                   }
                 }
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "ownerId"
-                  ],
+                  "columns": ["ownerId"],
                   "name": "device_ownerId_idx_e2d0c1ef",
                   "prefix": "device_ownerId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": ["sessionId"],
+                  "name": "device_sessionId_idx_29f415d4",
+                  "prefix": "device_sessionId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": []
             }
@@ -1489,16 +1693,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "ownerId"
-                    ],
+                    "columns": ["ownerId"],
                     "namespaceId": "machines",
                     "tableName": "machine"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "identity",
                     "tableName": "account"
                   }
@@ -1506,18 +1706,14 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "ownerId"
-                  ],
+                  "columns": ["ownerId"],
                   "name": "machine_ownerId_idx_e2d0c1ef",
                   "prefix": "machine_ownerId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": []
             },
@@ -1549,16 +1745,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "ownerId"
-                    ],
+                    "columns": ["ownerId"],
                     "namespaceId": "machines",
                     "tableName": "pairing_code"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "identity",
                     "tableName": "account"
                   }
@@ -1566,18 +1758,14 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "ownerId"
-                  ],
+                  "columns": ["ownerId"],
                   "name": "pairing_code_ownerId_idx_e2d0c1ef",
                   "prefix": "pairing_code_ownerId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "value"
-                ]
+                "columns": ["value"]
               },
               "uniques": []
             },
@@ -1634,16 +1822,12 @@
                   },
                   "onDelete": "cascade",
                   "source": {
-                    "columns": [
-                      "machineId"
-                    ],
+                    "columns": ["machineId"],
                     "namespaceId": "machines",
                     "tableName": "runtime"
                   },
                   "target": {
-                    "columns": [
-                      "id"
-                    ],
+                    "columns": ["id"],
                     "namespaceId": "machines",
                     "tableName": "machine"
                   }
@@ -1651,25 +1835,18 @@
               ],
               "indexes": [
                 {
-                  "columns": [
-                    "machineId"
-                  ],
+                  "columns": ["machineId"],
                   "name": "runtime_machineId_idx_285fc70b",
                   "prefix": "runtime_machineId_idx",
                   "unique": false
                 }
               ],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": [
                 {
-                  "columns": [
-                    "machineId",
-                    "kind"
-                  ]
+                  "columns": ["machineId", "kind"]
                 }
               ]
             },
@@ -1701,9 +1878,7 @@
               "foreignKeys": [],
               "indexes": [],
               "primaryKey": {
-                "columns": [
-                  "id"
-                ]
+                "columns": ["id"]
               },
               "uniques": []
             }
@@ -1720,7 +1895,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f9de8f32baeaaf37084be77b9ad63f05e5106af2afb9fbacaae2dd33068f2242"
+    "storageHash": "bafa9ac72ee21957b3e4583a31e9a7dafda7d02a2368d038cb8f553428cca684"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

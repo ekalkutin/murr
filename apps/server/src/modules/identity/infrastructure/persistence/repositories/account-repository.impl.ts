@@ -25,6 +25,15 @@ export class AccountRepositoryImpl extends AccountRepository {
     });
   }
 
+  public override async endSessionsBefore(
+    id: AccountId,
+    time: Date,
+  ): Promise<void> {
+    await this.database.writer.orm.identity.Account.where({
+      id: id.value,
+    }).updateFirst({ sessionsValidFrom: time });
+  }
+
   public override async findById(id: AccountId): Promise<Account | null> {
     const row = await this.database.reader.orm.identity.Account.where({
       id: id.value,

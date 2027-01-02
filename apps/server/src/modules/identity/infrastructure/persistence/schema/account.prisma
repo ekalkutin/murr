@@ -6,6 +6,7 @@ namespace identity {
     email        String   @unique
     passwordHash String
     createdAt    DateTime @default(now())
+    sessionsValidFrom DateTime?
 
     @@map("account")
   }

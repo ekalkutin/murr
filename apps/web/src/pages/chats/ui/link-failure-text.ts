@@ -46,10 +46,13 @@ export const useLinkFailureText = (
     problem in TITLES
       ? TITLES[problem as keyof typeof TITLES]
       : 'linkFailedTitle';
-  const text =
-    problem === LinkProblem.NoDirectPath
-      ? NO_PATH_TEXTS[failure.reason]
-      : TEXTS[problem];
+  const text = (): string => {
+    if (problem === LinkProblem.NoDirectPath)
+      return t(NO_PATH_TEXTS[failure.reason]);
+    if (problem !== LinkProblem.MachineUdpPortBusy) return t(TEXTS[problem]);
+    const { machineUdpPort: port } = failure;
+    return t('machineUdpPortBusy', { port, freePort: port + 1 });
+  };
 
-  return { title: t(title, { machine }), text: t(text) };
+  return { title: t(title, { machine }), text: text() };
 };

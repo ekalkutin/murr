@@ -7,7 +7,7 @@ import { Button } from '@murr/ui/primitives/button';
 import { useMessages } from '../../../shared/i18n';
 
 import { useLinkFailureText } from './link-failure-text';
-import { OpenPortHelp } from './open-port-help';
+import { NoPathHelp } from './no-path-help';
 
 type Props = {
   machineName: string;
@@ -27,7 +27,7 @@ export const OfflineRow: React.FC<Props> = (props) => {
       <p className='min-w-0 flex-1'>
         {title}
         <span className='block text-[13px]/4.5'>
-          {text} <OpenPortHelp failure={failure} />
+          {text} <NoPathHelp failure={failure} />
         </span>
       </p>
       <Button variant='ghost' size='sm' onClick={onRetry}>

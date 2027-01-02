@@ -782,6 +782,11 @@ export class ChatSession {
   }
 
   private fail(error: unknown): void {
+    // Ошибку вызвала остановка, а run с ошибкой агенту предложили бы продолжить.
+    if (this.stopsAfterPassing) {
+      this.logger.warn(`The agent was stopped: ${reasonOf(error)}`);
+      return this.end({ status: RunStatus.Cancelled });
+    }
     if (error instanceof PermissionsTightened) {
       this.logger.warn(error.message);
       return this.end({
