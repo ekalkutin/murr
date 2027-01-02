@@ -86,9 +86,9 @@ const createKey = () =>
 const authorize = (publicKey: string, session = cookie) =>
   request('POST', LinksApi.AuthorizeDevice, { publicKey }, session);
 
-const authorizeNew = async () => {
+const authorizeNew = async (session = cookie) => {
   const publicKey = createKey();
-  const response = await authorize(publicKey);
+  const response = await authorize(publicKey, session);
   const { deviceId } = authorizedDeviceSchema.parse(await response.json());
   return { publicKey, deviceId };
 };
@@ -349,6 +349,35 @@ describe('opening a link', () => {
     expect((await open(machine.machineId, offer, '')).status).toBe(401);
     await revoke(deviceId);
     const response = await open(machine.machineId, offer);
+
+    expect(await errorCodeOf(response)).toBe(LinksErrorCode.DeviceNotFound);
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("does not let an own device to another account's machine", async () => {
+    const machine = await pair();
+    const answer = vi.fn<() => LinkAnswerDto>(() => accepted);
+    (await connect(machine)).answerWith(answer);
+    const stranger = await signUp();
+    const { deviceId } = await authorizeNew(stranger);
+
+    const response = await open(
+      machine.machineId,
+      createOffer(deviceId),
+      stranger,
+    );
+
+    expect(await errorCodeOf(response)).toBe(MachinesErrorCode.MachineNotFound);
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("does not let another account's device to an own machine", async () => {
+    const machine = await pair();
+    const answer = vi.fn<() => LinkAnswerDto>(() => accepted);
+    (await connect(machine)).answerWith(answer);
+    const { deviceId } = await authorizeNew(await signUp());
+
+    const response = await open(machine.machineId, createOffer(deviceId));
 
     expect(await errorCodeOf(response)).toBe(LinksErrorCode.DeviceNotFound);
     expect(answer).not.toHaveBeenCalled();
