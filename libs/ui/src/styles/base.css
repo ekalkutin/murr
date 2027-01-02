@@ -5,6 +5,11 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: R, collapse the scene on short phones */
 /* Hallmark · waive 80 · Murr's existing night scene · The cat closes its eyes when the password field gains focus. */
 @layer base {
+  :where(button, label, nav a, [role='button'], [role='switch']) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   button {
     letter-spacing: normal;
   }
