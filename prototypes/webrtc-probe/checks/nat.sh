@@ -72,5 +72,17 @@ nat home
 # An exit node often accepts strangers' packets and then has nobody to give them to.
 nat vpn '' accept
 if [[ $carrier == symmetric ]]; then nat mobile fully-random; else nat mobile; fi
+# An open carrier lets anyone in through a port that the phone has used.
+if [[ $carrier == open ]]; then
+  on mobile "$nft" -f - <<'RULES'
+table ip probe {
+  chain prerouting {
+    type nat hook prerouting priority -100
+    iifname "wan" meta l4proto udp dnat to 10.77.0.2
+  }
+}
+RULES
+  on mobile "$nft" insert rule ip probe forward ct status dnat accept
+fi
 
 exec "$@"

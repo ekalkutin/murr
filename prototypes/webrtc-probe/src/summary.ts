@@ -121,7 +121,7 @@ const judgeMobile = ({ machine, page }: AttemptResult): Verdict => {
     return {
       kind: 'good',
       title: 'Прямая связь есть',
-      text: `Для этой мобильной сети и этой машины TURN не нужен.${setup}`,
+      text: `В этой попытке прямая связь открылась без TURN. Это относится только к этому оператору и этой машине.${setup}`,
     };
   }
 
@@ -183,6 +183,12 @@ export const judge = (result: AttemptResult): Verdict => {
   };
 };
 
+/** From the code when the channel did not wait for the button. */
+const connectMs = ({ machine, page }: AttemptResult) =>
+  page?.openedAt && machine?.codeEnteredAt
+    ? Math.max(0, page.openedAt - machine.codeEnteredAt)
+    : page?.connectMs;
+
 const joinLines = (lines: unknown[]) => lines.filter(Boolean).join('\n');
 
 /** What the owner needs to read. */
@@ -190,6 +196,7 @@ export const outcome = (result: AttemptResult) => {
   const { mode, isHinted, machine, page } = result;
   const { roundTripMs, downloadMbps, uploadMbps } = page ?? {};
   const external = externalAddresses(page?.localCandidates ?? []);
+  const connectedMs = connectMs(result);
   return joinLines([
     `Проверка: ${MODE_NAMES[mode]}${isHinted ? ', вторая попытка с подсказкой адреса' : ''}`,
     judge(result).text,
@@ -201,7 +208,8 @@ export const outcome = (result: AttemptResult) => {
     page?.isConnected &&
       machine?.path &&
       `Путь: ${machine.path === 'relay' ? '' : 'напрямую, '}${PATH_NAMES[machine.path]}`,
-    page?.connectMs !== undefined && `Подключение: ${page.connectMs} мс`,
+    connectedMs !== undefined &&
+      `Подключение: ${connectedMs} мс${page?.openedAt ? ' от ввода кода' : ''}`,
     roundTripMs &&
       `Туда и обратно: ${roundTripMs.median} мс, худшее ${roundTripMs.worst} мс`,
     downloadMbps !== undefined &&
@@ -212,6 +220,8 @@ export const outcome = (result: AttemptResult) => {
 const found = (isFound: boolean) => (isFound ? 'найден' : 'не найден');
 
 const pressDelay = ({ machine, page }: AttemptResult) => {
+  if (page?.openedAt)
+    return 'Канал открылся до кнопки: оператор пропустил пакет машины первым';
   if (!machine?.codeEnteredAt || !page?.pressedAt) return;
   const seconds = Math.round((page.pressedAt - machine.codeEnteredAt) / 1000);
   return seconds < 0

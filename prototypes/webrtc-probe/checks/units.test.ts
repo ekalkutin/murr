@@ -9,7 +9,7 @@ import {
   type MachineReport,
   type PageReport,
 } from '../src/shared.ts';
-import { judge } from '../src/summary.ts';
+import { judge, summarize } from '../src/summary.ts';
 
 const page: PageReport = {
   isConnected: false,
@@ -87,6 +87,18 @@ test('an invalid mobile check says nothing about TURN', () => {
   ];
   for (const result of invalid)
     assert.equal(judge(result).kind, 'invalid', JSON.stringify(result));
+});
+
+test('a channel that opened by itself counts from the code', () => {
+  const early = summarize(
+    mobile({
+      page: { ...connected, pressedAt: undefined, openedAt: 1300 },
+      machine: { path: 'internet' },
+    }),
+  );
+  assert.match(early, /Подключение: 300 мс от ввода кода/);
+  assert.match(early, /Канал открылся до кнопки/);
+  assert.doesNotMatch(early, /Кнопку нажали/);
 });
 
 test('a code returns the address and rejects typos', () => {

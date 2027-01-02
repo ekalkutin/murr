@@ -427,12 +427,13 @@ const deliverOverChannel = (channel: RTCDataChannel, report: PageReport) =>
 
 /**
  * Measures and keeps the result, whatever the outcome.
- * `connect` returns the moment from which the connection time counts.
+ * `connect` returns the moment from which the connection time counts,
+ * or nothing when only the machine knows it.
  * `interrupted` rejects when the attempt stops being valid.
  */
 const run = async (
   link: Link,
-  connect: (report: PageReport) => Promise<number>,
+  connect: (report: PageReport) => Promise<number | undefined>,
   interrupted = new Promise<never>(() => undefined),
 ) => {
   const { peer, offer } = link;
@@ -447,7 +448,8 @@ const run = async (
     const startedAt = await connect(report);
     channel = await Promise.race([waitForChannel(link), interrupted]);
     report.isConnected = true;
-    report.connectMs = Math.round(performance.now() - startedAt);
+    if (startedAt !== undefined)
+      report.connectMs = Math.round(performance.now() - startedAt);
     report.selectedPair = await selectedPair(peer);
     showProgress('Канал открыт. Измеряю задержку и скорость…');
     Object.assign(report, await measure(channel));
@@ -615,10 +617,20 @@ const probeFromMobile = async (
       showProgress();
       show('steps');
       show('code-step');
-      await Promise.race([click('entered'), link.channel, interrupted]);
+      const openedAt = await Promise.race([
+        click('entered'),
+        link.channel.then(() => Date.now() + link.clockShift),
+        interrupted,
+      ]);
       show('steps', false);
       show('code-step', false);
       showProgress('Соединяюсь, это до минуты. Не гасите экран…');
+      // The machine's packets got through before the phone had sent anything.
+      if (openedAt !== undefined) {
+        report.openedAt = openedAt;
+        await addMachineCandidates(link);
+        return;
+      }
       report.pressedAt = Date.now() + link.clockShift;
       void checkNetwork();
       const startedAt = performance.now();

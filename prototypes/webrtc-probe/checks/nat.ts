@@ -175,7 +175,7 @@ const failAfterRouteChange = async (stage: Stage, code: string) => {
 };
 
 type Scenario = {
-  carrier?: 'symmetric';
+  carrier?: 'symmetric' | 'open';
   isVpnOn?: boolean;
   play: (stage: Stage) => Promise<void>;
 };
@@ -195,11 +195,29 @@ const scenarios: Record<string, Scenario> = {
       await expectText(
         stage.phone,
         'Прямая связь есть',
-        'TURN не нужен',
+        'прямая связь открылась без TURN',
+        'Кнопку нажали через',
         'напрямую, через интернет',
         'Скорость',
       );
       await stage.shoot(stage.phone, 'mobile-direct');
+    },
+  },
+
+  'канал открылся до кнопки': {
+    carrier: 'open',
+    play: async (stage) => {
+      await enterCode(stage, await leaveWifi(stage));
+      await expectText(
+        stage.phone,
+        'Прямая связь есть',
+        'от ввода кода',
+        'Канал открылся до кнопки',
+      );
+      const content = await stage.phone.textContent('#results');
+      if (content!.includes('Кнопку нажали'))
+        throw new Error(`Нажатие, которого не было:\n${content}`);
+      await stage.shoot(stage.phone, 'mobile-opened-early');
     },
   },
 

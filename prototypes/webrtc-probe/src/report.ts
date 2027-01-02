@@ -47,6 +47,7 @@ export const parseReport = (value: unknown): PageReport => {
     stunErrors: list(report.stunErrors),
     browser: text(report.browser) ?? '',
     pressedAt: number(report.pressedAt),
+    openedAt: number(report.openedAt),
     endedAt: number(report.endedAt),
   };
 };

@@ -41,6 +41,8 @@ export type PageReport = {
   browser: string;
   /** Moments of the mobile check, in milliseconds of the machine's clock. */
   pressedAt?: number;
+  /** Set instead of `pressedAt` when the channel opened before the button was pressed. */
+  openedAt?: number;
   endedAt?: number;
 };
 
