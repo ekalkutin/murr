@@ -5,8 +5,9 @@ import {
   type RuntimeDto,
 } from '@murr/contracts/server/machines';
 
-import { RUNTIME_NAMES, RuntimeLogo } from '../../../entities/machine';
+import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { RuntimeLogo } from '../../../shared/ui';
 import { runtimeState } from '../lib/runtime-state';
 
 type Props = {

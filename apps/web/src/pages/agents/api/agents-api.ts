@@ -3,14 +3,21 @@ import { z } from 'zod';
 import {
   AgentsApi,
   agentSchema,
+  AgentsErrorCode,
   type AgentDto,
   type CreateAgentDto,
   type UpdateAgentDto,
 } from '@murr/contracts/server/agents';
 
-import { baseApi } from '../../../shared/api';
+import { apiErrorOf, baseApi, MACHINES_TAG } from '../../../shared/api';
 
 const AGENTS_TAG = 'Agents';
+
+/** A missing runtime means that the known machines are out of date. */
+const tagsAfterSave = (_agent: unknown, error: unknown) =>
+  apiErrorOf(error)?.code === AgentsErrorCode.RuntimeNotFound
+    ? ([AGENTS_TAG, MACHINES_TAG] as const)
+    : ([AGENTS_TAG] as const);
 
 const agentsApi = baseApi
   .enhanceEndpoints({ addTagTypes: [AGENTS_TAG] })
@@ -24,7 +31,7 @@ const agentsApi = baseApi
       createAgent: build.mutation<AgentDto, CreateAgentDto>({
         query: (body) => ({ url: AgentsApi.Create, method: 'POST', body }),
         responseSchema: agentSchema,
-        invalidatesTags: [AGENTS_TAG],
+        invalidatesTags: tagsAfterSave,
       }),
       updateAgent: build.mutation<AgentDto, { id: string } & UpdateAgentDto>({
         query: ({ id, ...body }) => ({
@@ -33,7 +40,7 @@ const agentsApi = baseApi
           body,
         }),
         responseSchema: agentSchema,
-        invalidatesTags: [AGENTS_TAG],
+        invalidatesTags: tagsAfterSave,
       }),
       deleteAgent: build.mutation<unknown, string>({
         query: (agentId) => ({

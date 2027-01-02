@@ -380,9 +380,8 @@ export namespace Models {
     machineId: FieldOutputTypes['machines']['Runtime']['machineId'];
     status: FieldOutputTypes['machines']['Runtime']['status'];
     version: FieldOutputTypes['machines']['Runtime']['version'];
-    agents: agents_Agent[];
     machine: machines_Machine;
-    readonly [RelationKeys]?: 'agents' | 'machine';
+    readonly [RelationKeys]?: 'machine';
   };
 }
 
@@ -1172,17 +1171,6 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly agents: {
-                readonly to: {
-                  readonly namespace: 'agents' & NamespaceId;
-                  readonly model: 'Agent';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['runtimeId'];
-                };
-              };
               readonly machine: {
                 readonly to: {
                   readonly namespace: 'machines' & NamespaceId;

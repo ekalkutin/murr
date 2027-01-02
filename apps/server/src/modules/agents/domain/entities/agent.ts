@@ -1,23 +1,26 @@
 import {
-  agentAvatarSchema,
-  AvatarKind,
-  type AgentAvatarDto,
-} from '@murr/contracts/server/agents';
-
-import {
   AccountId,
   Aggregate,
   RuntimeId,
 } from '../../../../shared/kernel/index.js';
-import { AgentId, AgentName } from '../value-objects/index.js';
+import {
+  AgentId,
+  AgentName,
+  ImageAvatar,
+  restoreAvatar,
+  type AgentAvatar,
+  type AvatarImageId,
+  type GeneratedAvatar,
+} from '../value-objects/index.js';
+
+import { AvatarImage } from './avatar-image.js';
 
 type CreateProps = Readonly<{
-  id: AgentId;
   ownerId: AccountId;
   name: AgentName;
   description: string;
   instructions: string;
-  avatar: AgentAvatarDto;
+  avatar: GeneratedAvatar | AvatarImage;
   runtimeId: RuntimeId;
 }>;
 
@@ -25,7 +28,7 @@ type UpdateProps = Readonly<{
   name: AgentName;
   description: string;
   instructions: string;
-  avatar: AgentAvatarDto;
+  avatar: AgentAvatar | AvatarImage;
   runtimeId: RuntimeId | null;
 }>;
 
@@ -40,22 +43,29 @@ type ReconstituteProps = Readonly<{
 }>;
 
 export class Agent extends Aggregate<AgentId> {
+  readonly avatar: AgentAvatar;
+  /** Только что загруженная картинка. Сохранённую вместе с агентом не читаем. */
+  readonly newAvatarImage: AvatarImage | null;
+
   private constructor(
     id: AgentId,
     readonly ownerId: AccountId,
     readonly name: AgentName,
     readonly description: string,
     readonly instructions: string,
-    readonly avatar: AgentAvatarDto,
+    avatar: AgentAvatar | AvatarImage,
     /** `null`, когда машину с этим runtime отвязали. */
     readonly runtimeId: RuntimeId | null,
   ) {
     super(id);
+    const isNewImage = avatar instanceof AvatarImage;
+    this.avatar = isNewImage ? new ImageAvatar(avatar.id) : avatar;
+    this.newAvatarImage = isNewImage ? avatar : null;
   }
 
   public static create(props: CreateProps): Agent {
     return new Agent(
-      props.id,
+      new AgentId(),
       props.ownerId,
       props.name,
       props.description,
@@ -72,7 +82,7 @@ export class Agent extends Aggregate<AgentId> {
       new AgentName(props.name),
       props.description,
       props.instructions,
-      agentAvatarSchema.parse(props.avatar),
+      restoreAvatar(props.avatar),
       props.runtimeId ? new RuntimeId(props.runtimeId) : null,
     );
   }
@@ -89,9 +99,9 @@ export class Agent extends Aggregate<AgentId> {
     );
   }
 
-  public hasAvatarImage(imageId: string): boolean {
+  public hasAvatarImage(imageId: AvatarImageId): boolean {
     return (
-      this.avatar.kind === AvatarKind.Image && this.avatar.imageId === imageId
+      this.avatar instanceof ImageAvatar && this.avatar.imageId.equals(imageId)
     );
   }
 

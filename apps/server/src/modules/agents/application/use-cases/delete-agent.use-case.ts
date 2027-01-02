@@ -13,9 +13,12 @@ export class DeleteAgentUseCase {
   ) {}
 
   public async execute(accountId: AccountId, id: AgentId): Promise<void> {
-    const agent = await this.agents.findById(id);
-    if (!agent?.isOwnedBy(accountId)) throw new AgentNotFound();
+    await this.unitOfWork.run(async () => {
+      await this.agents.lockByOwner(accountId);
+      const agent = await this.agents.findById(id);
+      if (!agent?.isOwnedBy(accountId)) throw new AgentNotFound();
 
-    await this.unitOfWork.run(() => this.agents.delete(id));
+      await this.agents.delete(id);
+    });
   }
 }

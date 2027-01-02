@@ -24,7 +24,7 @@ export class ReportMachineRuntimesUseCase {
       for (const report of reports) {
         const runtime = known.find(({ kind }) => kind === report.kind);
         await this.runtimes.save(
-          runtime?.update(report) ?? Runtime.create({ machineId, report }),
+          runtime?.update(report) ?? Runtime.create({ machineId, ...report }),
         );
       }
     });

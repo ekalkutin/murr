@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { createAgentSchema } from '@murr/contracts/server/agents';
 import type { MachineDto } from '@murr/contracts/server/machines';
 
-import { useGetMachinesQuery } from '../../../entities/machine';
+import { useGetMachinesQuery } from '../../../shared/api';
 import { useMessages } from '../../../shared/i18n';
 import { PendingPage } from '../../../shared/ui';
 import { useCreateAgentMutation } from '../api/agents-api';

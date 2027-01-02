@@ -9,7 +9,7 @@ export const AvatarKind = {
 export type AvatarKind = (typeof AvatarKind)[keyof typeof AvatarKind];
 
 // Ids come from bloub, which draws the avatar.
-const shapes = [
+export const avatarShapeSchema = z.enum([
   'cercle',
   'galet',
   'squircle',
@@ -18,8 +18,10 @@ const shapes = [
   'hexagone',
   'nuage',
   'goutte',
-] as const;
-const expressions = [
+]);
+export type AvatarShape = z.infer<typeof avatarShapeSchema>;
+
+export const avatarExpressionSchema = z.enum([
   'neutre',
   'attentif',
   'surpris',
@@ -36,8 +38,10 @@ const expressions = [
   'timide',
   'blase',
   'somnolent',
-] as const;
-const colors = [
+]);
+export type AvatarExpression = z.infer<typeof avatarExpressionSchema>;
+
+export const avatarColorSchema = z.enum([
   'rouge',
   'orange',
   'ambre',
@@ -48,13 +52,14 @@ const colors = [
   'rose',
   'brun',
   'gris',
-] as const;
+]);
+export type AvatarColor = z.infer<typeof avatarColorSchema>;
 
 export const generatedAvatarSchema = z.object({
   kind: z.literal(AvatarKind.Generated),
-  shape: z.enum(shapes),
-  expression: z.enum(expressions),
-  color: z.enum(colors),
+  shape: avatarShapeSchema,
+  expression: avatarExpressionSchema,
+  color: avatarColorSchema,
 });
 export type GeneratedAvatarDto = z.infer<typeof generatedAvatarSchema>;
 

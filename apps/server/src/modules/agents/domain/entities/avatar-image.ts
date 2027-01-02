@@ -1,15 +1,8 @@
-import { Aggregate } from '../../../../shared/kernel/index.js';
 import { AvatarImageInvalid } from '../exceptions/index.js';
-import { AgentId, AvatarImageId } from '../value-objects/index.js';
-
-type CreateProps = Readonly<{
-  agentId: AgentId;
-  bytes: Uint8Array;
-}>;
+import { AvatarImageId } from '../value-objects/index.js';
 
 type ReconstituteProps = Readonly<{
   id: string;
-  agentId: string;
   bytes: Uint8Array;
 }>;
 
@@ -28,29 +21,21 @@ const mimeTypeOf = (bytes: Uint8Array): string => {
   throw new AvatarImageInvalid();
 };
 
-export class AvatarImage extends Aggregate<AvatarImageId> {
+/** Часть агента: сохраняется и удаляется вместе с ним. */
+export class AvatarImage {
   private constructor(
-    id: AvatarImageId,
-    readonly agentId: AgentId,
+    readonly id: AvatarImageId,
     readonly bytes: Uint8Array,
     readonly mimeType: string,
-  ) {
-    super(id);
-  }
+  ) {}
 
-  public static create({ agentId, bytes }: CreateProps): AvatarImage {
-    return new AvatarImage(
-      new AvatarImageId(),
-      agentId,
-      bytes,
-      mimeTypeOf(bytes),
-    );
+  public static create(bytes: Uint8Array): AvatarImage {
+    return new AvatarImage(new AvatarImageId(), bytes, mimeTypeOf(bytes));
   }
 
   public static reconstitute(props: ReconstituteProps): AvatarImage {
     return new AvatarImage(
       new AvatarImageId(props.id),
-      new AgentId(props.agentId),
       props.bytes,
       mimeTypeOf(props.bytes),
     );

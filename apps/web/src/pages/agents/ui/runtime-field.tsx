@@ -18,10 +18,10 @@ import {
   SelectValue,
 } from '@murr/ui/primitives/select';
 
-import { RUNTIME_NAMES, RuntimeLogo } from '../../../entities/machine';
-import { Routes } from '../../../shared/config';
+import { Routes, RUNTIME_NAMES } from '../../../shared/config';
 import { useErrorText, type FormError } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
+import { RuntimeLogo } from '../../../shared/ui';
 import { findRuntime } from '../model/usable-runtimes';
 
 type Props = {

@@ -12,8 +12,9 @@ import {
   ItemTitle,
 } from '@murr/ui/primitives/item';
 
-import { RUNTIME_NAMES, RuntimeLogo } from '../../../entities/machine';
+import { RUNTIME_NAMES } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
+import { RuntimeLogo } from '../../../shared/ui';
 import { findRuntime } from '../model/usable-runtimes';
 
 import { AgentAvatar } from './agent-avatar';

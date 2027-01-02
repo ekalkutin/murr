@@ -1,6 +1,6 @@
 import type React from 'react';
 
-import { useGetMachinesQuery } from '../../../entities/machine';
+import { useGetMachinesQuery } from '../../../shared/api';
 import { useMessages } from '../../../shared/i18n';
 import { PendingPage } from '../../../shared/ui';
 

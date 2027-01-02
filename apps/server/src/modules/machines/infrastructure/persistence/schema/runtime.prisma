@@ -8,7 +8,6 @@ namespace machines {
     status    String
     version   String?
     machine   Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
-    agents    agents.Agent[]
 
     @@unique([machineId, kind])
     @@map("runtime")

@@ -4,9 +4,9 @@ import {
   type CreatedPairingCodeDto,
 } from '@murr/contracts/server/machines';
 
-import { MACHINES_TAG, machinesApi } from '../../../entities/machine';
+import { baseApi, MACHINES_TAG } from '../../../shared/api';
 
-const pairingApi = machinesApi.injectEndpoints({
+const pairingApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     createPairingCode: build.mutation<CreatedPairingCodeDto, void>({
       query: () => ({

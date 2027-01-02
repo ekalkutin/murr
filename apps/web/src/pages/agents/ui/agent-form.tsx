@@ -81,9 +81,9 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
     resolver: zodResolver(schema),
     defaultValues,
   });
-  const [avatar, draftName, instructions] = useWatch({
+  const [avatar, draftName, description, instructions] = useWatch({
     control,
-    name: ['avatar', 'name', 'instructions'],
+    name: ['avatar', 'name', 'description', 'instructions'],
   });
   const name = draftName.trim();
 
@@ -243,7 +243,7 @@ export const AgentForm = <Agent extends UpdateAgentDto>(
           </form>
           {hasTemplates && (
             <AgentTemplates
-              draft={{ name: draftName, instructions }}
+              draft={{ avatar, name: draftName, description, instructions }}
               onSelect={(template) =>
                 reset(
                   { ...getValues(), ...template },

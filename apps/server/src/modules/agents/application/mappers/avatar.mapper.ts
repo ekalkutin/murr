@@ -5,16 +5,22 @@ import {
 } from '@murr/contracts/server/agents';
 
 import { AvatarImage } from '../../domain/entities/index.js';
-import type { AgentId } from '../../domain/value-objects/index.js';
+import {
+  GeneratedAvatar,
+  type AgentAvatar,
+} from '../../domain/value-objects/index.js';
 
-/** Картинка хранится отдельно, у агента остаётся ссылка на неё. */
-export const fromNewAvatar = (
-  agentId: AgentId,
-  avatar: NewAgentAvatarDto,
-): { avatar: AgentAvatarDto; image?: AvatarImage } => {
-  if (avatar.kind === AvatarKind.Generated) return { avatar };
+export const fromNewAvatarDto = (
+  dto: NewAgentAvatarDto,
+): GeneratedAvatar | AvatarImage =>
+  dto.kind === AvatarKind.Generated
+    ? new GeneratedAvatar(dto.shape, dto.expression, dto.color)
+    : AvatarImage.create(Buffer.from(dto.image, 'base64'));
 
-  const bytes = Buffer.from(avatar.image, 'base64');
-  const image = AvatarImage.create({ agentId, bytes });
-  return { avatar: { kind: avatar.kind, imageId: image.id.value }, image };
+export const toAvatarDto = (avatar: AgentAvatar): AgentAvatarDto => {
+  if (avatar.kind === AvatarKind.Image)
+    return { kind: avatar.kind, imageId: avatar.imageId.value };
+
+  const { kind, shape, expression, color } = avatar;
+  return { kind, shape, expression, color };
 };

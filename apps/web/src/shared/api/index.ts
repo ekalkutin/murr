@@ -1,2 +1,3 @@
 export { apiErrorOf, ErrorKind, errorKind, isUnauthorized } from './api-error';
-export { baseApi } from './base-api';
+export { baseApi, MACHINES_TAG } from './base-api';
+export { useGetMachinesQuery } from './machines-api';

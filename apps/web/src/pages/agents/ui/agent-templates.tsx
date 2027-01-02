@@ -1,6 +1,10 @@
 import type React from 'react';
 
-import type { CreateAgentDto } from '@murr/contracts/server/agents';
+import {
+  AvatarKind,
+  type CreateAgentDto,
+  type UpdateAgentDto,
+} from '@murr/contracts/server/agents';
 import { Button } from '@murr/ui/primitives/button';
 import {
   Carousel,
@@ -17,8 +21,8 @@ import { AgentAvatar } from './agent-avatar';
 type Template = Omit<CreateAgentDto, 'runtimeId'>;
 
 type Props = {
-  draft: Pick<CreateAgentDto, 'name' | 'instructions'>;
-  onSelect: (template: Template) => void;
+  draft: Omit<UpdateAgentDto, 'runtimeId'>;
+  onSelect: (changes: Partial<Template>) => void;
 };
 
 const TITLE_ID = 'agent-templates-title';
@@ -43,6 +47,29 @@ const EdgeFades: React.FC = () => {
 export const AgentTemplates: React.FC<Props> = (props) => {
   const { draft, onSelect } = props;
   const t = useMessages('agentForm');
+  const templates = AGENT_TEMPLATES.map(({ id, avatar }) => ({
+    id,
+    avatar,
+    name: t(`templateTexts.${id}.name`),
+    description: t(`templateTexts.${id}.description`),
+    instructions: t(`templateTexts.${id}.instructions`),
+  }));
+
+  /** Keeps what the user has typed or uploaded. */
+  const select = ({ avatar, ...texts }: Template) => {
+    const isReplaceable = (field: keyof typeof texts) =>
+      draft[field].trim() === '' ||
+      templates.some((template) => template[field] === draft[field]);
+
+    onSelect({
+      ...(draft.avatar.kind === AvatarKind.Generated && { avatar }),
+      ...(isReplaceable('name') && { name: texts.name }),
+      ...(isReplaceable('description') && { description: texts.description }),
+      ...(isReplaceable('instructions') && {
+        instructions: texts.instructions,
+      }),
+    });
+  };
 
   return (
     <section aria-labelledby={TITLE_ID} className='min-w-0 px-4 pb-4 md:px-6'>
@@ -58,26 +85,18 @@ export const AgentTemplates: React.FC<Props> = (props) => {
         className='cursor-grab active:cursor-grabbing'
       >
         <CarouselContent className='-ml-3'>
-          {AGENT_TEMPLATES.map(({ id, avatar }) => {
-            const template = {
-              avatar,
-              name: t(`templateTexts.${id}.name`),
-              description: t(`templateTexts.${id}.description`),
-              instructions: t(`templateTexts.${id}.instructions`),
-            };
-            const isSelected =
-              draft.name === template.name &&
-              draft.instructions === template.instructions;
+          {templates.map(({ id, ...template }) => {
+            const isSelected = draft.instructions === template.instructions;
 
             return (
               <CarouselItem key={id} className='basis-67 pl-3'>
                 <Button
                   variant='ghost'
                   aria-pressed={isSelected}
-                  onClick={() => onSelect(template)}
+                  onClick={() => select(template)}
                   className='h-28 w-full cursor-[inherit]! justify-start gap-4 rounded-control border-border p-4 text-start whitespace-normal hover:border-input hover:bg-accent aria-pressed:border-ring aria-pressed:bg-accent'
                 >
-                  <AgentAvatar avatar={avatar} className='size-10.5' />
+                  <AgentAvatar avatar={template.avatar} className='size-10.5' />
                   <span className='grid min-w-0 gap-1'>
                     <strong className='text-base/5.5 font-medium'>
                       {template.name}

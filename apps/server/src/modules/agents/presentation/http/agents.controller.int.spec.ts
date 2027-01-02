@@ -48,6 +48,9 @@ const generated = {
   color: 'bleu',
 } as const;
 
+/** С первой попытки гонка проявляется не всегда. */
+const CONCURRENT_ATTEMPTS = 20;
+
 let app: INestApplication;
 let url: string;
 let owner: Owner;
@@ -339,4 +342,45 @@ it('does not let another account change or delete an agent', async () => {
     });
   }
   expect(await listAgents(owner)).toContainEqual(agent);
+});
+
+it('creates only one of two agents with the same name', async () => {
+  const name = 'Twin';
+
+  const responses = await Promise.all([
+    create(owner, { name }),
+    create(owner, { name }),
+  ]);
+
+  expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+});
+
+it('does not bring back an agent deleted during an update', async () => {
+  for (let attempt = 0; attempt < CONCURRENT_ATTEMPTS; attempt++) {
+    const agent = await createAgent();
+
+    const [deleted] = await Promise.all([
+      request('DELETE', agentPath(agent.id), owner),
+      update(owner, agent, { description: 'Late' }),
+    ]);
+
+    expect(deleted.status).toBe(204);
+    expect((await listAgents(owner)).map(({ id }) => id)).not.toContain(
+      agent.id,
+    );
+  }
+});
+
+it('does not lose an avatar during concurrent updates', async () => {
+  for (let attempt = 0; attempt < CONCURRENT_ATTEMPTS; attempt++) {
+    const agent = await createAgent({ avatar: uploaded });
+
+    await Promise.all([
+      update(owner, agent, { avatar: uploaded }),
+      update(owner, agent, { description: 'Same face' }),
+    ]);
+
+    const saved = (await listAgents(owner)).find(({ id }) => id === agent.id)!;
+    expect(await imageStatus(saved)).toBe(200);
+  }
 });

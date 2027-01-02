@@ -1,16 +1,20 @@
-import {
-  reportedRuntimeSchema,
-  type ReportedRuntimeDto,
-  type RuntimeKind,
-  type RuntimeStatus,
-} from '@murr/contracts/server/machines';
+import { z } from 'zod';
+
+import { RuntimeKind, RuntimeStatus } from '@murr/contracts/server/machines';
 
 import { Aggregate, RuntimeId } from '../../../../shared/kernel/index.js';
 import { MachineId } from '../value-objects/index.js';
 
 type CreateProps = Readonly<{
   machineId: MachineId;
-  report: ReportedRuntimeDto;
+  kind: RuntimeKind;
+  status: RuntimeStatus;
+  version: string | null;
+}>;
+
+type UpdateProps = Readonly<{
+  status: RuntimeStatus;
+  version: string | null;
 }>;
 
 type ReconstituteProps = Readonly<{
@@ -33,26 +37,28 @@ export class Runtime extends Aggregate<RuntimeId> {
     super(id);
   }
 
-  public static create({ machineId, report }: CreateProps): Runtime {
-    const { kind, status, version } = report;
-
-    return new Runtime(new RuntimeId(), machineId, kind, status, version);
+  public static create(props: CreateProps): Runtime {
+    return new Runtime(
+      new RuntimeId(),
+      props.machineId,
+      props.kind,
+      props.status,
+      props.version,
+    );
   }
 
   public static reconstitute(props: ReconstituteProps): Runtime {
-    const { kind, status, version } = reportedRuntimeSchema.parse(props);
-
     return new Runtime(
       new RuntimeId(props.id),
       new MachineId(props.machineId),
-      kind,
-      status,
-      version,
+      z.enum(RuntimeKind).parse(props.kind),
+      z.enum(RuntimeStatus).parse(props.status),
+      props.version,
     );
   }
 
   /** Сохраняет `id`: на него ссылаются агенты. */
-  public update({ status, version }: ReportedRuntimeDto): Runtime {
+  public update({ status, version }: UpdateProps): Runtime {
     return new Runtime(this.id, this.machineId, this.kind, status, version);
   }
 }

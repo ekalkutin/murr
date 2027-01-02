@@ -548,21 +548,6 @@
               }
             },
             "relations": {
-              "agents": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "runtimeId"
-                  ]
-                },
-                "to": {
-                  "model": "Agent",
-                  "namespace": "agents"
-                }
-              },
               "machine": {
                 "cardinality": "N:1",
                 "nullable": false,

@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import type {
-  AgentAvatarDto,
-  AgentDto,
-  UpdateAgentDto,
-} from '@murr/contracts/server/agents';
+import type { AgentDto, UpdateAgentDto } from '@murr/contracts/server/agents';
 
 import {
   RuntimeId,
@@ -12,22 +8,25 @@ import {
   type AccountId,
 } from '../../../../shared/kernel/index.js';
 import { CheckRuntimeOwnerUseCase } from '../../../machines/index.js';
-import type { Agent } from '../../domain/entities/index.js';
-import { AgentName, type AgentId } from '../../domain/value-objects/index.js';
+import {
+  AgentName,
+  AvatarImageId,
+  ImageAvatar,
+  type AgentId,
+} from '../../domain/value-objects/index.js';
 import {
   AgentNameTaken,
   AgentNotFound,
   AvatarImageNotFound,
   RuntimeNotFound,
 } from '../exceptions/index.js';
-import { fromNewAvatar, toAgentDto } from '../mappers/index.js';
-import { AgentRepository, AvatarImageRepository } from '../ports/index.js';
+import { fromNewAvatarDto, toAgentDto } from '../mappers/index.js';
+import { AgentRepository } from '../ports/index.js';
 
 @Injectable()
 export class UpdateAgentUseCase {
   constructor(
     private readonly agents: AgentRepository,
-    private readonly avatarImages: AvatarImageRepository,
     private readonly checkRuntimeOwner: CheckRuntimeOwnerUseCase,
     private readonly unitOfWork: UnitOfWork,
   ) {}
@@ -40,10 +39,20 @@ export class UpdateAgentUseCase {
     const { description, instructions } = dto;
     const name = new AgentName(dto.name);
     const runtimeId = dto.runtimeId ? new RuntimeId(dto.runtimeId) : null;
+    const avatar =
+      'imageId' in dto.avatar
+        ? new ImageAvatar(new AvatarImageId(dto.avatar.imageId))
+        : fromNewAvatarDto(dto.avatar);
 
     return this.unitOfWork.run(async () => {
+      await this.agents.lockByOwner(accountId);
       const agent = await this.agents.findById(id);
       if (!agent?.isOwnedBy(accountId)) throw new AgentNotFound();
+      if (
+        avatar instanceof ImageAvatar &&
+        !agent.hasAvatarImage(avatar.imageId)
+      )
+        throw new AvatarImageNotFound();
       if (
         runtimeId &&
         !(await this.checkRuntimeOwner.execute(accountId, runtimeId))
@@ -53,7 +62,6 @@ export class UpdateAgentUseCase {
       const namesake = await this.agents.findByName(accountId, name);
       if (namesake && !namesake.id.equals(id)) throw new AgentNameTaken();
 
-      const avatar = await this.replaceAvatar(agent, dto.avatar);
       const updated = agent.update({
         name,
         description,
@@ -65,20 +73,5 @@ export class UpdateAgentUseCase {
 
       return toAgentDto(updated);
     });
-  }
-
-  private async replaceAvatar(
-    agent: Agent,
-    dto: UpdateAgentDto['avatar'],
-  ): Promise<AgentAvatarDto> {
-    if ('imageId' in dto) {
-      if (!agent.hasAvatarImage(dto.imageId)) throw new AvatarImageNotFound();
-      return dto;
-    }
-
-    const { avatar, image } = fromNewAvatar(agent.id, dto);
-    await this.avatarImages.deleteByAgent(agent.id);
-    if (image) await this.avatarImages.save(image);
-    return avatar;
   }
 }

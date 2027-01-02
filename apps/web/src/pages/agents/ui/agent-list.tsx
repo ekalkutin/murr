@@ -6,7 +6,7 @@ import type { AgentDto } from '@murr/contracts/server/agents';
 import { Notice } from '@murr/ui/components/notice';
 import { Item, ItemGroup } from '@murr/ui/primitives/item';
 
-import { useGetMachinesQuery } from '../../../entities/machine';
+import { useGetMachinesQuery } from '../../../shared/api';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 

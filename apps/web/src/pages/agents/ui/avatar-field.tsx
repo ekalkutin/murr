@@ -45,12 +45,13 @@ export const AvatarField: React.FC<Props> = (props) => {
   const [generated, setGenerated] = useState<GeneratedAvatarDto>(() =>
     isGenerated ? value : randomAvatar(),
   );
-  if (isGenerated && value !== generated) setGenerated(value);
-
-  const draw = (changes: Partial<GeneratedAvatarDto>) => {
+  if (isGenerated && value !== generated) {
+    setGenerated(value);
     setIsUnreadable(false);
+  }
+
+  const draw = (changes: Partial<GeneratedAvatarDto>) =>
     onChange({ ...generated, ...changes });
-  };
 
   const upload = async (file: File) => {
     try {
