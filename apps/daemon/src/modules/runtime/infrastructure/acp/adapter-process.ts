@@ -7,11 +7,7 @@ import {
 } from '@agentclientprotocol/sdk/experimental/v2';
 
 import { ProcessGroup } from '../../../../shared/process-group.js';
-import {
-  OUTPUT_SEARCH_LENGTH,
-  outputForLog,
-  redact,
-} from '../../../../shared/program-output.js';
+import { redact } from '../../../../shared/program-output.js';
 
 type Ending = Readonly<{
   hasEnded: boolean;
@@ -20,8 +16,6 @@ type Ending = Readonly<{
 }>;
 
 const STOP_TIMEOUT_MS = 5_000;
-/** С запасом: по нему outputForLog() узнаёт, что начало отрезано. */
-const OUTPUT_TAIL_LENGTH = 2 * OUTPUT_SEARCH_LENGTH;
 
 /**
  * Процесс ACP-адаптера. Он сам запускает CLI, поэтому работает в своей группе:
@@ -31,7 +25,6 @@ export class AdapterProcess {
   public readonly stream: Stream;
   private readonly group: ProcessGroup;
   private readonly exited: Promise<string>;
-  private errorOutput = '';
   private stopping?: Promise<Ending>;
 
   constructor(
@@ -46,20 +39,12 @@ export class AdapterProcess {
         signal ? `killed by ${signal}` : `exited with code ${code}`,
       (error: unknown) => `did not start, ${redact(String(error))}`,
     );
-    leader.stderr.on('data', (chunk: Buffer) => {
-      this.errorOutput = `${this.errorOutput}${chunk.toString()}`.slice(
-        -OUTPUT_TAIL_LENGTH,
-      );
-    });
+    // Не сохраняем, там бывают сообщения чата. Но если не читать, он остановится.
+    leader.stderr.resume();
     this.stream = ndJsonStream(
       Writable.toWeb(leader.stdin),
       Readable.toWeb(leader.stdout),
     );
-  }
-
-  /** Адаптер пишет сюда и обычный лог, поэтому это не причина сбоя. */
-  public lastOutput(): string {
-    return outputForLog(this.errorOutput);
   }
 
   /** Можно вызвать повторно. */

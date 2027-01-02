@@ -122,7 +122,6 @@ const open = async (options = {}) => {
   const session = await AcpSession.open(
     {
       stream: clientStream,
-      lastOutput: () => '[idle-compaction] skip',
       stop: stopAdapter,
     },
     PROFILE,
@@ -452,6 +451,36 @@ it.each([
   );
 });
 
+it.each(['request', 'action'])(
+  'shows the full path of the file to change, known from the %s',
+  async (source) => {
+    await open();
+    const locations = [{ path: '/project/src/a.ts' }, { path: '/etc/hosts' }];
+    await update({
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'call',
+      title: 'Edit files',
+      ...(source === 'action' && { locations }),
+    });
+    void runtime.request(methods.client.session.requestPermission, {
+      sessionId: SESSION_ID,
+      title: 'Make edits?',
+      options: OPTIONS,
+      subject: {
+        type: 'tool_call',
+        toolCall: {
+          toolCallId: 'call',
+          ...(source === 'request' && { locations }),
+        },
+      },
+    });
+
+    expect((await requestedApproval()).description).toBe(
+      'Edit files\n\n/project/src/a.ts\n/etc/hosts',
+    );
+  },
+);
+
 it('cancels an approval that offers nothing it knows', async () => {
   await open();
 
@@ -567,6 +596,17 @@ it('asks the runtime to stop', async () => {
   await vi.waitFor(() =>
     expect(cancelSession).toHaveBeenCalledWith({ sessionId: SESSION_ID }),
   );
+});
+
+it('writes how the adapter ended into the log, but not what it printed', async () => {
+  const warn = vi.spyOn(Logger.prototype, 'warn');
+  await open();
+  crashRuntime();
+
+  await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+  const logged = warn.mock.calls.flat().join();
+  expect(logged).toContain('exited with code 1');
+  expect(logged).not.toContain('Secret plan');
 });
 
 it('reports a crash, but not its own closing', async () => {
