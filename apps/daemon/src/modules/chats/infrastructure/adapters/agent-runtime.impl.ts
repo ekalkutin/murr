@@ -57,10 +57,8 @@ export class AgentRuntimeImpl extends AgentRuntime {
       permissionModes: this.agents.permissionModeOf(agentId),
       hasNewSettings: () => {
         const current = this.agents.find(agentId);
-        const { permissionMode } = agent;
-        return !isDeepStrictEqual(
-          current && { ...current, permissionMode },
-          agent,
+        return (
+          !current || !isDeepStrictEqual(toSettings(current), toSettings(agent))
         );
       },
     });
@@ -142,3 +140,11 @@ const describeFolders = (
     ...(missing.length ? [`Not found now: ${missing.join(', ')}`] : []),
     `</murr-folders>`,
   ].join('\n');
+
+/** Из-за остального, например описания, начинать сессию заново незачем. */
+const toSettings = ({
+  name,
+  instructions,
+  runtimeKind,
+  folders,
+}: MachineAgentDto) => ({ name, instructions, runtimeKind, folders });

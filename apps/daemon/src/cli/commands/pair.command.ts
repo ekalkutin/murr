@@ -30,16 +30,22 @@ export class PairCommand extends CommandRunner {
   ): Promise<void> {
     const { name = null, server = null, replace } = options;
 
-    const machine = await this.pairMachine.execute({
+    const { machine, isCodeAccepted } = await this.pairMachine.execute({
       code: this.parseCode(args),
       name,
       serverUrl: server,
       replace,
     });
 
-    process.stdout.write(
-      `Paired as "${machine.name}". Run "murr service install" to keep it online.\n`,
-    );
+    if (isCodeAccepted)
+      process.stdout.write(
+        `Paired as "${machine.name}" with ${machine.serverUrl}. Run "murr service install" to keep it online.\n`,
+      );
+    // Обычный вывод `pair` установщик не показывает.
+    else
+      process.stderr.write(
+        `Nothing new was paired: the code is wrong, expired or already used. This machine is still "${machine.name}" at ${machine.serverUrl}, its chats are kept. To use another server, add --server <url>. To move to another account, add --replace, the chats here will be deleted.\n`,
+      );
   }
 
   @Option({

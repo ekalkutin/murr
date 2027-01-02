@@ -51,6 +51,8 @@ pnpm --filter @murr/daemon daemon start
 
 В Linux `service install` вместо `start` включает автозапуск, `service uninstall` отключает. Журнал: `journalctl --user -u murr -f`, у автообновления — `journalctl --user -u murr-update`.
 
+Перед тем как скопировать `~/.murr` или вернуть его из копии, остановите Murr: `systemctl --user stop murr`. Копия поверх работающего Murr испортит базу чатов.
+
 ### Чаты без Web
 
 Пока Web к ним не подключён, с чатами работающего daemon можно говорить через файл сокета. Каждая строка — команда или событие из [@murr/contracts/daemon/chats](../libs/contracts/src/daemon/chats) в JSON:
@@ -96,9 +98,9 @@ pnpm db:generate && pnpm prisma migration plan --name <имя> && pnpm db:migrat
 
 Релиз публикует только daemon и Desktop. Образы сервера и Web собирают и выкладывают вручную, **до** мержа в `master`: новый daemon и новый Desktop со старым сервером не работают.
 
-На сервере всегда указывайте `-f docker-compose.yml`: иначе Compose подхватит и `docker-compose.override.yml`, если он там есть.
+На сервере всегда указывайте `-f docker-compose.yml`: иначе Compose подхватит и `docker-compose.override.yml`, если он там есть. На своём компьютере, наоборот, не указывайте: как собирать образы, написано только в `docker-compose.override.yml`.
 
-Перед первым таким релизом сохраните нынешние образы как 1.3.0: сейчас у них есть только тег `latest`, и новый его перезапишет.
+Образы собирают и отправляют из репозитория на своём компьютере, сначала выполните `docker login`. Перед первым таким релизом сохраните там же нынешние образы как 1.3.0: сейчас у них есть только тег `latest`, и новый его перезапишет.
 
 ```sh
 for image in server web; do
@@ -114,16 +116,17 @@ done
    docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_USER"' > murr.dump
    ```
 
-2. Соберите образы с номером будущей версии и отправьте их и под ним, и как `latest`. С `feat` вырастет второе число, только с `fix` и `perf` — третье. Без своего тега у версии откатиться будет не на что, а без `latest` сервер, где `MURR_TAG` не задан, останется на прежней.
+2. На своём компьютере соберите образы с номером будущей версии и отправьте их и под ним, и как `latest`. С `feat` вырастет второе число, только с `fix` и `perf` — третье. Без своего тега у версии откатиться будет не на что, а без `latest` сервер, где `MURR_TAG` не задан, останется на прежней.
 
    ```sh
    export MURR_TAG=1.4.0 VITE_APP_VERSION=1.4.0
-   docker compose -f docker-compose.yml build server web
-   docker compose -f docker-compose.yml push server web
+   docker compose build server web
+   docker compose push server web
    for image in server web; do
      docker tag ekalkutin/murr-$image:$MURR_TAG ekalkutin/murr-$image:latest
      docker push ekalkutin/murr-$image:latest
    done
+   unset MURR_TAG VITE_APP_VERSION
    ```
 
 3. Замените на сервере `docker-compose.yml` на нынешний: прежний не читает `MURR_TAG`. Запишите `MURR_TAG=1.4.0` в `.env` и обновите сервер вместе с миграцией, потом Web:
@@ -138,9 +141,10 @@ done
 
 ### Откат сервера
 
-Верните прежнюю версию в `MURR_TAG` и запустите сервер без миграций. Прежний образ не знает новых миграций, и контейнер `migrate` упал бы, а без него `server` не стартует.
+На сервере верните прежнюю версию в `MURR_TAG` в файле `.env` и запустите сервер без миграций. Прежний образ не знает новых миграций, и контейнер `migrate` упал бы, а без него `server` не стартует.
 
 ```sh
+unset MURR_TAG # иначе значение из терминала важнее, чем в .env
 docker compose -f docker-compose.yml up -d --no-deps server web
 ```
 
@@ -148,16 +152,26 @@ docker compose -f docker-compose.yml up -d --no-deps server web
 
 ### Восстановление базы из копии
 
-Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза.
+Всё, что появилось после копии, пропадёт. Сначала сохраните нынешнюю базу в другой файл, как в первом шаге релиза. Если начинаете заново после сбоя, сохранять её ещё раз не нужно: вы перезапишете хорошую копию.
+
+Отдельно сохраните, каких агентов удалили: машина, которая об удалении ещё не знает, иначе вернёт их на сервер. Если нынешняя база не читается, пропустите команды с `deleted.sql`.
 
 ```sh
 docker compose -f docker-compose.yml stop server
+docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --column-inserts --on-conflict-do-nothing -t agents.deleted_agent "$POSTGRES_USER"' >> deleted.sql
 docker compose -f docker-compose.yml exec -T postgres sh -c 'dropdb --force -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER" && createdb -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_USER"'
 docker compose -f docker-compose.yml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_USER" --exit-on-error' < murr.dump
+docker compose -f docker-compose.yml run --rm migrate
+echo 'delete from agents.agent where id in (select id from agents.deleted_agent);' >> deleted.sql
+docker compose -f docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_USER"' < deleted.sql
 docker compose -f docker-compose.yml up -d server
 ```
 
-Последняя команда заодно применит миграции, которых нет в копии. Если версия сервера прежняя, добавьте к ней `--no-deps`.
+Команды можно повторить с начала: `>>` сохраняет удаления, записанные до сбоя, а ошибка «no matching tables» ничего не портит. Ошибки про `deleted_agent_ownerId_fkey` не страшны: этих аккаунтов нет в копии. Если вы откатили сервер на прежнюю версию, пропустите `migrate` и добавьте к последней команде `--no-deps`.
+
+Агентов, которых нет в копии, вернут машины, когда подключатся, с прежними номерами и чатами. Своя картинка и агенты без машины не вернутся.
+
+Проверьте режим прав у агентов: вместе с копией могло вернуться разрешение работать без вопросов, которое вы уже отозвали.
 
 Машины, которых в копии нет, сервер не узнает. Чаты на них останутся. Чтобы вернуть такую машину вместе с чатами, создайте код на странице «Машины» и выполните на ней `murr pair <код>` без `--replace`. В новой базе с новым аккаунтом это не сработает: его чаты нельзя отличить от чужих.
 

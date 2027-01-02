@@ -88,6 +88,8 @@ it.each([
   ['behind a closed folder', () => join(home, 'closed', 'project')],
   ['behind a file', () => join(home, 'file', 'project')],
   ['in a loop of links', () => join(home, 'loop')],
+  ['behind a name that is too long', () => join(home, 'x'.repeat(300))],
+  ['on a computer with Windows', () => `C:\\${'Проект'.repeat(30)}`],
 ])('deletes a folder when a project is %s elsewhere', async (_, locate) => {
   const folder = await folders.provide(agentId);
   mkdirSync(join(home, 'closed', 'project'), { recursive: true });
@@ -100,6 +102,15 @@ it.each([
 
   expect(existsSync(folder)).toBe(false);
   chmodSync(join(home, 'closed'), 0o700);
+});
+
+it('leaves the folder alone when the deletion has been cancelled', async () => {
+  const folder = await folders.provide(agentId);
+
+  const deletion = folders.delete(agentId, AbortSignal.abort());
+
+  await expect(deletion).rejects.toThrow();
+  expect(existsSync(folder)).toBe(true);
 });
 
 it('neither deletes nor reports a folder when it cannot look inside', async () => {

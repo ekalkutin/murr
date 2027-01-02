@@ -6,6 +6,7 @@ import {
   DeleteAgentUseCase,
   GetAvatarImageUseCase,
   ListAgentsUseCase,
+  RestoreAgentsUseCase,
   SyncMachineAgentsUseCase,
   UpdateAgentUseCase,
 } from './use-cases/index.js';
@@ -16,6 +17,7 @@ export const APPLICATION_PROVIDERS: Provider[] = [
   DeleteAgentUseCase,
   GetAvatarImageUseCase,
   ListAgentsUseCase,
+  RestoreAgentsUseCase,
   SyncMachineAgentsUseCase,
   UpdateAgentUseCase,
 ];

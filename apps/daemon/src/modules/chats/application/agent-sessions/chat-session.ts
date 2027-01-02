@@ -762,13 +762,16 @@ export class ChatSession {
   private end(result: RunResult): void {
     if (this.isClosed) return;
     const { chatId, store } = this.options;
+    const wasWorking = !this.session?.isFree;
     this.close();
     void this.unsaved.add(
       () =>
         store.write(() => {
           // Основной run уже закончился: без записи субагент пропал бы молча.
           const isSilent =
-            'failureCode' in result && !isWorking(this.latestRun());
+            'failureCode' in result &&
+            wasWorking &&
+            !isWorking(this.latestRun());
           settleChat(store, chatId, result, (id) => this.streamedText(id));
           if (isSilent) this.recordNotice(ChatItemKind.WorkStopped);
         }),

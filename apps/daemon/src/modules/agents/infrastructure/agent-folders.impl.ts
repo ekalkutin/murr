@@ -23,7 +23,10 @@ export class AgentFoldersImpl extends AgentFolders {
     return folder;
   }
 
-  public override async delete(agentId: string): Promise<void> {
+  public override async delete(
+    agentId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const folder = this.pathOf(agentId);
     const project = await this.findProjectIn(folder);
     if (project) {
@@ -36,6 +39,7 @@ export class AgentFoldersImpl extends AgentFolders {
     // Переименование не останавливается на полпути, а удаление может.
     const deleted = join(this.root, `.deleted-${agentId}`);
     await rm(deleted, { recursive: true, force: true });
+    signal?.throwIfAborted();
     try {
       await rename(folder, deleted);
     } catch (error) {
@@ -56,7 +60,8 @@ export class AgentFoldersImpl extends AgentFolders {
     const isInside = (path: string) =>
       roots.known.some((root) => contains(root, path));
 
-    for (const project of this.agents.projectFolders) {
+    // Путь другой ОС здесь никуда не ведёт.
+    for (const project of this.agents.projectFolders.filter(isAbsolute)) {
       const { known, reachable } = await pathsOf(project);
       if (known.some(isInside)) return project;
       if (reachable && isInside(reachable))
@@ -81,7 +86,7 @@ const codeOf = (error: unknown): unknown =>
 const isMissing = (error: unknown): boolean => codeOf(error) === 'ENOENT';
 
 /** Туда не пройти и агенту: он работает от того же пользователя. */
-const BLOCKED_CODES: unknown[] = ['EACCES', 'ENOTDIR', 'ELOOP'];
+const BLOCKED_CODES: unknown[] = ['EACCES', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG'];
 
 const pathsOf = async (path: string): Promise<Paths> => {
   try {

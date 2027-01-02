@@ -16,6 +16,11 @@ import {
 
 const RETRY_MS = 60_000;
 
+type Deletion = Readonly<{
+  cancellation: AbortController;
+  done: Promise<boolean>;
+}>;
+
 type Current = OpenChats & Readonly<{ closed: Subject<void> }>;
 
 /**
@@ -30,7 +35,7 @@ export class Chats {
   /** Завершается, когда чаты готовы или стало ясно, что их не открыть. */
   private opened: Promise<void> = Promise.resolve();
   private closing = new AbortController();
-  private readonly deletions = new Map<string, Promise<boolean>>();
+  private readonly deletions = new Map<string, Deletion>();
 
   constructor(
     private readonly storage: ChatStorage,
@@ -64,28 +69,48 @@ export class Chats {
    */
   public deleteAgent(agentId: string): Promise<boolean> {
     const running = this.deletions.get(agentId);
-    if (running) return running;
+    if (running && !running.cancellation.signal.aborted) return running.done;
 
-    const deletion = this.deleteUntilDone(agentId).finally(() =>
-      this.deletions.delete(agentId),
-    );
-    this.deletions.set(agentId, deletion);
-    return deletion;
+    const cancellation = new AbortController();
+    const signal = AbortSignal.any([this.closing.signal, cancellation.signal]);
+    const done = Promise.resolve(running?.done)
+      .then(() => this.deleteUntilDone(agentId, signal))
+      .finally(() => {
+        if (this.deletions.get(agentId)?.done === done)
+          this.deletions.delete(agentId);
+      });
+    this.deletions.set(agentId, { cancellation, done });
+    return done;
   }
 
   /**
    * Базу сервера могли восстановить из копии, в которой удалённые агенты ещё
-   * есть. Их прежние чаты не вернутся, но можно начать новые.
+   * есть. Их прежние чаты не вернутся, но можно начать новые. Удаление, которое
+   * ещё не закончилось, останавливает: оно стёрло бы папку живого агента.
    */
   public async restoreAgents(agentIds: string[]): Promise<void> {
     await this.opened;
-    for (const id of agentIds)
+    for (const id of agentIds) {
+      const deletion = this.deletions.get(id);
+      deletion?.cancellation.abort(new Error(`Agent ${id} is alive again`));
+      await deletion?.done;
+      // Пока ждали, его могли удалить ещё раз.
       if (!this.deletions.has(id)) this.current?.restoreAgent.execute(id);
+    }
   }
 
   /** Записывает всё, что успели агенты, и прерывает их работу. */
   public async close(): Promise<void> {
     await this.shutDown((chats) => chats.shutDownChats.execute());
+  }
+
+  /**
+   * Для машины, которая заменила эту. Чаты прежней удалит, но только если на
+   * диске всё ещё они: вместе с привязкой могли вернуть из копии и чаты.
+   */
+  public async reopen(machineId: string, lock: AcquiredLock): Promise<void> {
+    await this.shutDown((chats) => chats.shutDownChats.discard());
+    this.open(machineId, lock);
   }
 
   /**
@@ -125,17 +150,20 @@ export class Chats {
 
     current.closed.next();
     await stop(current);
-    await Promise.all([this.opened, ...this.deletions.values()]);
+    const deletions = [...this.deletions.values()].map(({ done }) => done);
+    await Promise.all([this.opened, ...deletions]);
     current.store.close();
     this.current = null;
   }
 
-  private async deleteUntilDone(agentId: string): Promise<boolean> {
-    const { signal } = this.closing;
+  private async deleteUntilDone(
+    agentId: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     await this.opened;
     while (this.current && !signal.aborted)
       try {
-        return await this.tryDelete(this.current, agentId);
+        return await this.tryDelete(this.current, agentId, signal);
       } catch (error) {
         if (signal.aborted) break;
         this.logger.error(`Could not delete agent ${agentId}`, error);
@@ -145,7 +173,11 @@ export class Chats {
   }
 
   /** Сначала чаты: без них папку агента можно найти по его id, а наоборот нет. */
-  private async tryDelete(chats: Current, agentId: string): Promise<boolean> {
+  private async tryDelete(
+    chats: Current,
+    agentId: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const { areProcessesEnded } = await chats.deleteAgentChats.execute(agentId);
     if (!areProcessesEnded) {
       this.logger.warn(
@@ -153,7 +185,8 @@ export class Chats {
       );
       return false;
     }
-    await this.folder.delete(agentId);
+    signal.throwIfAborted();
+    await this.folder.delete(agentId, signal);
     return true;
   }
 }

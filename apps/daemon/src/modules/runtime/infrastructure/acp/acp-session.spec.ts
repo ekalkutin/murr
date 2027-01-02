@@ -300,6 +300,21 @@ it('does not wait for the word of a run that has already been asked for', async 
   await tighten();
 });
 
+it('expects no new run after a message to the run that goes on', async () => {
+  acceptedMode = 'bold';
+  const profile = { ...PROFILE, appliesModeToNextRun: true };
+  const session = await open({ permissionMode: PermissionMode.Auto }, profile);
+  await update({ sessionUpdate: 'state_update', state: 'running' });
+  await vi.waitFor(() => expect(events).toHaveLength(1));
+
+  await session.send('and one more thing');
+  await update({ sessionUpdate: 'state_update', state: 'idle' });
+  await vi.waitFor(() => expect(events).toHaveLength(2));
+
+  acceptedMode = 'careful';
+  await session.setPermissionMode(PermissionMode.Ask);
+});
+
 it('tells that processes are left after closing', async () => {
   const session = await open();
   stopAdapter.mockResolvedValue({ hasEnded: false, outcome: 'did not stop' });

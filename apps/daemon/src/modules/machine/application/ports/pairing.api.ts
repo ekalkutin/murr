@@ -1,6 +1,7 @@
 import type {
   PairedMachineDto,
   PairMachineDto,
+  RestoredMachineDto,
   RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
@@ -17,5 +18,5 @@ export abstract class PairingApi {
   public abstract restore(
     serverUrl: string,
     dto: RestoreMachineDto,
-  ): Promise<PairedMachineDto>;
+  ): Promise<RestoredMachineDto>;
 }

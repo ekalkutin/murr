@@ -13,10 +13,7 @@ import {
 import type { PermissionMode } from '@murr/contracts/server/agents';
 import type { MachineAgentDto } from '@murr/contracts/server/machines';
 
-/**
- * Агенты этой машины. Их присылает сервер, на диске они не хранятся: без сервера
- * не подключится и клиент.
- */
+/** Агенты этой машины. Их присылает сервер, а до него — `AgentsMemory`. */
 @Injectable()
 export class KnownAgents {
   private readonly agents = new BehaviorSubject<readonly MachineAgentDto[]>([]);

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { AvatarKind } from '@murr/contracts/server/agents';
 import type { MachineAgentsDto } from '@murr/contracts/server/machines';
 
 import type { AccountId } from '../../../../shared/kernel/index.js';
@@ -74,10 +75,15 @@ export class SyncMachineAgentsUseCase {
           {
             id: agent.id.value,
             name: agent.name.value,
+            description: agent.description,
             instructions: agent.instructions,
             permissionMode: agent.permissionMode,
             folders: [...agent.folders],
             runtimeKind: runtime.kind,
+            avatar:
+              agent.avatar.kind === AvatarKind.Generated
+                ? agent.avatar.toJSON()
+                : null,
           },
         ];
       }),

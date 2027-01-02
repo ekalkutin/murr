@@ -18,7 +18,7 @@ const reasonOf = (
   switch (refusal) {
     case RestorationRefusal.AnotherAccount:
       return accountId
-        ? 'the code was created by another account. Create it in the account this machine was paired with'
+        ? 'the code was created by another account or on another server. Create it in the account this machine was paired with'
         : 'it was paired before Murr began to remember the account, so the chats here may belong to somebody else';
     case RestorationRefusal.NotRestorable:
       return 'it was unpaired on the Machines page, or its id belongs to another machine now';

@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 import { machineRestorationText } from '@murr/contracts/server/machines';
 
+import type { AgentsMemory } from '../../../agents/index.js';
 import type { ChatStorage } from '../../../chats/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
@@ -59,12 +60,14 @@ const chats = {
   open: vi.fn<ChatStorage['open']>(),
   delete: vi.fn<ChatStorage['delete']>(),
 };
+const agents = { forget: vi.fn<AgentsMemory['forget']>() };
 const pairMachine = new PairMachineUseCase(
   pairingStore,
   pairingApi,
   server,
   lock,
   chats,
+  agents as unknown as AgentsMemory,
 );
 
 const pair = (replace: boolean, serverUrl: string | null = null) =>
@@ -85,7 +88,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   pairingStore.load.mockResolvedValue(previous);
   pairingApi.pair.mockResolvedValue({ machineId });
-  pairingApi.restore.mockResolvedValue({ machineId: previous.id });
+  pairingApi.restore.mockImplementation(async (_, { name }) => ({
+    machineId: previous.id,
+    name,
+    isCodeAccepted: true,
+  }));
 });
 
 it('keeps the machine and its chats when the server has moved', async () => {
@@ -100,6 +107,7 @@ it('keeps the machine and its chats when the server has moved', async () => {
   );
   expect(pairingApi.pair).not.toHaveBeenCalled();
   expect(chats.delete).not.toHaveBeenCalled();
+  expect(agents.forget).not.toHaveBeenCalled();
 });
 
 it('asks the server it is paired with unless told another one', async () => {
@@ -114,10 +122,26 @@ it('asks the server it is paired with unless told another one', async () => {
 it('keeps the name unless told another one', async () => {
   const params = { code: 'ABCD-2345', serverUrl: null, replace: false };
 
-  const machine = await pairMachine.execute({ ...params, name: null });
+  const { machine } = await pairMachine.execute({ ...params, name: null });
 
   expect(machine.name).toBe('old-pc');
   expect(pairingApi.restore.mock.lastCall![1].name).toBe('old-pc');
+});
+
+it('tells when the code was wrong and keeps the name the server knows', async () => {
+  pairingApi.restore.mockResolvedValue({
+    machineId: previous.id,
+    name: 'old-pc',
+    isCodeAccepted: false,
+  });
+
+  const { machine, isCodeAccepted } = await pair(false);
+
+  expect(isCodeAccepted).toBe(false);
+  expect(machine.name).toBe('old-pc');
+  expect(pairingStore.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: previous.id, name: 'old-pc' }),
+  );
 });
 
 it('does not advise to unpair when a restoration gets no answer', async () => {
@@ -129,7 +153,12 @@ it('does not advise to unpair when a restoration gets no answer', async () => {
 
 it('brings back a machine the server has forgotten, with its chats', async () => {
   const accountId = previous.accountId!;
-  pairingApi.restore.mockResolvedValue({ machineId: previous.id, accountId });
+  pairingApi.restore.mockResolvedValue({
+    machineId: previous.id,
+    accountId,
+    name: 'new-pc',
+    isCodeAccepted: true,
+  });
 
   await pair(false);
 
@@ -195,6 +224,7 @@ it('deletes the chats of the replaced machine under the lock', async () => {
   expect(chats.delete).toHaveBeenCalledExactlyOnceWith(lock);
   expect(pairingStore.save).toHaveBeenCalledBefore(chats.delete);
   expect(lock.acquire).toHaveBeenCalledBefore(chats.delete);
+  expect(agents.forget).toHaveBeenCalledBefore(lock.release);
   expect(lock.release).toHaveBeenCalledOnce();
 });
 

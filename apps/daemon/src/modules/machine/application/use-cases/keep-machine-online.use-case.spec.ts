@@ -8,9 +8,14 @@ import {
 } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MachineUpdateStatus } from '@murr/contracts/server/machines';
+import { PermissionMode } from '@murr/contracts/server/agents';
+import {
+  MachineUpdateStatus,
+  RuntimeKind,
+  type MachineAgentDto,
+} from '@murr/contracts/server/machines';
 
-import { KnownAgents } from '../../../agents/index.js';
+import type { AgentsMemory } from '../../../agents/index.js';
 import type { Chats, LocalClients } from '../../../chats/index.js';
 import type {
   RuntimeSessions,
@@ -43,6 +48,16 @@ const createMachine = () =>
     accountId: null,
   });
 const machine = createMachine();
+const createAgent = (): MachineAgentDto => ({
+  id: crypto.randomUUID(),
+  name: 'Kitty',
+  description: '',
+  instructions: '',
+  permissionMode: PermissionMode.Ask,
+  folders: [],
+  runtimeKind: RuntimeKind.Codex,
+  avatar: null,
+});
 
 const pairingStore = {
   load: vi.fn<PairingStore['load']>(),
@@ -76,12 +91,19 @@ const isWorking = new BehaviorSubject(false);
 const isRunning = new BehaviorSubject(false);
 const pause = vi.fn<RuntimeSessions['pause']>();
 const isUpdating = new BehaviorSubject(false);
-const agents = new KnownAgents();
+const agents = {
+  offers: NEVER,
+  open: vi.fn<AgentsMemory['open']>(),
+  update: vi.fn<AgentsMemory['update']>(),
+  settle: vi.fn<AgentsMemory['settle']>(),
+  forget: vi.fn<AgentsMemory['forget']>(),
+};
 const chats = {
   open: vi.fn<Chats['open']>(),
   close: vi.fn<Chats['close']>(),
   deleteAgent: vi.fn<Chats['deleteAgent']>(),
   deleteAll: vi.fn<Chats['deleteAll']>(),
+  reopen: vi.fn<Chats['reopen']>(),
   restoreAgents: vi.fn<Chats['restoreAgents']>(),
 };
 const localClients = {
@@ -96,7 +118,7 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   watchRuntimes as unknown as WatchRuntimesUseCase,
   { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
   { isRunning, isWorking, pause } as unknown as RuntimeSessions,
-  agents,
+  agents as unknown as AgentsMemory,
   chats as unknown as Chats,
   localClients as unknown as LocalClients,
 );
@@ -139,6 +161,7 @@ it('forgets the pairing once the server drops it', async () => {
 
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
   expect(chats.deleteAll).toHaveBeenCalledBefore(pairingStore.delete);
+  expect(agents.forget).toHaveBeenCalledBefore(pairingStore.delete);
 });
 
 it('keeps the key of an unpaired machine until its chats are deleted', async () => {
@@ -152,6 +175,21 @@ it('keeps the key of an unpaired machine until its chats are deleted', async () 
 
   expect(pairingStore.delete).not.toHaveBeenCalled();
   expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('recalls its agents without the server and touches none of them', async () => {
+  server.connect.mockReturnValue(NEVER);
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+  stop.abort();
+  await finished;
+
+  expect(agents.open).toHaveBeenCalledExactlyOnceWith(machine.id);
+  expect(agents.open).toHaveBeenCalledBefore(chats.open);
+  expect(chats.deleteAgent).not.toHaveBeenCalled();
+  expect(chats.restoreAgents).not.toHaveBeenCalled();
+  expect(agents.forget).not.toHaveBeenCalled();
 });
 
 it('confirms a deleted agent only when nothing is left of it', async () => {
@@ -176,6 +214,46 @@ it('confirms a deleted agent only when nothing is left of it', async () => {
 
   stop.abort();
   await finished;
+});
+
+it('works again with the agents the server calls alive, but not deleted', async () => {
+  const [alive, deleted] = [createAgent(), createAgent()];
+  server.connect.mockReturnValue(NEVER);
+  chats.deleteAgent.mockResolvedValue(false);
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+
+  server.connect.mock.lastCall![1].onAgents({
+    agents: [alive, deleted],
+    deletedAgentIds: [deleted.id],
+    projectFolders: [],
+    accountId: crypto.randomUUID(),
+  });
+
+  expect(chats.restoreAgents).toHaveBeenCalledExactlyOnceWith([alive.id]);
+  stop.abort();
+  await finished;
+});
+
+it('keeps the new pairing when the old machine is unpaired', async () => {
+  const replacement = new Machine({
+    ...machine,
+    serverUrl: 'https://new.murr.test',
+  });
+  pairingStore.load
+    .mockResolvedValueOnce(machine)
+    .mockResolvedValue(replacement);
+  server.connect
+    .mockReturnValueOnce(throwError(() => new MachineUnpaired()))
+    .mockReturnValue(NEVER);
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalledTimes(2));
+  stop.abort();
+  await finished;
+
+  expect(chats.deleteAll).not.toHaveBeenCalled();
+  expect(pairingStore.delete).not.toHaveBeenCalled();
 });
 
 it('tells what an update of Murr would interrupt', async () => {
@@ -314,8 +392,10 @@ describe('when the pairing changes under a running daemon', () => {
 
     await replaceWith(replacement);
 
-    expect(chats.deleteAll).toHaveBeenCalledOnce();
-    expect(chats.open).toHaveBeenLastCalledWith(replacement.id, lock);
+    // Там могут лежать уже чаты новой привязки, восстановленные из копии.
+    expect(chats.deleteAll).not.toHaveBeenCalled();
+    expect(chats.reopen).toHaveBeenCalledExactlyOnceWith(replacement.id, lock);
+    expect(agents.open).toHaveBeenLastCalledWith(replacement.id);
   });
 
   it('follows the server to a new address without touching the chats', async () => {
@@ -324,7 +404,7 @@ describe('when the pairing changes under a running daemon', () => {
     );
 
     expect(chats.deleteAll).not.toHaveBeenCalled();
-    expect(chats.open).toHaveBeenCalledOnce();
+    expect(chats.reopen).not.toHaveBeenCalled();
   });
 });
 

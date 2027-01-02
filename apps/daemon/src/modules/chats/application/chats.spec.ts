@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +13,7 @@ import { createInterface } from 'node:readline';
 
 import { Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ChatCommand,
@@ -29,6 +30,7 @@ import { LocalClients } from '../infrastructure/local-socket/local-clients.js';
 import { FakeAgentRuntime } from '../testing/fake-agent-runtime.js';
 
 import { Chats } from './chats.js';
+import type { AgentFolder } from './ports/index.js';
 
 const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
@@ -175,6 +177,76 @@ it('works again with a deleted agent the server calls alive', async () => {
 
   await client.startChat('After');
   expect((await openClient()).snapshot()).toHaveLength(1);
+});
+
+describe('when the server brings back an agent that is being deleted', () => {
+  const deleteFolder = vi.fn<AgentFolder['delete']>();
+
+  beforeEach(() => {
+    deleteFolder.mockReset();
+    chats = new Chats(new ChatStorageImpl(path), runtime, {
+      delete: deleteFolder,
+    });
+    chats.open(machineId, lock);
+  });
+
+  it('stops deleting and works with it again', async () => {
+    deleteFolder.mockRejectedValue(new Error('no access'));
+    const deletion = chats.deleteAgent(agentId);
+    await vi.waitFor(() => expect(deleteFolder).toHaveBeenCalledOnce());
+
+    await chats.restoreAgents([agentId]);
+
+    await expect(deletion).resolves.toBe(false);
+    expect(deleteFolder).toHaveBeenCalledOnce();
+    await (await openClient()).startChat('After');
+  });
+
+  it('tells a deletion that has already reached the folder', async () => {
+    deleteFolder.mockImplementation(
+      (_, signal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        ),
+    );
+    const deletion = chats.deleteAgent(agentId);
+    await vi.waitFor(() => expect(deleteFolder).toHaveBeenCalledOnce());
+
+    await chats.restoreAgents([agentId]);
+
+    await expect(deletion).resolves.toBe(false);
+  });
+
+  it('deletes it when the user asks again', async () => {
+    deleteFolder.mockRejectedValueOnce(new Error('no access'));
+    void chats.deleteAgent(agentId);
+    await vi.waitFor(() => expect(deleteFolder).toHaveBeenCalledOnce());
+
+    const restoring = chats.restoreAgents([agentId]);
+    await vi.waitFor(async () =>
+      expect(await chats.deleteAgent(agentId)).toBe(true),
+    );
+    await restoring;
+  });
+});
+
+it('opens chats that came from a copy together with another pairing', async () => {
+  const restoredId = crypto.randomUUID();
+  const copy = join(home, 'copy');
+  chats.open(restoredId, lock);
+  await (await openClient()).startChat('From the copy');
+  await chats.close();
+  renameSync(path, copy);
+  chats = createChats();
+  chats.open(machineId, lock);
+  await (await openClient()).startChat('Of another machine');
+
+  renameSync(copy, path);
+  await chats.reopen(restoredId, lock);
+
+  expect((await openClient()).snapshot()).toMatchObject([
+    { title: 'From the copy' },
+  ]);
 });
 
 it('keeps the folder of a deleted agent while its processes may write there', async () => {

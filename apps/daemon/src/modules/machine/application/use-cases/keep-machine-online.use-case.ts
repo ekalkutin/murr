@@ -20,7 +20,7 @@ import {
   type MachineAgentsDto,
 } from '@murr/contracts/server/machines';
 
-import { KnownAgents } from '../../../agents/index.js';
+import { AgentsMemory } from '../../../agents/index.js';
 import { Chats, LocalClients } from '../../../chats/index.js';
 import {
   RuntimeSessions,
@@ -53,7 +53,7 @@ export class KeepMachineOnlineUseCase {
     private readonly watchRuntimes: WatchRuntimesUseCase,
     private readonly updateRuntime: UpdateRuntimeUseCase,
     private readonly runtimeSessions: RuntimeSessions,
-    private readonly agents: KnownAgents,
+    private readonly agents: AgentsMemory,
     private readonly chats: Chats,
     private readonly localClients: LocalClients,
   ) {}
@@ -78,6 +78,7 @@ export class KeepMachineOnlineUseCase {
     background.add(this.watchRuntimes.start());
     try {
       await this.localClients.start();
+      this.agents.open(machine.id);
       this.chats.open(machine.id, this.lock);
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
@@ -94,35 +95,36 @@ export class KeepMachineOnlineUseCase {
     machine: Machine,
     stop: AbortSignal,
   ): Promise<Machine | null> {
+    let isUnpaired = false;
     try {
       await this.stayConnected(machine, stop);
       if (stop.aborted) return null;
     } catch (error) {
-      if (error instanceof MachineUnpaired) {
-        if (!(await this.deleteChats(stop))) return null;
-        await this.pairingStore.delete(machine);
-      } else if (!(error instanceof MachineConnectedElsewhere)) throw error;
+      isUnpaired = error instanceof MachineUnpaired;
+      if (!isUnpaired && !(error instanceof MachineConnectedElsewhere))
+        throw error;
     }
 
     const current = await this.pairingStore.load();
-    if (!current) {
-      this.logger.warn('This machine was unpaired. Pair it again to use.');
-      return null;
+    if (current && !isSamePairing(current, machine)) {
+      // Иначе переехал только сервер.
+      if (current.id !== machine.id) {
+        this.agents.open(current.id);
+        await this.chats.reopen(current.id, this.lock);
+      }
+      return current;
+    }
+    if (isUnpaired) {
+      if (!(await this.deleteChats(stop))) return null;
+      await this.pairingStore.delete(machine);
     }
     // Не подключаемся снова: две копии вытесняли бы друг друга без конца.
-    if (isSamePairing(current, machine)) {
-      this.logger.warn(
-        'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.',
-      );
-      return null;
-    }
-    // Переехал только сервер.
-    if (current.id === machine.id) return current;
-
-    // Её заменили через `--replace`, и чаты прежней привязки больше не нужны.
-    if (!(await this.deleteChats(stop))) return null;
-    this.chats.open(current.id, this.lock);
-    return current;
+    this.logger.warn(
+      current && !isUnpaired
+        ? 'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.'
+        : 'This machine was unpaired. Pair it again to use.',
+    );
+    return null;
   }
 
   /** Сервер, который забыл эту машину, о замене не скажет. */
@@ -141,7 +143,7 @@ export class KeepMachineOnlineUseCase {
     for (;;)
       try {
         await this.chats.deleteAll(this.lock);
-        this.agents.replace([]);
+        this.agents.forget();
         return true;
       } catch (error) {
         this.logger.error('Could not delete the chats of this machine', error);
@@ -152,18 +154,20 @@ export class KeepMachineOnlineUseCase {
       }
   }
 
-  private syncAgents(
-    machine: Machine,
-    { accountId, agents, deletedAgentIds, projectFolders }: MachineAgentsDto,
-  ): void {
+  private syncAgents(machine: Machine, list: MachineAgentsDto): void {
+    const { accountId, agents, deletedAgentIds } = list;
     this.pairingStore
       .rememberAccount(machine, accountId)
       .catch((error: unknown) =>
         this.logger.warn(`Could not save the account: ${error}`),
       );
-    this.agents.replace(agents, projectFolders);
+    this.agents.update(machine.id, list);
     this.chats
-      .restoreAgents(agents.map(({ id }) => id))
+      .restoreAgents(
+        agents
+          .map(({ id }) => id)
+          .filter((id) => !deletedAgentIds.includes(id)),
+      )
       .catch((error: unknown) =>
         this.logger.warn(`Could not restore a deleted agent: ${error}`),
       );
@@ -183,6 +187,8 @@ export class KeepMachineOnlineUseCase {
         runtimes: this.watchRuntimes.runtimes,
         onAgents: (agents) => this.syncAgents(machine, agents),
         deletedAgents: this.deletedAgents,
+        offers: this.agents.offers,
+        onAgentsSettled: (ids) => this.agents.settle(ids),
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onCancelRuntimeUpdate: (kind) => this.updateRuntime.cancel(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),

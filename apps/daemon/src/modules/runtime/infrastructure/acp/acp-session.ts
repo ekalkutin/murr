@@ -60,7 +60,7 @@ export type AcpProfile = Readonly<{
 }>;
 
 const OPEN_TIMEOUT_MS = 60_000;
-/** Сообщение могло и дополнить идущий run, тогда нового не будет. */
+/** Идущий run мог принять сообщение и закончиться, тогда нового не будет. */
 const RUN_START_TIMEOUT_MS = 10_000;
 const MODE_CONFIG_ID = 'mode';
 const RESOURCE_NOT_FOUND = -32002;
@@ -154,8 +154,11 @@ export class AcpSession extends RuntimeSession {
         sessionId: this.id,
         prompt: [{ type: 'text', text }],
       });
+      // Идущий run принял сообщение сам, и нового не будет.
       if (this.runExpectedUntil === Infinity)
-        this.runExpectedUntil = Date.now() + RUN_START_TIMEOUT_MS;
+        this.runExpectedUntil = this.runStatus
+          ? 0
+          : Date.now() + RUN_START_TIMEOUT_MS;
     } catch (error) {
       this.runExpectedUntil = 0;
       throw await this.failure(error);

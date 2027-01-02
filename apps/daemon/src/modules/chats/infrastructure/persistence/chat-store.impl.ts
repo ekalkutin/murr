@@ -37,7 +37,7 @@ import {
   type UnansweredForm,
 } from '../../domain/chat-rules.js';
 
-import { removeBackup } from './database-files.js';
+import { removeBackup, watchReplacement } from './database-files.js';
 import { DeletedChatsEraser } from './erase-deleted.js';
 import { inTransaction } from './in-transaction.js';
 import { toChat, toItem, toItemFields, toRun, type Row } from './rows.js';
@@ -113,11 +113,14 @@ export class ChatStoreImpl extends ChatStore {
   /** Что изменила текущая транзакция. */
   private readonly changes = new Map<string, Change>();
   private readonly eraser: DeletedChatsEraser;
+  private readonly removeReplacedLog: () => void;
   private readonly statements = new Map<string, StatementSync>();
 
   constructor(private readonly database: DatabaseSync) {
     super();
     this.eraser = new DeletedChatsEraser(database);
+    const file = database.location();
+    this.removeReplacedLog = file ? watchReplacement(file) : () => {};
   }
 
   public write<T>(work: () => T): T {
@@ -607,6 +610,7 @@ export class ChatStoreImpl extends ChatStore {
   public close(): void {
     this.events.complete();
     this.database.close();
+    this.removeReplacedLog();
   }
 
   private inTransaction<T>(work: () => T): T {

@@ -12,6 +12,8 @@ export abstract class AgentRepository {
    * Иначе запоздалый `save()` вернул бы удалённого агента или занял чужое имя.
    */
   public abstract lockByOwner(ownerId: AccountId): Promise<void>;
+  /** Бросает ошибку, если агент с таким номером уже есть. */
+  public abstract add(agent: Agent): Promise<void>;
   /** Сохраняет и новую картинку аватара, а прежнюю удаляет. */
   public abstract save(agent: Agent): Promise<void>;
   public abstract delete(id: AgentId): Promise<void>;

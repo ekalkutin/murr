@@ -31,19 +31,16 @@ export class AgentRepositoryImpl extends AgentRepository {
     );
   }
 
+  public override async add(agent: Agent): Promise<void> {
+    await this.database.writer.orm.agents.Agent.create({
+      id: agent.id.value,
+      ...toRow(agent),
+    });
+  }
+
   public override async save(agent: Agent): Promise<void> {
-    const { id, ownerId, name, avatar, newAvatarImage } = agent;
-    const values = {
-      ownerId: ownerId.value,
-      name: name.value,
-      nameKey: name.key,
-      description: agent.description,
-      instructions: agent.instructions,
-      avatar: avatar.toJSON(),
-      permissionMode: agent.permissionMode,
-      folders: [...agent.folders],
-      runtimeId: agent.runtimeId?.value ?? null,
-    };
+    const { id, avatar, newAvatarImage } = agent;
+    const values = toRow(agent);
 
     await this.database.writer.orm.agents.Agent.upsert({
       create: { id: id.value, ...values },
@@ -113,3 +110,15 @@ export class AgentRepositoryImpl extends AgentRepository {
     return agent ? restoreAggregate(() => AvatarImage.reconstitute(row)) : null;
   }
 }
+
+const toRow = (agent: Agent) => ({
+  ownerId: agent.ownerId.value,
+  name: agent.name.value,
+  nameKey: agent.name.key,
+  description: agent.description,
+  instructions: agent.instructions,
+  avatar: agent.avatar.toJSON(),
+  permissionMode: agent.permissionMode,
+  folders: [...agent.folders],
+  runtimeId: agent.runtimeId?.value ?? null,
+});

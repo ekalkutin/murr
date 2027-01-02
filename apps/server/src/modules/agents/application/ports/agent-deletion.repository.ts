@@ -17,6 +17,8 @@ export type AgentDeletion = Readonly<{
 export abstract class AgentDeletionRepository {
   public abstract add(deletion: AgentDeletion): Promise<void>;
   public abstract findByOwner(ownerId: AccountId): Promise<AgentDeletion[]>;
+  /** Чьим бы агент ни был. */
+  public abstract has(agentId: AgentId): Promise<boolean>;
   /** Агенты, удаление которых машина подтвердила. */
   public abstract findConfirmed(machineId: MachineId): Promise<AgentId[]>;
   /** Незнакомого агента пропускает: базу могли восстановить из копии. */

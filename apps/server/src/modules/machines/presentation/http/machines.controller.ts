@@ -19,6 +19,7 @@ import {
   type MachineDto,
   type PairedMachineDto,
   type PairMachineDto,
+  type RestoredMachineDto,
   type RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
@@ -75,7 +76,7 @@ export class MachinesController {
   @Post(MachinesApi.Restore)
   public async restore(
     @Body({ schema: restoreMachineSchema }) dto: RestoreMachineDto,
-  ): Promise<PairedMachineDto> {
+  ): Promise<RestoredMachineDto> {
     return this.restoreMachineUseCase.execute(dto);
   }
 

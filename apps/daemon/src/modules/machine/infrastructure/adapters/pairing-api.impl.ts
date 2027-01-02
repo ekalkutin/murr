@@ -1,13 +1,16 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { defer, lastValueFrom, retry, throwError, timer } from 'rxjs';
+import type { z } from 'zod';
 
 import { apiErrorSchema } from '@murr/contracts/server/errors';
 import {
   MachinesApi,
   MachinesErrorCode,
   pairedMachineSchema,
+  restoredMachineSchema,
   type PairedMachineDto,
   type PairMachineDto,
+  type RestoredMachineDto,
   type RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
@@ -34,22 +37,27 @@ export class PairingApiImpl extends PairingApi {
     serverUrl: string,
     dto: PairMachineDto,
   ): Promise<PairedMachineDto> {
-    return repeat(() => this.request(serverUrl, MachinesApi.Pair, dto));
+    return repeat(() =>
+      this.request(serverUrl, MachinesApi.Pair, dto, pairedMachineSchema),
+    );
   }
 
-  /** И здесь повтор безопасен: на тот же запрос сервер ответит так же. */
+  /** И здесь повтор безопасен: код уже потрачен, но машину сервер вспомнит. */
   public override restore(
     serverUrl: string,
     dto: RestoreMachineDto,
-  ): Promise<PairedMachineDto> {
-    return repeat(() => this.request(serverUrl, MachinesApi.Restore, dto));
+  ): Promise<RestoredMachineDto> {
+    return repeat(() =>
+      this.request(serverUrl, MachinesApi.Restore, dto, restoredMachineSchema),
+    );
   }
 
-  private async request(
+  private async request<T>(
     serverUrl: string,
     path: string,
     dto: PairMachineDto,
-  ): Promise<PairedMachineDto> {
+    schema: z.ZodType<T>,
+  ): Promise<T> {
     const { status, body } = await this.post(
       apiUrl(serverUrl, path),
       dto,
@@ -59,8 +67,8 @@ export class PairingApiImpl extends PairingApi {
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR)
       throw new PairingUnconfirmed(serverUrl);
 
-    const paired = pairedMachineSchema.safeParse(body);
-    if (paired.success) return paired.data;
+    const answer = schema.safeParse(body);
+    if (answer.success) return answer.data;
 
     switch (apiErrorSchema.safeParse(body).data?.code) {
       case MachinesErrorCode.PairingCodeInvalid:

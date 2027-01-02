@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import type {
-  PairedMachineDto,
+  RestoredMachineDto,
   RestoreMachineDto,
 } from '@murr/contracts/server/machines';
 
@@ -32,7 +32,7 @@ export class RestoreMachineUseCase {
   ) {}
 
   /** После отказа код остаётся: с ним машину ещё можно привязать заново. */
-  public async execute(dto: RestoreMachineDto): Promise<PairedMachineDto> {
+  public async execute(dto: RestoreMachineDto): Promise<RestoredMachineDto> {
     const id = new MachineId(dto.machineId);
     const key = new MachinePublicKey(dto.publicKey);
     const isSigned = key.hasAskedToRestore(
@@ -49,8 +49,8 @@ export class RestoreMachineUseCase {
       const isKnown = isSigned && known?.publicKey.value === key.value;
 
       if (!code || code.isExpired) {
-        // Машину уже вернули этим кодом, но ответ до неё не дошёл.
-        if (isKnown) return toPaired(known);
+        // Код мог потратить прежний запрос, ответ на который не дошёл.
+        if (isKnown) return toRestored(known, false);
         throw new PairingCodeInvalid();
       }
       if (!isSigned) throw new MachineNotRestorable();
@@ -68,12 +68,17 @@ export class RestoreMachineUseCase {
 
       const machine = Machine.restore(id, code.ownerId, dto.name, key);
       await this.machines.save(machine);
-      return toPaired(machine);
+      return toRestored(machine, true);
     });
   }
 }
 
-const toPaired = ({ id, ownerId }: Machine): PairedMachineDto => ({
+const toRestored = (
+  { id, ownerId, name }: Machine,
+  isCodeAccepted: boolean,
+): RestoredMachineDto => ({
   machineId: id.value,
   accountId: ownerId.value,
+  name,
+  isCodeAccepted,
 });
