@@ -42,6 +42,7 @@ const server = {
   unpair: vi.fn<ServerConnection['unpair']>(),
 };
 const lock = {
+  isAcquired: true,
   acquire: vi.fn<DaemonLock['acquire']>(),
   release: vi.fn<DaemonLock['release']>(),
 };

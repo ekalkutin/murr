@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,9 @@ afterEach(async () => {
 });
 
 it('lets only one daemon run', async () => {
+  expect(first.isAcquired).toBe(false);
   await first.acquire();
+  expect(first.isAcquired).toBe(true);
 
   await expect(second.acquire()).rejects.toThrow(DaemonAlreadyRunning);
 });
@@ -34,19 +36,31 @@ it('lets only one daemon run', async () => {
 it('lets the next daemon run after a release', async () => {
   await first.acquire();
   await first.release();
+  expect(first.isAcquired).toBe(false);
 
   await second.acquire();
   await second.release();
 });
 
-it.skipIf(process.platform === 'win32')(
-  'recovers after a daemon that crashed',
-  async () => {
-    const socketPath = join(directory, 'daemon.sock');
-    const crash = `require('node:net').createServer().listen(${JSON.stringify(socketPath)}, () => process.kill(process.pid, 'SIGKILL'))`;
-    spawnSync(process.execPath, ['-e', crash]);
-    expect(existsSync(socketPath)).toBe(true);
+/** Захватывает блокировку в другом процессе и держит её, пока тот жив. */
+const holdElsewhere = async () => {
+  const script = `
+    const { DatabaseSync } = require('node:sqlite');
+    const file = new DatabaseSync(${JSON.stringify(join(directory, 'daemon.lock'))});
+    file.exec('BEGIN EXCLUSIVE');
+    console.log('held');
+    setInterval(() => file.isOpen, 1000);`;
+  const holder = spawn(process.execPath, ['-e', script]);
+  await once(holder.stdout, 'data');
+  return holder;
+};
 
-    await first.acquire();
-  },
-);
+it('recovers after a daemon that crashed', async () => {
+  const holder = await holdElsewhere();
+  await expect(first.acquire()).rejects.toThrow(DaemonAlreadyRunning);
+
+  holder.kill('SIGKILL');
+  await once(holder, 'exit');
+
+  await first.acquire();
+});
