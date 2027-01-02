@@ -10,22 +10,23 @@ import {
   type ReceivedChatItemDto,
   type RunDto,
 } from '@murr/contracts/daemon/chats';
+import { LinkStatus, type LinkState } from '@murr/link/client';
 
-import { ConnectionStatus, type Connection } from './chats-source';
+import { chatIdOf } from './request-chat';
 
 /** A command the daemon has not accepted yet. */
 export type Request = {
   command: ChatCommandDto;
   sentAt: string;
+  /** Done, but the message has not come back yet. */
+  isAccepted: boolean;
   rejection: ChatsErrorCode | null;
 };
 
 export type MachineChats = {
-  connection: Connection;
-  /** From a loss of the connection until the next one, retries included. */
-  isConnectionLost: boolean;
-  /** The daemon speaks another version of the protocol. */
-  isUnsupported: boolean;
+  link: LinkState;
+  /** From a loss of the link until the next one, retries included. */
+  isLinkLost: boolean;
   /** `false` until the first snapshot. */
   isLoaded: boolean;
   chats: Record<string, ChatDto>;
@@ -43,15 +44,14 @@ type History = {
 };
 
 export type MachineChatsAction =
-  | { type: 'connection-changed'; connection: Connection }
+  | { type: 'link-changed'; link: LinkState }
   | { type: 'event-received'; event: ChatEventDto }
   | { type: 'command-sent'; command: ChatCommandDto; sentAt: string }
   | { type: 'rejection-dismissed'; commandId: string };
 
 export const initialMachineChats: MachineChats = {
-  connection: { status: ConnectionStatus.Connecting },
-  isConnectionLost: false,
-  isUnsupported: false,
+  link: { status: LinkStatus.Connecting },
+  isLinkLost: false,
   isLoaded: false,
   chats: {},
   runs: {},
@@ -60,18 +60,21 @@ export const initialMachineChats: MachineChats = {
   requests: {},
 };
 
+export const isOnline = ({ link }: MachineChats): boolean =>
+  link.status === LinkStatus.Online;
+
 const omit = <T>(record: Record<string, T>, id: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 
 const byId = <T extends { id: string }>(values: T[]): Record<string, T> =>
   Object.fromEntries(values.map((value) => [value.id, value]));
 
-const exceptChat = <T extends { chatId: string }>(
+const filter = <T>(
   record: Record<string, T>,
-  chatId: string,
+  isKept: (value: T) => boolean,
 ): Record<string, T> =>
   Object.fromEntries(
-    Object.entries(record).filter(([, value]) => value.chatId !== chatId),
+    Object.entries(record).filter(([, value]) => isKept(value)),
   );
 
 /** The message a command brings to the chat for the first time. */
@@ -83,9 +86,16 @@ export const newMessageOf = ({ command, data }: ChatCommandDto) =>
 const accept = (state: MachineChats, commandId: string): MachineChats => {
   const request = state.requests[commandId];
   const message = request && newMessageOf(request.command);
+  if (!message || state.items[message.id])
+    return { ...state, requests: omit(state.requests, commandId) };
   // Stays on screen until the daemon sends the item itself.
-  if (message && !state.items[message.id]) return state;
-  return { ...state, requests: omit(state.requests, commandId) };
+  return {
+    ...state,
+    requests: {
+      ...state.requests,
+      [commandId]: { ...request, isAccepted: true },
+    },
+  };
 };
 
 const reject = (
@@ -104,46 +114,73 @@ const reject = (
   };
 };
 
+const isShownBy = (
+  { command }: Request,
+  items: Record<string, ReceivedChatItemDto>,
+): boolean => {
+  const message = newMessageOf(command);
+  return !!message && !!items[message.id];
+};
+
+/** Loaded pages may be out of date, so they go together with old chats. */
+const replaceChats = (
+  state: MachineChats,
+  chats: Record<string, ChatDto>,
+): MachineChats => {
+  const isErased = (chatId: string | null) =>
+    !!chatId && !!state.chats[chatId] && !chats[chatId];
+  return {
+    ...state,
+    isLoaded: true,
+    chats,
+    runs: {},
+    items: {},
+    histories: {},
+    requests: filter(
+      state.requests,
+      (request) =>
+        !isErased(chatIdOf(state, request)) &&
+        // The last page comes first now.
+        !(
+          request.command.command === ChatCommand.LoadItems &&
+          request.command.data.beforePosition !== null
+        ),
+    ),
+  };
+};
+
 const changeItem = (
   state: MachineChats,
   item: ReceivedChatItemDto,
-): MachineChats => {
-  const shown = Object.entries(state.requests).find(
-    ([, { command }]) => newMessageOf(command)?.id === item.id,
-  );
-  return {
-    ...state,
-    items: { ...state.items, [item.id]: item },
-    requests: shown ? omit(state.requests, shown[0]) : state.requests,
-  };
-};
+): MachineChats => ({
+  ...state,
+  items: { ...state.items, [item.id]: item },
+  requests: filter(
+    state.requests,
+    (request) => !isShownBy(request, { [item.id]: item }),
+  ),
+});
 
 const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
   switch (event.event) {
     case ChatEvent.ProtocolUnsupported:
-      return { ...state, isUnsupported: true };
+      // Ends the link, whose state tells about it.
+      return state;
     case ChatEvent.CommandAccepted:
       return accept(state, event.data.commandId);
     case ChatEvent.CommandRejected:
       return reject(state, event.data.commandId, event.data.code);
     case ChatEvent.Snapshot:
-      return {
-        ...state,
-        isUnsupported: false,
-        isLoaded: true,
-        chats: byId(event.data.chats),
-        runs: {},
-        items: {},
-        histories: {},
-      };
+      return replaceChats(state, byId(event.data.chats));
     case ChatEvent.ItemsLoaded: {
       const { commandId, items, runs, hasMore } = event.data;
       const command = state.requests[commandId]?.command;
       if (command?.command !== ChatCommand.LoadItems) return state;
       const { chatId, beforePosition } = command.data;
+      const loaded = byId(items);
       return {
         ...state,
-        items: { ...state.items, ...byId(items) },
+        items: { ...state.items, ...loaded },
         runs: { ...state.runs, ...byId(runs) },
         histories: {
           ...state.histories,
@@ -152,7 +189,17 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
             firstPosition: items[0]?.position ?? beforePosition,
           },
         },
-        requests: omit(state.requests, commandId),
+        requests: filter(
+          omit(state.requests, commandId),
+          (request) =>
+            !isShownBy(request, loaded) &&
+            // An accepted message is on the last page or before it.
+            !(
+              request.isAccepted &&
+              beforePosition === null &&
+              chatIdOf(state, request) === chatId
+            ),
+        ),
       };
     }
     case ChatEvent.ChatChanged: {
@@ -165,8 +212,12 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
         ...state,
         chats: omit(state.chats, chatId),
         histories: omit(state.histories, chatId),
-        runs: exceptChat(state.runs, chatId),
-        items: exceptChat(state.items, chatId),
+        runs: filter(state.runs, (run) => run.chatId !== chatId),
+        items: filter(state.items, (item) => item.chatId !== chatId),
+        requests: filter(
+          state.requests,
+          (request) => chatIdOf(state, request) !== chatId,
+        ),
       };
     }
     case ChatEvent.RunChanged: {
@@ -194,25 +245,21 @@ const receive = (state: MachineChats, event: ChatEventDto): MachineChats => {
   }
 };
 
-const isLost = (before: MachineChats, { status }: Connection): boolean => {
-  if (status !== ConnectionStatus.Connecting)
-    return status === ConnectionStatus.Offline;
-  return (
-    before.isConnectionLost ||
-    before.connection.status === ConnectionStatus.Online
-  );
-};
+const isLost = (before: MachineChats, { status }: LinkState): boolean =>
+  status === LinkStatus.Connecting
+    ? before.isLinkLost || before.link.status === LinkStatus.Online
+    : status !== LinkStatus.Online;
 
 export const machineChatsReducer = (
   state: MachineChats,
   action: MachineChatsAction,
 ): MachineChats => {
   switch (action.type) {
-    case 'connection-changed':
+    case 'link-changed':
       return {
         ...state,
-        connection: action.connection,
-        isConnectionLost: isLost(state, action.connection),
+        link: action.link,
+        isLinkLost: isLost(state, action.link),
       };
     case 'event-received':
       return receive(state, action.event);
@@ -222,7 +269,7 @@ export const machineChatsReducer = (
         ...state,
         requests: {
           ...state.requests,
-          [command.id]: { command, sentAt, rejection: null },
+          [command.id]: { command, sentAt, isAccepted: false, rejection: null },
         },
       };
     }

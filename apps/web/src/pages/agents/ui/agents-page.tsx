@@ -1,8 +1,8 @@
 import type React from 'react';
 
+import { useGetAgentsQuery } from '../../../shared/api';
 import { useMessages } from '../../../shared/i18n';
 import { Page, PendingPage } from '../../../shared/ui';
-import { useGetAgentsQuery } from '../api/agents-api';
 
 import { AgentList } from './agent-list';
 import { NoAgents } from './no-agents';

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
+import type { AccountStorage } from '../../../shared/session';
+
 import { noOpenChats, type OpenChats } from './open-chats';
+
+const NAME = 'open-chats';
 
 const uniqueIds = z.array(z.string()).transform((ids) => [...new Set(ids)]);
 
@@ -12,11 +16,9 @@ const storedSchema = z.object({
   ),
 });
 
-export const readOpenChats = (key: string): OpenChats => {
+export const readOpenChats = (storage: AccountStorage): OpenChats => {
   try {
-    const stored = storedSchema.parse(
-      JSON.parse(localStorage.getItem(key) ?? 'null'),
-    );
+    const stored = storedSchema.parse(JSON.parse(storage.get(NAME) ?? 'null'));
     return { ...noOpenChats, ...stored };
   } catch {
     return noOpenChats;
@@ -24,12 +26,6 @@ export const readOpenChats = (key: string): OpenChats => {
 };
 
 export const writeOpenChats = (
-  key: string,
+  storage: AccountStorage,
   { lastAgentId, byAgent }: OpenChats,
-): void => {
-  try {
-    localStorage.setItem(key, JSON.stringify({ lastAgentId, byAgent }));
-  } catch {
-    // Without storage tabs last until the page is closed.
-  }
-};
+): void => storage.set(NAME, JSON.stringify({ lastAgentId, byAgent }));

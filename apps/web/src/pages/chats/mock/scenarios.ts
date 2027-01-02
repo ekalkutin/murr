@@ -9,8 +9,9 @@ import {
   type QuestionDto,
 } from '@murr/contracts/daemon/chats';
 import { AvatarKind } from '@murr/contracts/server/agents';
+import { LinkProblem, NoPathReason, type LinkFailure } from '@murr/link/client';
 
-import { OfflineReason, type ChatAgent } from '../model/chats-source';
+import type { ChatAgent } from '../model/chats-source';
 
 import { MockChat } from './mock-chat';
 import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
@@ -27,7 +28,9 @@ export const Scenario = {
   PermissionsTightened: 'permissions-tightened',
   FolderTaken: 'folder-taken',
   Parallel: 'parallel',
-  Offline: 'offline',
+  MachineOffline: 'machine-offline',
+  NoDirectPath: 'no-direct-path',
+  MachineOutdated: 'machine-outdated',
   ConnectionLost: 'connection-lost',
   RunFailed: 'run-failed',
   SendRejected: 'send-rejected',
@@ -44,8 +47,8 @@ export type ScenarioData = {
   /** What the scenario shows first. */
   open: { agentId: string; chatId: string } | null;
   start?: (daemon: MockDaemon) => void;
-  offlineReason?: OfflineReason;
-  /** The connection is there at first and breaks after this time. */
+  failure?: LinkFailure;
+  /** The link is there at first and breaks after this time. */
   offlineAfterMs?: number;
   rejectsMessages?: boolean;
   agentsLoading?: 'forever' | 'fails-once';
@@ -54,10 +57,12 @@ export type ScenarioData = {
 const MAIN_MACHINE = {
   id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a01',
   name: 'Рабочий ноутбук',
+  publicKey: '',
 };
 const SERVER_MACHINE = {
   id: '5b0c6d4e-8a43-4f0e-9a5e-0d2f6c1b7a02',
   name: 'Домашний сервер',
+  publicKey: '',
 };
 
 const DEVELOPER: ChatAgent = {
@@ -361,6 +366,13 @@ const withChat = (
   ...rest,
 });
 
+const unreachable = (failure: LinkFailure): ScenarioData => ({
+  agents: AGENTS,
+  chats: readChats(),
+  open: openMainChat(DEVELOPER),
+  failure,
+});
+
 const SCENARIOS: Record<Scenario, () => ScenarioData> = {
   [Scenario.Normal]: () => {
     const chats = readChats();
@@ -491,19 +503,20 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
       },
     });
   },
-  [Scenario.Offline]: () => {
-    const chats = readChats();
-    return {
-      agents: AGENTS,
-      chats,
-      open: openMainChat(DEVELOPER),
-      offlineReason: OfflineReason.NetworkBlocked,
-    };
-  },
+  [Scenario.MachineOffline]: () =>
+    unreachable({ problem: LinkProblem.MachineOffline }),
+  [Scenario.NoDirectPath]: () =>
+    unreachable({
+      problem: LinkProblem.NoDirectPath,
+      reason: NoPathReason.DeviceNatStrict,
+      machineUdpPort: null,
+    }),
+  [Scenario.MachineOutdated]: () =>
+    unreachable({ problem: LinkProblem.MachineOutdated }),
   [Scenario.ConnectionLost]: () => {
     const chat = migrationChat();
     return withChat(chat, {
-      offlineReason: OfflineReason.TimedOut,
+      failure: { problem: LinkProblem.ChannelLost },
       offlineAfterMs: 2500,
       start: (daemon) =>
         daemon.work(chat, [{ kind: 'think', ms: 12_000 }, ...STREAMED_WORK]),

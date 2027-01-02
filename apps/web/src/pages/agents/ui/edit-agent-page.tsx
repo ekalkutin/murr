@@ -7,11 +7,11 @@ import {
   type UpdateAgentDto,
 } from '@murr/contracts/server/agents';
 
-import { useGetMachinesQuery } from '../../../shared/api';
+import { useGetAgentsQuery, useGetMachinesQuery } from '../../../shared/api';
 import { Routes } from '../../../shared/config';
 import { useMessages } from '../../../shared/i18n';
 import { PendingPage } from '../../../shared/ui';
-import { useGetAgentsQuery, useUpdateAgentMutation } from '../api/agents-api';
+import { useUpdateAgentMutation } from '../api/agents-api';
 import { findRuntime, withUsableRuntimes } from '../model/usable-runtimes';
 
 import { AgentForm } from './agent-form';

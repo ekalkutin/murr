@@ -67,9 +67,6 @@ export default {
   noMachineTitle: 'У агента нет машины',
   noMachineText: 'Выберите runtime в его настройках, чтобы начать чат.',
   openSettings: 'Открыть настройки',
-  unsupportedTitle: 'Нужно обновить Murr на машине',
-  unsupportedText:
-    'Программа на машине «{{machine}}» говорит на другой версии протокола. Выполните там «murr update».',
 
   agentOffline: 'нет связи',
   markNeedsAnswer: 'Ждёт вашего ответа',
@@ -82,6 +79,7 @@ export default {
   feed: 'Сообщения',
   loadEarlier: 'Показать более ранние',
   toLatest: 'К последним сообщениям',
+  toAnswer: 'Агент ждёт ответа',
   copy: 'Скопировать',
   copied: 'Скопировано',
   copyFailed: 'Не удалось скопировать',
@@ -131,16 +129,48 @@ export default {
   questionsSkipped: 'Вы пропустили вопросы',
   questionsExpired: 'Агент больше не ждёт ответов',
 
-  parallelTitle: 'В этой же папке работает другой чат',
+  parallelTitle: 'Агент уже работает в другом чате',
   parallelText:
-    'Сейчас идёт и «{{title}}». Агенты могут затереть правки друг друга.',
+    'Сейчас идёт «{{title}}». В общих папках правки могут затереть друг друга.',
   openChat: 'Открыть',
-  offlineTitle: 'Нет прямого соединения с машиной «{{machine}}»',
-  offlineBlocked: 'Его не пропускает ваша сеть или сеть машины.',
-  offlineTimedOut: 'Машина перестала отвечать.',
-  offlineAdvice:
-    'Подключите оба устройства к одному VPN, например Tailscale, и попробуйте ещё раз.',
   connecting: 'Подключаемся к машине «{{machine}}»…',
+  reconnecting: 'Связь прервалась, подключаемся снова…',
+  linkFailedTitle: 'Нет связи с машиной «{{machine}}»',
+  machineOfflineTitle: 'Машина «{{machine}}» не в сети',
+  noPathTitle: 'Нет прямого пути к машине «{{machine}}»',
+  machineOutdatedTitle: 'Обновите Murr на машине «{{machine}}»',
+  serverUnreachable: 'Сервер Murr не отвечает. Проверьте интернет.',
+  signedOut: 'Вы вышли из аккаунта. Войдите ещё раз.',
+  machineOffline: 'Когда она включится, чаты откроются сами.',
+  machineNotFound: 'Её больше нет в вашем аккаунте.',
+  machineNotAnswering:
+    'Она в сети, но не отвечает. Возможно, на ней старый Murr: выполните там «murr update».',
+  machineOutdated: 'Выполните там «murr update».',
+  clientOutdated: 'Murr в браузере устарел. Перезагрузите страницу.',
+  tooManyLinks: 'К ней уже слишком много подключений. Закройте лишние вкладки.',
+  machineUnable:
+    'Прямые соединения на ней не работают. Выполните там «murr update».',
+  chatsUnavailable: 'Чаты на ней не открылись. Перезапустите там Murr.',
+  channelLost: 'Она перестала отвечать. Пробуем подключиться ещё.',
+  machineNotVerified:
+    'Вместо неё отвечает кто-то другой, поэтому мы не подключились. Если вы переустановили Murr, привяжите машину заново.',
+  deviceRefused:
+    'Она не приняла это устройство. Выйдите из аккаунта и войдите снова.',
+  browserUnsupported:
+    'Этот браузер не умеет соединяться напрямую. Откройте Murr в Chrome, Edge, Firefox или Safari.',
+  localNetworkDenied:
+    'Браузеру запрещён доступ к локальной сети. Разрешите его в настройках этого сайта.',
+  deviceUdpBlocked: 'Сеть этого устройства не пропускает прямые соединения.',
+  machineFirewall: 'На ней закрыт вход снаружи.',
+  machineUdpBlocked: 'Сеть машины не пропускает прямые соединения.',
+  deviceNatStrict: 'Сеть этого устройства не пускает напрямую.',
+  machineNatStrict: 'Сеть машины не пускает напрямую.',
+  packetsBlocked: 'Сети не пропускают устройства друг к другу.',
+  useVpn: 'Подключите оба устройства к одному VPN, например Tailscale.',
+  inCloud: 'Машина в облаке?',
+  openPort: 'Откройте на ней входящий UDP-порт {{port}}.',
+  chooseAndOpenPort:
+    'Выполните там «murr udp-port {{port}}» и откройте входящий UDP-порт {{port}}.',
   dismiss: 'Закрыть',
 
   message: 'Сообщение',

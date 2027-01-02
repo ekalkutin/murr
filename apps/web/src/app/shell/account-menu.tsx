@@ -15,13 +15,13 @@ import {
 
 import { Routes } from '../../shared/config';
 import { useMessages } from '../../shared/i18n';
-import { useAccount, useSignOutMutation } from '../../shared/session';
+import { useAccount, useSignOut } from '../../shared/session';
 
 import { AccountTile } from './account-tile';
 
 export const AccountMenu: React.FC = () => {
   const { email } = useAccount();
-  const [signOut, { isError }] = useSignOutMutation();
+  const { signOut, isError } = useSignOut();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const t = useMessages('shell');
@@ -48,7 +48,7 @@ export const AccountMenu: React.FC = () => {
           <SettingsIcon />
           {t('settings')}
         </DropdownMenuItem>
-        <DropdownMenuItem closeOnClick={false} onClick={() => void signOut()}>
+        <DropdownMenuItem closeOnClick={false} onClick={signOut}>
           <LogOutIcon />
           {t('signOut')}
         </DropdownMenuItem>

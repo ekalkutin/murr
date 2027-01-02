@@ -66,9 +66,6 @@ export default {
   noMachineTitle: 'The agent has no machine',
   noMachineText: 'Choose a runtime in its settings to start a chat.',
   openSettings: 'Open its settings',
-  unsupportedTitle: 'Murr on the machine needs an update',
-  unsupportedText:
-    'The program on “{{machine}}” speaks another version of the protocol. Run “murr update” there.',
 
   agentOffline: 'no connection',
   markNeedsAnswer: 'Waits for your answer',
@@ -80,6 +77,7 @@ export default {
   ready: '{{name}} is ready',
   feed: 'Messages',
   loadEarlier: 'Load earlier messages',
+  toAnswer: 'The agent waits for an answer',
   toLatest: 'Go to the latest messages',
   copy: 'Copy',
   copied: 'Copied',
@@ -134,12 +132,46 @@ export default {
   parallelText:
     '“{{title}}” is running too. The agents may overwrite each other’s changes.',
   openChat: 'Open it',
-  offlineTitle: 'No direct connection to “{{machine}}”',
-  offlineBlocked: 'Your network or the network of the machine blocks it.',
-  offlineTimedOut: 'The machine stopped responding.',
-  offlineAdvice:
-    'Put both devices on one VPN, for example Tailscale, and try again.',
   connecting: 'Connecting to “{{machine}}”…',
+  reconnecting: 'The connection broke, connecting again…',
+  linkFailedTitle: 'No connection to “{{machine}}”',
+  machineOfflineTitle: '“{{machine}}” is offline',
+  noPathTitle: 'No direct path to “{{machine}}”',
+  machineOutdatedTitle: 'Update Murr on “{{machine}}”',
+  serverUnreachable: 'The Murr server does not answer. Check the internet.',
+  signedOut: 'You are signed out. Sign in again.',
+  machineOffline: 'The chats will open by themselves once it is on.',
+  machineNotFound: 'It is no longer in your account.',
+  machineNotAnswering:
+    'It is online but does not answer. It may have an old Murr: run “murr update” there.',
+  machineOutdated: 'Run “murr update” there.',
+  clientOutdated: 'Murr in the browser is out of date. Reload the page.',
+  tooManyLinks:
+    'It has too many connections already. Close the tabs you do not need.',
+  machineUnable:
+    'Direct connections do not work on it. Run “murr update” there.',
+  chatsUnavailable: 'The chats on it did not open. Restart Murr there.',
+  channelLost: 'It stopped answering. We keep trying to connect.',
+  machineNotVerified:
+    'Somebody else answers in its place, so we did not connect. If you reinstalled Murr, pair the machine again.',
+  deviceRefused: 'It did not accept this device. Sign out and sign in again.',
+  browserUnsupported:
+    'This browser cannot connect directly. Open Murr in Chrome, Edge, Firefox or Safari.',
+  localNetworkDenied:
+    'The browser may not use the local network. Allow it in the settings of this site.',
+  deviceUdpBlocked: 'The network of this device blocks direct connections.',
+  machineFirewall: 'It is closed from the outside.',
+  machineUdpBlocked: 'The network of the machine blocks direct connections.',
+  deviceNatStrict:
+    'The network of this device does not let it connect directly.',
+  machineNatStrict:
+    'The network of the machine does not let it connect directly.',
+  packetsBlocked: 'The networks do not let the devices reach each other.',
+  useVpn: 'Connect both devices to the same VPN, for example Tailscale.',
+  inCloud: 'Is the machine in a cloud?',
+  openPort: 'Open the incoming UDP port {{port}} on it.',
+  chooseAndOpenPort:
+    'Run “murr udp-port {{port}}” there and open the incoming UDP port {{port}}.',
   dismiss: 'Dismiss',
 
   message: 'Message',

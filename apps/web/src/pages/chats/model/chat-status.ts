@@ -46,13 +46,13 @@ export const chatsMark = (chats: ChatDto[]): ChatMark | null =>
 
 /** Nobody knows whether an agent works while its machine is out of reach. */
 export const agentMark = (
-  { isConnectionLost }: MachineChats,
+  { isLinkLost }: MachineChats,
   chats: ChatDto[],
 ): ChatMark | null =>
   mostUrgent(
     chats
       .map(chatMark)
-      .filter((mark) => !isConnectionLost || mark !== ChatMark.Working),
+      .filter((mark) => !isLinkLost || mark !== ChatMark.Working),
   );
 
 export const chatsOfAgent = (
@@ -79,9 +79,11 @@ export const sideChatsOfAgent = (
   chatsOfAgent(state, id).filter((chat) => chat.id !== mainChatId);
 
 /** Other chats where the agent changes the same folder right now. */
-export const parallelChats = (state: MachineChats, chat: ChatDto): ChatDto[] =>
-  isActive(chat.latestRun)
-    ? chatsOfAgent(state, chat.agentId).filter(
-        ({ id, latestRun }) => id !== chat.id && isActive(latestRun),
-      )
-    : [];
+export const parallelChats = (
+  state: MachineChats,
+  agentId: string,
+  chatId: string | null,
+): ChatDto[] =>
+  chatsOfAgent(state, agentId).filter(
+    ({ id, latestRun }) => id !== chatId && isActive(latestRun),
+  );

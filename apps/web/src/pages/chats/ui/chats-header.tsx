@@ -41,7 +41,10 @@ export const ChatsHeader: React.FC<Props> = (props) => {
   const main = chatOfAgent(state, agent, agent.mainChatId);
   const mainMark = main && !isMain ? chatMark(main) : null;
   const sideChats = sideChatsOfAgent(state, agent);
-  const openSideChats = (openChats.byAgent[agent.id]?.chatIds ?? []).flatMap(
+  const openIds = new Set(openChats.byAgent[agent.id]?.chatIds);
+  // Another window may have closed the tab of the chat that is open here.
+  if (chatId && !isMain) openIds.add(chatId);
+  const openSideChats = [...openIds].flatMap(
     (id) => chatOfAgent(state, agent, id) ?? [],
   );
   const tabs = chatId ? openSideChats : [...openSideChats, null];

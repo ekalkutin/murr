@@ -1,0 +1,38 @@
+import { UnplugIcon } from 'lucide-react';
+import type React from 'react';
+
+import type { LinkFailure } from '@murr/link/client';
+import { Button } from '@murr/ui/primitives/button';
+
+import { useMessages } from '../../../shared/i18n';
+
+import { ComposerNotice } from './composer-notice';
+import { useLinkFailureText } from './link-failure-text';
+
+type Props = {
+  machineName: string;
+  failure: LinkFailure;
+  onRetry: () => void;
+};
+
+/** The chat stays on screen, but nothing can be sent. */
+export const OfflineNotice: React.FC<Props> = (props) => {
+  const { machineName, failure, onRetry } = props;
+  const t = useMessages('chats');
+  const { title, text } = useLinkFailureText(failure, machineName);
+
+  return (
+    <ComposerNotice
+      tone='destructive'
+      icon={UnplugIcon}
+      title={title}
+      action={
+        <Button variant='ghost' size='sm' onClick={onRetry}>
+          {t('retry')}
+        </Button>
+      }
+    >
+      {text}
+    </ComposerNotice>
+  );
+};

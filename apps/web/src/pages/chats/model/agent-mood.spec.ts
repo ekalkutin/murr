@@ -9,7 +9,7 @@ import { agentMark, ChatMark } from './chat-status';
 import { initialMachineChats } from './machine-chats';
 
 const online = initialMachineChats;
-const lost = { ...initialMachineChats, isConnectionLost: true };
+const lost = { ...initialMachineChats, isLinkLost: true };
 
 const chat = (status: RunStatus, changes: Partial<ChatDto> = {}) =>
   ({

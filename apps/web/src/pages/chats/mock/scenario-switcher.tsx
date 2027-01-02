@@ -14,13 +14,14 @@ import {
 import { Routes } from '../../../shared/config';
 import { useLanguage, type Locale } from '../../../shared/i18n';
 
-import { startScenario } from './mock-session';
+import { endScenario, startScenario, useMockSession } from './mock-session';
 import { Scenario } from './scenarios';
 
 /** Apart from the other messages, so that they stay out of the release too. */
-const LABELS: Record<Locale, Record<Scenario | 'title', string>> = {
+const LABELS: Record<Locale, Record<Scenario | 'title' | 'real', string>> = {
   en: {
     title: 'Scenario',
+    real: 'Real chats',
     [Scenario.Normal]: 'Normal chat',
     [Scenario.Streaming]: 'The agent is writing',
     [Scenario.Approval]: 'Permission request',
@@ -32,7 +33,9 @@ const LABELS: Record<Locale, Record<Scenario | 'title', string>> = {
     [Scenario.PermissionsTightened]: 'Stopped to ask for permission',
     [Scenario.FolderTaken]: 'A folder was taken away',
     [Scenario.Parallel]: 'Parallel chats',
-    [Scenario.Offline]: 'No direct connection',
+    [Scenario.MachineOffline]: 'Machine offline',
+    [Scenario.NoDirectPath]: 'No direct path',
+    [Scenario.MachineOutdated]: 'Old Murr on the machine',
     [Scenario.ConnectionLost]: 'Connection lost in a chat',
     [Scenario.RunFailed]: 'Run failed',
     [Scenario.SendRejected]: 'The machine rejects messages',
@@ -43,6 +46,7 @@ const LABELS: Record<Locale, Record<Scenario | 'title', string>> = {
   },
   ru: {
     title: 'Сценарий',
+    real: 'Настоящие чаты',
     [Scenario.Normal]: 'Обычный чат',
     [Scenario.Streaming]: 'Агент пишет ответ',
     [Scenario.Approval]: 'Запрос разрешения',
@@ -54,7 +58,9 @@ const LABELS: Record<Locale, Record<Scenario | 'title', string>> = {
     [Scenario.PermissionsTightened]: 'Остановлен, чтобы спрашивать',
     [Scenario.FolderTaken]: 'У агента забрали папку',
     [Scenario.Parallel]: 'Параллельные чаты',
-    [Scenario.Offline]: 'Нет прямого соединения',
+    [Scenario.MachineOffline]: 'Машина не в сети',
+    [Scenario.NoDirectPath]: 'Нет прямого пути',
+    [Scenario.MachineOutdated]: 'Старый Murr на машине',
     [Scenario.ConnectionLost]: 'Связь пропала в чате',
     [Scenario.RunFailed]: 'Ошибка в работе',
     [Scenario.SendRejected]: 'Машина не принимает сообщения',
@@ -65,18 +71,23 @@ const LABELS: Record<Locale, Record<Scenario | 'title', string>> = {
   },
 };
 
-type Props = {
-  current: Scenario;
-};
+const REAL = 'real';
+const CHOICES = [REAL, ...Object.values(Scenario)] as const;
+type Choice = (typeof CHOICES)[number];
 
-export const ScenarioSwitcher: React.FC<Props> = (props) => {
-  const { current } = props;
+export const ScenarioSwitcher: React.FC = () => {
+  const current: Choice = useMockSession()?.scenario ?? REAL;
   const { locale } = useLanguage();
   const navigate = useNavigate();
   const labels = LABELS[locale];
 
-  const choose = (scenario: Scenario) => {
-    const { open } = startScenario(scenario);
+  const choose = (choice: Choice) => {
+    if (choice === REAL) {
+      endScenario();
+      void navigate(Routes.Chats);
+      return;
+    }
+    const { open } = startScenario(choice);
     void navigate(open ? generatePath(Routes.Chat, open) : Routes.Chats);
   };
 
@@ -98,15 +109,15 @@ export const ScenarioSwitcher: React.FC<Props> = (props) => {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-72'>
         <DropdownMenuRadioGroup value={current} onValueChange={choose}>
-          {Object.values(Scenario).map((scenario) => (
+          {CHOICES.map((choice) => (
             <DropdownMenuRadioItem
-              key={scenario}
-              value={scenario}
+              key={choice}
+              value={choice}
               closeOnClick
               // Also starts the current one over.
-              onClick={() => scenario === current && choose(scenario)}
+              onClick={() => choice === current && choose(choice)}
             >
-              {labels[scenario]}
+              {labels[choice]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

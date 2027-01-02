@@ -14,10 +14,11 @@ import { useMessages } from '../../../shared/i18n';
 import { useMediaQuery } from '../../../shared/lib';
 import { isComposing } from '../lib/composition';
 import { TOUCH_SCREEN } from '../lib/screen-queries';
-import { useChats } from '../model/use-chats';
+import { useDraft } from '../model/chat-drafts';
 
 type Props = {
-  draftKey: string;
+  /** Where the device keeps the text until it is sent. */
+  draftName: string;
   label?: string;
   placeholder: string;
   sendLabel?: string;
@@ -37,15 +38,16 @@ const ROUND_BUTTON =
   'size-7 rounded-full pointer-coarse:size-9 disabled:bg-control-active disabled:text-muted-foreground disabled:opacity-100';
 
 export const Composer: React.FC<Props> = (props) => {
-  const { draftKey, placeholder, isOnline, onSend, onStop, isStopping } = props;
+  const { draftName, placeholder, isOnline, onSend, onStop, isStopping } =
+    props;
   const t = useMessages('chats');
   const { label = t('message'), sendLabel = t('send'), startAction } = props;
   const { takesFocus = true } = props;
   const [takesFocusAtFirst] = useState(takesFocus);
-  const { drafts } = useChats();
   const isTouch = useMediaQuery(TOUCH_SCREEN);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
+  const [draft, setDraft] = useDraft(draftName);
+  const text = draft ?? '';
   const [isTall, setIsTall] = useState(false);
   const isTooLong = text.length > ChatsLimits.messageMaxLength;
   const isEmpty = text.trim() === '';
@@ -67,16 +69,10 @@ export const Composer: React.FC<Props> = (props) => {
     setIsTall(height > ONE_LINE_HEIGHT);
   }, [text]);
 
-  const change = (next: string) => {
-    setText(next);
-    if (next) drafts.set(draftKey, next);
-    else drafts.delete(draftKey);
-  };
-
   const send = () => {
     if (!canSend) return;
     onSend(text);
-    change('');
+    setDraft(null);
     // The button that was pressed may become disabled.
     if (!isTouch) textareaRef.current?.focus();
   };
@@ -114,7 +110,7 @@ export const Composer: React.FC<Props> = (props) => {
         <InputGroupTextarea
           ref={textareaRef}
           value={text}
-          onChange={(event) => change(event.target.value)}
+          onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
           aria-label={label}
