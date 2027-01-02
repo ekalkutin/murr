@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { Logger } from '@nestjs/common';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -30,7 +30,12 @@ import { LocalClients } from '../infrastructure/local-socket/local-clients.js';
 import { FakeAgentRuntime } from '../testing/fake-agent-runtime.js';
 
 import { Chats } from './chats.js';
-import type { AgentFolder, AgentMemory, AgentSkills } from './ports/index.js';
+import type {
+  AgentFolder,
+  AgentMemory,
+  AgentSkills,
+  MachineMcpServers,
+} from './ports/index.js';
 
 const lock = { isAcquired: true };
 const machineId = crypto.randomUUID();
@@ -49,6 +54,7 @@ const createChats = () => {
     new AgentFoldersImpl(join(home, 'Murr'), new KnownAgents()),
     {} as AgentMemory,
     {} as AgentSkills,
+    { changes: EMPTY } as unknown as MachineMcpServers,
   );
 };
 
@@ -192,6 +198,7 @@ describe('when the server brings back an agent that is being deleted', () => {
       { delete: deleteFolder },
       {} as AgentMemory,
       {} as AgentSkills,
+      { changes: EMPTY } as unknown as MachineMcpServers,
     );
     chats.open(machineId, lock);
   });

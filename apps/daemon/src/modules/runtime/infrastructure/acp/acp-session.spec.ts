@@ -623,6 +623,53 @@ it.each(['request', 'action'])(
   },
 );
 
+it.each([
+  {
+    runtime: 'Claude',
+    action: { name: 'mcp__murr-shop__delete_order', rawInput: {} },
+    toolCall: {
+      name: 'mcp__murr-shop__delete_order',
+      rawInput: { orderId: 'A-17' },
+    },
+  },
+  {
+    runtime: 'Codex',
+    action: {
+      rawInput: {
+        server: 'murr-shop',
+        tool: 'delete_order',
+        arguments: { orderId: 'A-17' },
+      },
+      _meta: { is_mcp_tool_call: true },
+    },
+    toolCall: {},
+  },
+])(
+  'shows what $runtime calls an MCP tool with',
+  async ({ action, toolCall }) => {
+    await open();
+    await update({
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'call',
+      title: 'murr-shop: delete_order',
+      ...action,
+    });
+    void runtime.request(methods.client.session.requestPermission, {
+      sessionId: SESSION_ID,
+      title: 'Run MCP tool?',
+      options: OPTIONS,
+      subject: {
+        type: 'tool_call',
+        toolCall: { toolCallId: 'call', ...toolCall },
+      },
+    });
+
+    expect((await requestedApproval()).description).toBe(
+      'murr-shop: delete_order\n\n{\n  "orderId": "A-17"\n}',
+    );
+  },
+);
+
 it('cancels an approval that offers nothing it knows', async () => {
   await open();
 

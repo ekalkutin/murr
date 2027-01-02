@@ -71,7 +71,7 @@ export const AgentSkills: React.FC<Props> = (props) => {
     const linkNotice = isConnected ? null : (
       <LinkNotice machine={machine} link={link} />
     );
-    const newSkillPane = (
+    const newSplitViewPane = (
       <NewSkill
         machineId={machine.id}
         newSkill={newSkill}
@@ -82,7 +82,7 @@ export const AgentSkills: React.FC<Props> = (props) => {
     );
     if (!openSkill)
       return newSkill.isOpen ? (
-        newSkillPane
+        newSplitViewPane
       ) : (
         <ScreenState
           title={t('emptyTitle')}
@@ -113,7 +113,7 @@ export const AgentSkills: React.FC<Props> = (props) => {
         }
       >
         {newSkill.isOpen ? (
-          newSkillPane
+          newSplitViewPane
         ) : (
           <SkillDetails
             key={`${openSkill.name} ${openSkill.source.commit}`}

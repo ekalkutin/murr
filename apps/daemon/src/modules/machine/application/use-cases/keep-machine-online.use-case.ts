@@ -23,6 +23,7 @@ import {
 import { AgentsMemory } from '../../../agents/index.js';
 import { Chats, LocalClients } from '../../../chats/index.js';
 import { AllowedDevices, Links } from '../../../links/index.js';
+import { McpServers } from '../../../mcp/index.js';
 import {
   RuntimeSessions,
   UpdateRuntimeUseCase,
@@ -55,6 +56,7 @@ export class KeepMachineOnlineUseCase {
     private readonly updateRuntime: UpdateRuntimeUseCase,
     private readonly runtimeSessions: RuntimeSessions,
     private readonly agents: AgentsMemory,
+    private readonly mcpServers: McpServers,
     private readonly chats: Chats,
     private readonly localClients: LocalClients,
     private readonly devices: AllowedDevices,
@@ -82,6 +84,7 @@ export class KeepMachineOnlineUseCase {
     try {
       await this.localClients.start();
       this.agents.open(machine.id);
+      this.mcpServers.open(machine.id);
       this.chats.open(machine.id, this.lock);
       await this.openLinks(machine);
       while (machine && !stop.aborted)
@@ -116,6 +119,7 @@ export class KeepMachineOnlineUseCase {
       // Иначе переехал только сервер.
       if (current.id !== machine.id) {
         this.agents.open(current.id);
+        this.mcpServers.open(current.id);
         await this.chats.reopen(current.id, this.lock);
         await this.openLinks(current);
       }
@@ -162,6 +166,7 @@ export class KeepMachineOnlineUseCase {
       try {
         await this.chats.deleteAll(this.lock);
         this.agents.forget();
+        this.mcpServers.forget();
         await this.devices.forget();
         return true;
       } catch (error) {

@@ -6,6 +6,8 @@ export default {
   agentMenu: 'Menu of {{name}}',
   skills: 'Skills',
   memory: 'Memory',
+  mcp: 'MCP servers',
+  mcpTab: 'MCP',
   agentSettings: 'Agent settings',
   mainChat: 'Main chat',
   openMainChat: 'Open the main chat',

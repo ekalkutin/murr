@@ -8,6 +8,7 @@ import { machineRestorationText } from '@murr/contracts/server/machines';
 
 import type { AgentsMemory } from '../../../agents/index.js';
 import type { ChatStorage } from '../../../chats/index.js';
+import type { McpServers } from '../../../mcp/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
 import {
@@ -60,6 +61,7 @@ const chats = {
   open: vi.fn<ChatStorage['open']>(),
   delete: vi.fn<ChatStorage['delete']>(),
 };
+const mcpServers = { forget: vi.fn<McpServers['forget']>() };
 const agents = { forget: vi.fn<AgentsMemory['forget']>() };
 const pairMachine = new PairMachineUseCase(
   pairingStore,
@@ -68,6 +70,7 @@ const pairMachine = new PairMachineUseCase(
   lock,
   chats,
   agents as unknown as AgentsMemory,
+  mcpServers as unknown as McpServers,
 );
 
 const pair = (replace: boolean, serverUrl: string | null = null) =>
@@ -225,6 +228,7 @@ it('deletes the chats of the replaced machine under the lock', async () => {
   expect(pairingStore.save).toHaveBeenCalledBefore(chats.delete);
   expect(lock.acquire).toHaveBeenCalledBefore(chats.delete);
   expect(agents.forget).toHaveBeenCalledBefore(lock.release);
+  expect(mcpServers.forget).toHaveBeenCalledBefore(lock.release);
   expect(lock.release).toHaveBeenCalledOnce();
 });
 

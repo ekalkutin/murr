@@ -15,14 +15,16 @@ export class Executables {
 
   constructor(private readonly readShellPath: () => Promise<string>) {}
 
+  /** `command` — имя или полный путь. */
   public async find(command: string): Promise<Executable | null> {
     const folders = await this.searchFolders();
+    const paths = isAbsolute(command)
+      ? [command]
+      : folders.map((folder) => join(folder, command));
 
-    for (const folder of folders) {
-      const path = join(folder, command);
+    for (const path of paths)
       if (await isExecutable(path))
         return new Executable(path, folders.join(delimiter));
-    }
     return null;
   }
 

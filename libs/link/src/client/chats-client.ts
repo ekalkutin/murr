@@ -101,6 +101,11 @@ export class ChatsClient {
       case ChatEvent.MemoryListed:
       case ChatEvent.MemoryLoaded:
       case ChatEvent.MemorySaved:
+      case ChatEvent.McpServersListed:
+      case ChatEvent.McpServerUpdated:
+      case ChatEvent.McpServerRemoved:
+      case ChatEvent.McpServerChecked:
+      case ChatEvent.McpSignInStarted:
       case ChatEvent.SkillsListed:
       case ChatEvent.SkillsFound:
       case ChatEvent.SkillPreviewed:
@@ -117,6 +122,7 @@ export class ChatsClient {
             this.unanswered.delete(id);
         break;
       case ChatEvent.MessageChunk:
+      case ChatEvent.McpServersChanged:
         break;
       default:
         if (this.cursor) this.cursor = { ...this.cursor, seq: event.data.seq };

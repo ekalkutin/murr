@@ -3,6 +3,7 @@ import {
   ChatEvent,
   type ChatCommandDto,
   type ChatEventDto,
+  type McpServerDto,
 } from '@murr/contracts/daemon/chats';
 
 import type { AccountStorage } from '../../../shared/session';
@@ -37,6 +38,11 @@ export type NewCommand = ChatCommandDto extends infer Command
 
 type Machines = Record<string, MachineChats>;
 
+type McpListener = {
+  machineId: string;
+  onServers: (servers: McpServerDto[]) => void;
+};
+
 /** An answer comes in many small pieces, and the whole chat shows each. */
 const UPDATE_MS = 50;
 
@@ -48,6 +54,7 @@ export class ConnectedMachines {
   private readonly connections = new Map<string, MachineConnection>();
   private readonly requests = new AgentRequests();
   private readonly listeners = new Set<() => void>();
+  private readonly mcpListeners = new Set<McpListener>();
   private readonly storage: AccountStorage;
 
   constructor(storage: AccountStorage) {
@@ -119,6 +126,16 @@ export class ConnectedMachines {
     return this.requests.ask(connection, command, data, signal);
   };
 
+  /** Tells when they change, also on another device. */
+  public readonly watchMcpServers = (
+    machineId: string,
+    onServers: McpListener['onServers'],
+  ): (() => void) => {
+    const listener = { machineId, onServers };
+    this.mcpListeners.add(listener);
+    return () => this.mcpListeners.delete(listener);
+  };
+
   private pass(
     machineId: string,
     command: ChatCommandDto,
@@ -141,6 +158,10 @@ export class ConnectedMachines {
 
   private receive(machineId: string, event: ChatEventDto): void {
     this.requests.receive(event);
+    if (event.event === ChatEvent.McpServersChanged)
+      for (const listener of this.mcpListeners)
+        if (listener.machineId === machineId)
+          listener.onServers(event.data.servers);
     const before = this.machines[machineId]?.chats ?? {};
     this.change(machineId, { type: 'event-received', event });
     if (event.event === ChatEvent.ChatDeleted)

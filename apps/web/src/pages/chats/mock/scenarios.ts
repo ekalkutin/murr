@@ -7,6 +7,7 @@ import {
   RunFailureCode,
   RunStatus,
   type ApprovalDto,
+  type McpServerDto,
   type QuestionDto,
 } from '@murr/contracts/daemon/chats';
 import { AvatarKind } from '@murr/contracts/server/agents';
@@ -16,6 +17,7 @@ import type { ChatAgent } from '../model/chats-source';
 
 import { MockChat } from './mock-chat';
 import type { MockDaemon, Replies, WorkStep } from './mock-daemon';
+import { mcpServersOf } from './mock-mcp';
 import { MockMemory } from './mock-memory';
 import { MockSkills } from './mock-skills';
 
@@ -38,6 +40,7 @@ export const Scenario = {
   SendRejected: 'send-rejected',
   MemoryChanged: 'memory-changed',
   MemoryOutdated: 'memory-outdated',
+  NoMcpServers: 'no-mcp-servers',
   NoChats: 'no-chats',
   NoAgents: 'no-agents',
   Loading: 'loading',
@@ -57,6 +60,7 @@ export type ScenarioData = {
   rejectsMessages?: boolean;
   memory?: MockMemory;
   skills?: MockSkills;
+  mcpServers?: McpServerDto[];
   agentsLoading?: 'forever' | 'fails-once';
 };
 
@@ -587,6 +591,13 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
     open: openMainChat(DEVELOPER),
     memory: undefined,
     skills: undefined,
+    mcpServers: undefined,
+  }),
+  [Scenario.NoMcpServers]: () => ({
+    agents: AGENTS,
+    chats: readChats(),
+    open: openMainChat(DEVELOPER),
+    mcpServers: [],
   }),
   [Scenario.NoChats]: () => ({
     agents: AGENTS,
@@ -613,6 +624,7 @@ export const createScenario = (scenario: Scenario): ScenarioData => {
   return {
     memory: createMemory(),
     skills: new MockSkills(DEVELOPER.id),
+    mcpServers: mcpServersOf(DEVELOPER.id),
     ...SCENARIOS[scenario](),
   };
 };

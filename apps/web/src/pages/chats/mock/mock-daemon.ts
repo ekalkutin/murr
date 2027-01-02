@@ -25,6 +25,7 @@ import {
 } from '@murr/contracts/daemon/chats';
 
 import { MockChat } from './mock-chat';
+import type { MockMcp } from './mock-mcp';
 import type { MockMemory } from './mock-memory';
 import type { MockSkills } from './mock-skills';
 
@@ -52,6 +53,8 @@ type Options = {
   memory?: MockMemory;
   /** Missing in a Murr that is too old for it. */
   skills?: MockSkills;
+  /** Missing in a Murr that is too old for it. */
+  mcp?: MockMcp;
 };
 
 const PAGE_SIZE = 20;
@@ -257,6 +260,29 @@ export class MockDaemon {
           event: ChatEvent.SkillRemoved,
           data: { commandId: command.id },
         });
+      case ChatCommand.ListMcpServers:
+      case ChatCommand.SaveMcpServer:
+      case ChatCommand.RemoveMcpServer:
+      case ChatCommand.CheckMcpServer:
+      case ChatCommand.StartMcpSignIn:
+      case ChatCommand.FinishMcpSignIn:
+      case ChatCommand.SignOutMcpServer: {
+        const { mcp } = this.#options;
+        if (!mcp) throw new Rejection(ChatsErrorCode.InvalidCommand);
+        const answer = this.#checked(mcp.answer(command));
+        setTimeout(() => {
+          this.#emit(answer);
+          if (
+            answer.event === ChatEvent.McpServerUpdated ||
+            answer.event === ChatEvent.McpServerRemoved
+          )
+            this.#emit({
+              event: ChatEvent.McpServersChanged,
+              data: { servers: mcp.servers },
+            });
+        }, mcp.delayMsOf(command));
+        return;
+      }
     }
   }
 

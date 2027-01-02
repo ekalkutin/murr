@@ -14,7 +14,7 @@ import { Spinner } from '@murr/ui/primitives/spinner';
 import { useMessages } from '../../../shared/i18n';
 
 import type { NewSkillProps } from './new-skill';
-import { SkillPane } from './skill-pane';
+import { SplitViewPane } from './split-view-pane';
 import { useSkillReason } from './use-skill-reason';
 
 export const NewSkillLink: React.FC<NewSkillProps> = (props) => {
@@ -44,7 +44,7 @@ export const NewSkillLink: React.FC<NewSkillProps> = (props) => {
   };
 
   return (
-    <SkillPane
+    <SplitViewPane
       title={t('newSkill')}
       backLabel={t('backToSkills')}
       onBack={newSkill.close}
@@ -98,6 +98,6 @@ export const NewSkillLink: React.FC<NewSkillProps> = (props) => {
           {renderHint()}
         </Field>
       </form>
-    </SkillPane>
+    </SplitViewPane>
   );
 };

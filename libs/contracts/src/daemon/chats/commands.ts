@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 import { MessageDelivery } from './dto/chat-item.dto.ts';
+import {
+  McpLimits,
+  mcpReturnSchema,
+  mcpServerNameSchema,
+  newMcpConnectionSchema,
+} from './dto/mcp-server.dto.ts';
 import { memoryFileSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { questionAnswersSchema } from './dto/question-form.dto.ts';
 import {
@@ -79,6 +85,40 @@ export const ChatCommand = {
    * be sent again.
    */
   SaveMemory: 'save-memory',
+  /**
+   * MCP servers belong to the machine, not to an agent. Nothing about them is
+   * saved with the chats. Answered with `mcp-servers-listed`.
+   */
+  ListMcpServers: 'list-mcp-servers',
+  /**
+   * Adds a server or replaces the one with this id. Agents get the change with
+   * their next message. Answered with `mcp-server-updated`.
+   *
+   * Another address drops the sign-in, and its keys and the secret of the app have
+   * to be given again: `null` is rejected with `MCP_SECRET_NEEDED`.
+   */
+  SaveMcpServer: 'save-mcp-server',
+  /**
+   * Also signs out. Agents lose a server with an address at once, and a program
+   * when they finish their work. Answered with `mcp-server-removed`, also if there
+   * is no such server.
+   */
+  RemoveMcpServer: 'remove-mcp-server',
+  /** Connects as an agent would. Answered with `mcp-server-checked`. */
+  CheckMcpServer: 'check-mcp-server',
+  /**
+   * Answered with `mcp-sign-in-started`. The sign-in waits for 10 minutes. If the
+   * same browser is open on the machine, a `loopback` one finishes by itself, and
+   * the client learns it from `mcp-servers-changed`.
+   */
+  StartMcpSignIn: 'start-mcp-sign-in',
+  /** Answered with `mcp-server-updated`, also if it is sent again. */
+  FinishMcpSignIn: 'finish-mcp-sign-in',
+  /**
+   * The machine forgets the tokens at once and then asks the service to revoke
+   * them. Answered with `mcp-server-updated`.
+   */
+  SignOutMcpServer: 'sign-out-mcp-server',
   /**
    * Only the skills added here, not those of the user and of projects. Nothing
    * about skills is saved with the chats. Answered with `skills-listed`.
@@ -221,6 +261,31 @@ export const saveMemorySchema = z.object({
 });
 export type SaveMemoryDto = z.infer<typeof saveMemorySchema>;
 
+export const saveMcpServerSchema = z.object({
+  /** A new one for a new server. */
+  serverId: z.uuid(),
+  name: mcpServerNameSchema,
+  agentIds: z.array(z.uuid()).max(McpLimits.agentsMaxCount),
+  connection: newMcpConnectionSchema,
+});
+export type SaveMcpServerDto = z.infer<typeof saveMcpServerSchema>;
+
+const mcpServerIdSchema = z.object({ serverId: z.uuid() });
+
+export const startMcpSignInSchema = mcpServerIdSchema.extend({
+  return: mcpReturnSchema,
+});
+export type StartMcpSignInDto = z.infer<typeof startMcpSignInSchema>;
+
+export const finishMcpSignInSchema = z.object({
+  /**
+   * The whole query of the callback page or of the address the user has pasted.
+   * It has a one-time code: remove it from the address bar first.
+   */
+  query: z.string().min(1).max(McpLimits.returnMaxLength),
+});
+export type FinishMcpSignInDto = z.infer<typeof finishMcpSignInSchema>;
+
 export const listSkillsSchema = z.object({ agentId: z.uuid() });
 
 export const findSkillsSchema = z.object({
@@ -330,6 +395,34 @@ export const chatCommandSchema = z.discriminatedUnion('command', [
   commandIdSchema.extend({
     command: z.literal(ChatCommand.SaveMemory),
     data: saveMemorySchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.ListMcpServers),
+    data: z.object({}),
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.SaveMcpServer),
+    data: saveMcpServerSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.RemoveMcpServer),
+    data: mcpServerIdSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.CheckMcpServer),
+    data: mcpServerIdSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.StartMcpSignIn),
+    data: startMcpSignInSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.FinishMcpSignIn),
+    data: finishMcpSignInSchema,
+  }),
+  commandIdSchema.extend({
+    command: z.literal(ChatCommand.SignOutMcpServer),
+    data: mcpServerIdSchema,
   }),
   commandIdSchema.extend({
     command: z.literal(ChatCommand.ListSkills),

@@ -11,6 +11,7 @@ export {
 export { AgentFolder } from './agent-folder.js';
 export { AgentMemory } from './agent-memory.js';
 export { AgentSkills } from './agent-skills.js';
+export { MachineMcpServers } from './machine-mcp-servers.js';
 export { ChatStorage, type AcquiredLock } from './chat-storage.js';
 export { ChatsNotSaved } from './chats-not-saved.exception.js';
 export {

@@ -9,6 +9,7 @@ import { useMessages } from '../../../shared/i18n';
 import { useMediaQuery } from '../../../shared/lib';
 import { AgentAvatar, AvatarMotion, PageHeader } from '../../../shared/ui';
 import { WIDE_SCREEN } from '../lib/screen-queries';
+import { AgentSection } from '../model/agent-section';
 import {
   archivedChatsOfAgent,
   chatMark,
@@ -125,9 +126,11 @@ export const ChatsHeader: React.FC<Props> = (props) => {
           <div className='relative isolate flex h-full min-w-0 items-center'>
             <TabShape />
             {SectionIcon ? (
-              <span className='flex items-center gap-1.5 px-2 text-sm'>
-                <SectionIcon aria-hidden className='size-3.5' />
-                {title}
+              <span className='flex min-w-0 items-center gap-1.5 px-2 text-sm'>
+                <SectionIcon aria-hidden className='size-3.5 shrink-0' />
+                <span className='truncate'>
+                  {section === AgentSection.Mcp ? t('mcpTab') : title}
+                </span>
               </span>
             ) : (
               <ChatMenu

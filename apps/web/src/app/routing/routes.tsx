@@ -3,7 +3,7 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AgentsPage, EditAgentPage, NewAgentPage } from '../../pages/agents';
 import { AuthMode, AuthPage } from '../../pages/auth';
-import { ChatsPage, ChatsProvider } from '../../pages/chats';
+import { ChatsPage, ChatsProvider, McpReturnPage } from '../../pages/chats';
 import { ErrorPage } from '../../pages/error';
 import { MachinesPage } from '../../pages/machines';
 import {
@@ -62,9 +62,11 @@ export const routes: RouteObject[] = [
                       { path: Routes.NewChat, element: null },
                       { path: Routes.AgentMemory, element: null },
                       { path: Routes.AgentSkills, element: null },
+                      { path: Routes.AgentMcp, element: null },
                       { path: Routes.Chat, element: null },
                     ],
                   },
+                  { path: Routes.McpCallback, Component: McpReturnPage },
                   { path: Routes.Agents, Component: AgentsPage },
                   { path: Routes.NewAgent, Component: NewAgentPage },
                   { path: Routes.EditAgent, Component: EditAgentPage },

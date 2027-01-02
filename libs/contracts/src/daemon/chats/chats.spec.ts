@@ -5,10 +5,15 @@ import {
   chatEventSchema,
   ChatItemKind,
   ChatsLimits,
+  createMcpSignInState,
+  machineIdOfMcpReturn,
+  mcpReturnSchema,
+  mcpServerSchema,
   memoryFileSchema,
   MemoryLimits,
   memorySizeOf,
   protocolVersionSchema,
+  saveMcpServerSchema,
   skillFilePathSchema,
   skillNameSchema,
   skillSourceSchema,
@@ -320,6 +325,88 @@ describe('events', () => {
     expect(parseRun({ status: 'interrupted' })).toBe(true);
     expect(parseRun({ status: 'failed' })).toBe(false);
     expect(parseRun({ status: 'failed', failureReason: null })).toBe(true);
+  });
+});
+
+describe('MCP servers', () => {
+  const connection = {
+    type: 'url',
+    url: 'https://mcp.example.com/mcp',
+    query: [],
+    headers: [],
+    app: null,
+  };
+  const isValid = (changed: object, name = 'shop') =>
+    saveMcpServerSchema.safeParse({
+      serverId: id,
+      name,
+      agentIds: [id],
+      connection: { ...connection, ...changed },
+    }).success;
+
+  it.each([
+    'http://localhost:3000',
+    'http://192.168.1.5:8000/mcp',
+    'https://[::1]/mcp',
+  ])('takes the address %s', (url) => expect(isValid({ url })).toBe(true));
+
+  it.each([
+    'https://user:password@example.com/mcp',
+    'https://example.com/mcp?key=1',
+    'https://example.com/mcp#a',
+    'file:///etc/passwd',
+    'example.com',
+  ])('refuses the address %s', (url) => expect(isValid({ url })).toBe(false));
+
+  it.each(['Shop', 'my shop', 'a__b', '', '-a', 'a'.repeat(33)])(
+    'refuses the name %j',
+    (name) => expect(isValid({}, name)).toBe(false),
+  );
+
+  it('refuses headers that would become other headers, and repeated names', () => {
+    const header = { name: 'X-Key', value: 'a' };
+    expect(isValid({ headers: [header] })).toBe(true);
+    expect(isValid({ headers: [{ ...header, value: 'a\r\nHost: b' }] })).toBe(
+      false,
+    );
+    expect(isValid({ headers: [{ ...header, name: 'X: a' }] })).toBe(false);
+    expect(isValid({ headers: [header, header] })).toBe(false);
+  });
+
+  it('never carries a value of a secret back', () => {
+    const server = {
+      id,
+      name: 'shop',
+      agentIds: [],
+      connection: { type: 'command', command: 'npx', args: [], env: ['KEY'] },
+    };
+    expect(mcpServerSchema.safeParse(server).success).toBe(true);
+    const env = [{ name: 'KEY', value: 'a' }];
+    expect(
+      mcpServerSchema.safeParse({
+        ...server,
+        connection: { ...server.connection, env },
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ['https://murr.example.com', true],
+    ['http://localhost:8080', true],
+    ['http://192.168.1.5:8080', false],
+    ['http://localhost.evil.com', false],
+    ['https://murr.example.com/path', false],
+  ])('returns to %s: %s', (origin, isAllowed) =>
+    expect(mcpReturnSchema.safeParse({ to: 'web', origin }).success).toBe(
+      isAllowed,
+    ),
+  );
+
+  it('tells which machine waits for the answer', () => {
+    const state = createMcpSignInState(id, 'secret');
+    expect(machineIdOfMcpReturn(`?code=a&state=${state}&iss=b`)).toBe(id);
+    expect(machineIdOfMcpReturn('?code=a&state=foreign')).toBe(null);
+    expect(machineIdOfMcpReturn('?code=a')).toBe(null);
   });
 });
 

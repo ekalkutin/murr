@@ -36,6 +36,27 @@ export const ChatsErrorCode = {
   MemoryFull: 'MEMORY_FULL',
   /** Something else is in place of the file or folder, for example a link. */
   MemoryUnreadable: 'MEMORY_UNREADABLE',
+  McpServerNotFound: 'MCP_SERVER_NOT_FOUND',
+  /** Another server has this name. */
+  McpNameTaken: 'MCP_NAME_TAKEN',
+  /** There are already `serversMaxCount` servers. */
+  McpServersFull: 'MCP_SERVERS_FULL',
+  /** `null` stands for a value the machine does not have, or had for another address. */
+  McpSecretNeeded: 'MCP_SECRET_NEEDED',
+  /** The file with the servers is damaged. Nothing is overwritten. */
+  McpUnreadable: 'MCP_UNREADABLE',
+  /** The server does not say how to sign in, or not in a safe way. */
+  McpSignInUnsupported: 'MCP_SIGN_IN_UNSUPPORTED',
+  /** The service does not register Murr by itself: the user needs an own app. */
+  McpAppNeeded: 'MCP_APP_NEEDED',
+  /** The service did not register this return address. Offer `loopback`. */
+  McpReturnRefused: 'MCP_RETURN_REFUSED',
+  /** The server or the service did not answer. Worth trying again. */
+  McpSignInUnavailable: 'MCP_SIGN_IN_UNAVAILABLE',
+  /** Nobody waits for this answer: it is late, was used, or is from elsewhere. */
+  McpSignInUnknown: 'MCP_SIGN_IN_UNKNOWN',
+  /** The user or the service said no. */
+  McpSignInRefused: 'MCP_SIGN_IN_REFUSED',
   /** Not a link to a repository, folder or `SKILL.md` on github.com. */
   SkillLinkInvalid: 'SKILL_LINK_INVALID',
   /** No such repository, branch or tag, or the repository is private. */

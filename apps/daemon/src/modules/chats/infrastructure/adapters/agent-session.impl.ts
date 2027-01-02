@@ -44,8 +44,8 @@ type Options = Readonly<{
   permissionModes: Observable<PermissionMode>;
   /** Не считая режима прав: он меняется без новой сессии. */
   hasNewSettings: () => boolean;
-  /** Папку, с которой сессию открыли, у агента забрали. */
-  hasLostFolder: () => boolean;
+  /** У агента забрали папку или программу, с которой сессию открыли. */
+  hasLostAccess: () => boolean;
 }>;
 
 /** `/compact`, но не сообщение, которое начинается с пути. */
@@ -122,7 +122,7 @@ export class AgentSessionImpl extends AgentSession {
   public override get isOutdated(): boolean {
     if (this.isRunning) return false;
     return (
-      this.options.hasLostFolder() ||
+      this.options.hasLostAccess() ||
       (this.isFree && this.options.hasNewSettings())
     );
   }
