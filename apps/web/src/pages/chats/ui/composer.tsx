@@ -16,7 +16,11 @@ import { useChats } from '../model/use-chats';
 
 type Props = {
   draftKey: string;
+  label?: string;
   placeholder: string;
+  sendLabel?: string;
+  /** Stands before the text, in the same line. */
+  startAction?: React.ReactNode;
   isOnline: boolean;
   onSend: (text: string) => void;
   /** Only while the agent works. */
@@ -25,11 +29,13 @@ type Props = {
 };
 
 const ONE_LINE_HEIGHT = 40;
-const ROUND_BUTTON = 'size-7 rounded-full pointer-coarse:size-9';
+const ROUND_BUTTON =
+  'size-7 rounded-full pointer-coarse:size-9 disabled:bg-control-active disabled:text-muted-foreground disabled:opacity-100';
 
 export const Composer: React.FC<Props> = (props) => {
   const { draftKey, placeholder, isOnline, onSend, onStop, isStopping } = props;
   const t = useMessages('chats');
+  const { label = t('message'), sendLabel = t('send'), startAction } = props;
   const { drafts } = useChats();
   const isTouch = useMediaQuery(TOUCH_SCREEN);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -64,6 +70,8 @@ export const Composer: React.FC<Props> = (props) => {
     if (!canSend) return;
     onSend(text);
     change('');
+    // The button that was pressed may become disabled.
+    if (!isTouch) textareaRef.current?.focus();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -88,17 +96,25 @@ export const Composer: React.FC<Props> = (props) => {
       <InputGroup
         className={`min-h-12 items-end! border-input! bg-control! p-0 opacity-100! ring-0! transition-[border-color,border-radius] has-[textarea:focus-visible]:border-dim-foreground! ${isTall ? 'rounded-xl!' : 'rounded-composer!'}`}
       >
+        {startAction && (
+          <InputGroupAddon
+            align='inline-start'
+            className='ml-0! p-2.25! pr-0! pointer-coarse:p-1.25! pointer-coarse:pr-0!'
+          >
+            {startAction}
+          </InputGroupAddon>
+        )}
         <InputGroupTextarea
           ref={textareaRef}
           value={text}
           onChange={(event) => change(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          aria-label={t('message')}
+          aria-label={label}
           aria-invalid={isTooLong}
           placeholder={placeholder}
           enterKeyHint={isTouch ? 'enter' : 'send'}
-          className='max-h-[33dvh] my-0.75 min-h-10 py-2.5 pr-2 pl-4 placeholder:truncate text-[15px]/5! outline-none! max-md:text-base/5!'
+          className={`max-h-[33dvh] my-0.75 min-h-10 py-2.5 pr-2 placeholder:truncate text-[15px]/5! outline-none! max-md:text-base/5! ${startAction ? 'pl-2 max-md:pr-0 max-md:pl-1' : 'pl-4'}`}
         />
         <InputGroupAddon
           align='inline-end'
@@ -121,8 +137,8 @@ export const Composer: React.FC<Props> = (props) => {
               variant='default'
               size='icon-sm'
               className={ROUND_BUTTON}
-              aria-label={t('send')}
-              disabled={!isOnline || isTooLong}
+              aria-label={sendLabel}
+              disabled={!isOnline || isTooLong || (!!startAction && isEmpty)}
             >
               <ArrowUpIcon />
             </InputGroupButton>

@@ -123,7 +123,11 @@ export const ChatsScreen: React.FC<Props> = (props) => {
           <aside
             className={`w-full shrink-0 border-input md:block md:w-70 md:border-r ${agentId ? 'hidden' : ''}`}
           >
-            <AgentList selection={selection} openChats={openChats} />
+            <AgentList
+              selection={selection}
+              openChats={openChats}
+              highlightedId={agentId}
+            />
           </aside>
           <section
             aria-label={title}

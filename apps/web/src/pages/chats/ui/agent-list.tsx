@@ -14,10 +14,12 @@ import { AgentRow } from './agent-row';
 type Props = {
   selection: ChatSelection;
   openChats: OpenChats;
+  /** Not only the agent on screen: the list of all chats keeps the last one. */
+  highlightedId: string | null;
 };
 
 export const AgentList: React.FC<Props> = (props) => {
-  const { selection, openChats } = props;
+  const { selection, openChats, highlightedId } = props;
   const { agents, machines } = useChats();
   const t = useMessages('chats');
   const navigate = useNavigate();
@@ -42,7 +44,7 @@ export const AgentList: React.FC<Props> = (props) => {
                 state={state}
                 chats={chats}
                 openChatId={isSelected ? selection.chatId : null}
-                isSelected={isSelected}
+                isSelected={agent.id === highlightedId}
                 onOpen={() =>
                   void navigate(
                     generatePath(Routes.Chat, {

@@ -16,9 +16,16 @@ export const ChatsView: React.FC<Props> = (props) => {
   const { headerActions } = props;
   const selection = useSelection();
   const { openChats, close } = useOpenChats(selection);
-  const isAllChats = useMatch(Routes.AllChats) !== null;
+  const isAllChats = useMatch(`${Routes.AllChats}/*`) !== null;
 
-  if (isAllChats) return <AllChats headerActions={headerActions} />;
+  if (isAllChats)
+    return (
+      <AllChats
+        selection={selection}
+        openChats={openChats}
+        headerActions={headerActions}
+      />
+    );
   return (
     <ChatsScreen
       selection={selection}

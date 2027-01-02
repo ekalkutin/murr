@@ -13,7 +13,7 @@ export const AllChatsSkeleton: React.FC = () => {
     <div
       role='status'
       aria-label={t('loading')}
-      className='mx-auto flex w-full max-w-xl flex-col gap-5 px-5 pt-8'
+      className='flex flex-col gap-4 px-2 pt-3'
     >
       {ROWS.map((row) => (
         <Skeleton key={row} className='bg-control-active h-5 w-full' />

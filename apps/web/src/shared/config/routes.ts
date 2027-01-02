@@ -6,6 +6,7 @@ export const Routes = {
   NewChat: '/chats/:agentId/new',
   Chat: '/chats/:agentId/:chatId',
   AllChats: '/threads',
+  ChatInAllChats: '/threads/:agentId/:chatId',
   Agents: '/agents',
   NewAgent: '/agents/new',
   EditAgent: '/agents/:agentId/edit',

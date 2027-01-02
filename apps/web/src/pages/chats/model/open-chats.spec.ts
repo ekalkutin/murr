@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { RunStatus, type ChatDto } from '@murr/contracts/daemon/chats';
+import {
+  ChatCommand,
+  ChatsErrorCode,
+  RunStatus,
+  type ChatDto,
+} from '@murr/contracts/daemon/chats';
 import { AvatarKind } from '@murr/contracts/server/agents';
 
-import { allChats, ChatSection } from './all-chats';
+import { allChats, ChatSection, chatSections } from './all-chats';
 import type { ChatAgent } from './chats-source';
-import { initialMachineChats } from './machine-chats';
+import {
+  initialMachineChats,
+  type MachineChats,
+  type Request,
+} from './machine-chats';
 import {
   chatToOpen,
   closeChat,
@@ -136,6 +145,11 @@ describe('chatToOpen', () => {
   });
 });
 
+const listedIds = (rest: Partial<MachineChats>) =>
+  chatSections(
+    allChats([agent], { [MACHINE.id]: { ...initialMachineChats, ...rest } }),
+  ).map(({ section, chats }) => [section, chats.map(({ id }) => id)]);
+
 it('lists side chats by what they want from the user, the latest first', () => {
   const chats = [
     chat('main', unread),
@@ -144,20 +158,47 @@ it('lists side chats by what they want from the user, the latest first', () => {
     chat('works', unread, RunStatus.Running),
     chat('unread', unread),
   ];
-  const sections = allChats([agent], {
-    [MACHINE.id]: {
-      ...initialMachineChats,
-      chats: Object.fromEntries(chats.map((each) => [each.id, each])),
-    },
-  });
   expect(
-    sections.map(({ section, chats }) => [
-      section,
-      chats.map(({ chat }) => chat.id),
-    ]),
+    listedIds({
+      chats: Object.fromEntries(chats.map((each) => [each.id, each])),
+    }),
   ).toEqual([
     [ChatSection.NeedsYou, ['unread']],
     [ChatSection.Working, ['works']],
     [ChatSection.Rest, ['new', 'old']],
+  ]);
+});
+
+it('lists a chat before its machine creates it', () => {
+  const request = (
+    chatId: string,
+    rejection: Request['rejection'] = null,
+  ): Request => ({
+    command: {
+      id: `create-${chatId}`,
+      command: ChatCommand.CreateChat,
+      data: {
+        chatId,
+        agentId: agent.id,
+        message: { id: `message-${chatId}`, text: 'Do it' },
+      },
+    },
+    sentAt: '2026-01-01T00:00:00.000Z',
+    rejection,
+  });
+  expect(
+    listedIds({
+      chats: { created: chat('created') },
+      requests: {
+        main: request('main'),
+        created: request('created'),
+        sent: request('sent'),
+        refused: request('refused', ChatsErrorCode.StorageFailed),
+      },
+    }),
+  ).toEqual([
+    [ChatSection.NeedsYou, ['refused']],
+    [ChatSection.Waiting, ['sent']],
+    [ChatSection.Rest, ['created']],
   ]);
 });

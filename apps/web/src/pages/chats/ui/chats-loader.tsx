@@ -11,6 +11,7 @@ import { pageTitle } from '../../../shared/lib';
 import { PageHeader, PagePanel } from '../../../shared/ui';
 import type { ChatAgent, ChatsSource } from '../model/chats-source';
 
+import { AllChatsHeader } from './all-chats-header';
 import { AllChatsSkeleton } from './all-chats-skeleton';
 import { ChatSkeleton } from './chat-skeleton';
 import { ChatsProvider } from './chats-provider';
@@ -27,7 +28,7 @@ const SKELETON_ROWS = [1, 2, 3];
 export const ChatsLoader: React.FC<Props> = (props) => {
   const { source, headerActions } = props;
   const t = useMessages('chats');
-  const isAllChats = useMatch(Routes.AllChats) !== null;
+  const isAllChats = useMatch(`${Routes.AllChats}/*`) !== null;
   const title = isAllChats ? t('allChats') : t('title');
   const [agents, setAgents] = useState<ChatAgent[]>();
   const [hasFailed, setHasFailed] = useState(false);
@@ -87,12 +88,11 @@ export const ChatsLoader: React.FC<Props> = (props) => {
           {t('noAgentsText')}
         </ScreenState>
       );
-    if (isAllChats) return <AllChatsSkeleton />;
     return (
       <div className='flex min-h-0 flex-1'>
         <div
           aria-hidden
-          className='flex w-full flex-col gap-1 border-input p-1 md:w-70 md:border-r'
+          className={`w-full shrink-0 flex-col gap-1 border-input p-1 md:flex md:w-70 md:border-r ${isAllChats ? 'hidden' : 'flex'}`}
         >
           {SKELETON_ROWS.map((row) => (
             <div key={row} className='flex h-15.5 items-center gap-2 p-2'>
@@ -104,9 +104,16 @@ export const ChatsLoader: React.FC<Props> = (props) => {
             </div>
           ))}
         </div>
-        <div className='hidden flex-1 md:flex'>
-          <ChatSkeleton />
-        </div>
+        {isAllChats ? (
+          <div className='mx-auto w-full max-w-xl px-3 pt-3'>
+            <Skeleton className='bg-control-active mb-2 h-12 rounded-composer' />
+            <AllChatsSkeleton />
+          </div>
+        ) : (
+          <div className='hidden flex-1 md:flex'>
+            <ChatSkeleton />
+          </div>
+        )}
       </div>
     );
   };
@@ -114,10 +121,14 @@ export const ChatsLoader: React.FC<Props> = (props) => {
   return (
     <React.Fragment>
       <title>{pageTitle(title)}</title>
-      <PageHeader>
-        <h1 className='truncate text-sm font-medium'>{title}</h1>
-        {headerActions}
-      </PageHeader>
+      {isAllChats ? (
+        <AllChatsHeader actions={headerActions} />
+      ) : (
+        <PageHeader>
+          <h1 className='truncate text-sm font-medium'>{title}</h1>
+          {headerActions}
+        </PageHeader>
+      )}
       <PagePanel>{renderState()}</PagePanel>
     </React.Fragment>
   );
