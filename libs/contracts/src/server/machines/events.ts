@@ -16,14 +16,27 @@ export const ServerEvent = {
 } as const;
 
 export const machineAgentsSchema = z.object({
-  /** All agents that run on this machine. Replaces the previous list. */
-  agents: z.array(machineAgentSchema),
+  /**
+   * All agents that run on this machine. Replaces the previous list. Without those
+   * that only a newer daemon can run: they must not cost it the whole list.
+   */
+  agents: z.array(z.unknown()).transform((agents) =>
+    agents.flatMap((agent) => {
+      const known = machineAgentSchema.safeParse(agent);
+      return known.success ? [known.data] : [];
+    }),
+  ),
   /**
    * Agents the user has deleted. Repeated until the machine confirms that their
    * chats and folders are gone. An agent missing from `agents` is not deleted: it
    * may have moved to another machine.
    */
   deletedAgentIds: z.array(z.uuid()),
+  /**
+   * Folders added to any agent of the account, also to deleted ones and to those
+   * on other machines. The machine never deletes them together with an agent.
+   */
+  projectFolders: z.array(z.string()),
 });
 export type MachineAgentsDto = z.infer<typeof machineAgentsSchema>;
 
@@ -99,10 +112,22 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
 export type DaemonEventDto = z.infer<typeof daemonEventSchema>;
 
 export const MachineCloseCode = {
-  /** The server does not know this machine or its key. */
+  /**
+   * The user has unpaired this machine, comes with `MACHINE_UNPAIRED_REASON`. The
+   * machine deletes its chats. Older servers also send the code, but without the
+   * reason, to machines they do not know.
+   */
   Unpaired: 4001,
   /** Another connection with the same key took over. */
   ConnectedElsewhere: 4002,
   /** The daemon speaks another protocol version. */
   UnsupportedProtocol: 4003,
+  /**
+   * The server does not know this machine or its key, for example because its
+   * database was restored from a backup. The machine keeps everything and tries
+   * again. Older daemons take it for a lost connection.
+   */
+  Unknown: 4004,
 } as const;
+
+export const MACHINE_UNPAIRED_REASON = 'unpaired';

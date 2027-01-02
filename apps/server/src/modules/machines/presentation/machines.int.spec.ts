@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { once } from 'node:events';
+import { on, once } from 'node:events';
 
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
   createdPairingCodeSchema,
   DaemonEvent,
   MACHINE_PROTOCOL_VERSION,
+  MACHINE_UNPAIRED_REASON,
   machineAuthenticationText,
   MachineCloseCode,
   MachinesApi,
@@ -42,7 +43,6 @@ import {
   RuntimeRepository,
 } from '../application/ports/index.js';
 import { PairingCode } from '../domain/entities/index.js';
-import { MachineId } from '../domain/value-objects/index.js';
 
 type Owner = Readonly<{ cookie: string; id: string }>;
 
@@ -116,11 +116,18 @@ const statusOf = async (id: string) => (await findMachine(id))?.status;
 const unpair = (id: string, { cookie }: Owner): Promise<Response> =>
   request('DELETE', MachinesApi.Unpair.replace(':machineId', id), { cookie });
 
+/** Сообщения ждут здесь: пришедшие подряд `once()` потерял бы. */
+const inboxes = new WeakMap<WebSocket, AsyncIterator<unknown[]>>();
+
 /** Список агентов приходит сам, здесь он не нужен. */
 const receive = async (socket: WebSocket): Promise<ServerEventDto> => {
-  const [data] = await once(socket, 'message');
-  const event = serverEventSchema.parse(JSON.parse(String(data)));
-  return event.event === ServerEvent.Agents ? receive(socket) : event;
+  const inbox = inboxes.get(socket) ?? on(socket, 'message');
+  inboxes.set(socket, inbox);
+  for (;;) {
+    const { value } = await inbox.next();
+    const event = serverEventSchema.parse(JSON.parse(String(value[0])));
+    if (event.event !== ServerEvent.Agents) return event;
+  }
 };
 
 const send = (socket: WebSocket, event: DaemonEventDto) =>
@@ -156,10 +163,24 @@ const connect = async (
   return socket;
 };
 
-const closeCode = async (socket: WebSocket): Promise<number> => {
-  const [code] = await once(socket, 'close');
-  return code;
+const closing = async (
+  socket: WebSocket,
+): Promise<{ code: number; reason: string }> => {
+  const [code, reason] = await once(socket, 'close');
+  return { code, reason: String(reason) };
 };
+
+const closeCode = async (socket: WebSocket): Promise<number> =>
+  (await closing(socket)).code;
+
+/** Как после отката сервера к копии, в которой этой машины ещё нет. */
+const forget = (id: string) =>
+  app.get(UnitOfWork).run(async () => {
+    await app
+      .get(Database)
+      .writer.orm.machines.Machine.where({ id })
+      .deleteFirst();
+  });
 
 beforeAll(async () => {
   app = await createApp();
@@ -301,7 +322,7 @@ it('does not let in a machine with a wrong key', async () => {
 
   const socket = await connect(id, privateKey);
 
-  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unknown);
   expect(await statusOf(id)).toBe(MachineStatus.Offline);
 });
 
@@ -313,13 +334,30 @@ it('disconnects an unpaired machine and does not let it back', async () => {
   expect((await unpair(id, stranger)).status).toBe(404);
   expect(await statusOf(id)).toBe(MachineStatus.Online);
 
-  const closed = closeCode(socket);
+  const unpaired = {
+    code: MachineCloseCode.Unpaired,
+    reason: MACHINE_UNPAIRED_REASON,
+  };
+  const closed = closing(socket);
   expect((await unpair(id, owner)).status).toBe(204);
 
-  expect(await closed).toBe(MachineCloseCode.Unpaired);
+  expect(await closed).toEqual(unpaired);
   expect(await statusOf(id)).toBeUndefined();
+  expect(await closing(await connect(id, privateKey))).toEqual(unpaired);
+});
+
+it('does not call a machine unpaired when it has never heard of it', async () => {
+  const { id, privateKey } = await pairMachine();
+  await forget(id);
   expect(await closeCode(await connect(id, privateKey))).toBe(
-    MachineCloseCode.Unpaired,
+    MachineCloseCode.Unknown,
+  );
+
+  const unpaired = await pairMachine();
+  await unpair(unpaired.id, owner);
+  const stolen = generateKeyPairSync('ed25519').privateKey;
+  expect(await closeCode(await connect(unpaired.id, stolen))).toBe(
+    MachineCloseCode.Unknown,
   );
 });
 
@@ -377,13 +415,11 @@ it('disconnects a machine that disappeared without being unpaired', async () => 
   const { id, privateKey } = await pairMachine();
   const socket = await connect(id, privateKey);
   await receive(socket);
-  await app
-    .get(UnitOfWork)
-    .run(() => app.get(MachineRepository).delete(new MachineId(id)));
+  await forget(id);
 
   send(socket, { event: DaemonEvent.Ping });
 
-  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unknown);
 });
 
 it('tells a machine that its key is used by another connection', async () => {
@@ -441,7 +477,7 @@ it('does not trust a report signed with a wrong key', async () => {
 
   const socket = await connect(id, privateKey, { protocolVersion: 0 });
 
-  expect(await closeCode(socket)).toBe(MachineCloseCode.Unpaired);
+  expect(await closeCode(socket)).toBe(MachineCloseCode.Unknown);
   expect(await findMachine(id)).toMatchObject({ version: null });
 });
 

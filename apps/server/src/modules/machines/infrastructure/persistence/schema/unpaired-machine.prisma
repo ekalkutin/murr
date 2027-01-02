@@ -1,0 +1,11 @@
+// use prisma-8
+
+namespace machines {
+  model UnpairedMachine {
+    id         Uuid     @id
+    publicKey  String
+    unpairedAt DateTime @default(now())
+
+    @@map("unpaired_machine")
+  }
+}

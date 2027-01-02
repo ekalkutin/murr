@@ -31,8 +31,8 @@ export class MachineConnectionsImpl extends MachineConnections {
     return this.connections.has(id.value);
   }
 
-  public override closeUnpaired(id: MachineId): void {
-    this.connections.get(id.value)?.close(DisconnectReason.Unpaired);
+  public override close(id: MachineId, reason: DisconnectReason): void {
+    this.connections.get(id.value)?.close(reason);
     this.connections.delete(id.value);
   }
 }

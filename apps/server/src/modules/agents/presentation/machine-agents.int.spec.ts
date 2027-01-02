@@ -151,6 +151,7 @@ it('tells a machine about its agents when it connects and when they change', asy
         },
       ],
       deletedAgentIds: [],
+      projectFolders: [],
     }),
   );
 
@@ -174,7 +175,7 @@ it('does not call an agent deleted when it moves to another machine', async () =
   await update(agent, { runtimeId: second.runtimeId });
 
   await vi.waitFor(() => expect(to.latest()?.agents).toHaveLength(1));
-  expect(from.latest()).toEqual({ agents: [], deletedAgentIds: [] });
+  expect(from.latest()).toMatchObject({ agents: [], deletedAgentIds: [] });
 });
 
 it('repeats a deletion until the machine confirms it', async () => {
@@ -184,7 +185,7 @@ it('repeats a deletion until the machine confirms it', async () => {
 
   const offlineBefore = connect(machine);
   await vi.waitFor(() =>
-    expect(offlineBefore.latest()).toEqual({
+    expect(offlineBefore.latest()).toMatchObject({
       agents: [],
       deletedAgentIds: [agent.id],
     }),
@@ -204,6 +205,30 @@ it('repeats a deletion until the machine confirms it', async () => {
     await createAgent(machine.runtimeId);
     expect(daemon.latest()?.agents).not.toEqual([]);
     expect(daemon.latest()?.deletedAgentIds).toEqual([]);
+  });
+});
+
+it('tells a machine about every project folder it must not delete', async () => {
+  const [machine, other] = [await addMachine(), await addMachine()];
+  const deleted = await createAgent(machine.runtimeId);
+  await update(deleted, { folders: ['/deleted/project'] });
+  const elsewhere = await createAgent(other.runtimeId);
+  await update(elsewhere, { folders: ['/other/machine'] });
+  const idle = await createAgent(machine.runtimeId);
+  await update(idle, { folders: ['/without/runtime'], runtimeId: null });
+  await request('DELETE', agentPath(deleted.id));
+
+  const daemon = connect(machine);
+
+  await vi.waitFor(() => {
+    expect(daemon.latest()?.deletedAgentIds).toEqual([deleted.id]);
+    expect(daemon.latest()?.projectFolders).toEqual(
+      expect.arrayContaining([
+        '/deleted/project',
+        '/other/machine',
+        '/without/runtime',
+      ]),
+    );
   });
 });
 

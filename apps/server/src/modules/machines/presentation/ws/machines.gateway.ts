@@ -16,6 +16,7 @@ import {
   authenticateMachineSchema,
   confirmAgentDeletedSchema,
   DaemonEvent,
+  MACHINE_UNPAIRED_REASON,
   MachineCloseCode,
   MachineHeartbeat,
   MachinesApi,
@@ -44,18 +45,27 @@ import { MachineId } from '../../domain/value-objects/index.js';
 
 import { CloseOnErrorFilter } from './filters/index.js';
 
-const closeCodes: Record<DisconnectReason, number> = {
-  [DisconnectReason.Unpaired]: MachineCloseCode.Unpaired,
-  [DisconnectReason.ConnectedElsewhere]: MachineCloseCode.ConnectedElsewhere,
+type CloseArguments = [code?: number, reason?: string];
+
+const UNPAIRED: CloseArguments = [
+  MachineCloseCode.Unpaired,
+  MACHINE_UNPAIRED_REASON,
+];
+
+const closings: Record<DisconnectReason, CloseArguments> = {
+  [DisconnectReason.Unpaired]: UNPAIRED,
+  [DisconnectReason.ConnectedElsewhere]: [MachineCloseCode.ConnectedElsewhere],
+  [DisconnectReason.Unknown]: [MachineCloseCode.Unknown],
 };
 
-const refusalCodes: Record<
+const refusals: Record<
   Exclude<ConnectResult, typeof ConnectResult.Connected>,
-  number | undefined
+  CloseArguments
 > = {
-  [ConnectResult.Unpaired]: MachineCloseCode.Unpaired,
-  [ConnectResult.UnsupportedProtocol]: MachineCloseCode.UnsupportedProtocol,
-  [ConnectResult.Closed]: undefined,
+  [ConnectResult.Unpaired]: UNPAIRED,
+  [ConnectResult.Unknown]: [MachineCloseCode.Unknown],
+  [ConnectResult.UnsupportedProtocol]: [MachineCloseCode.UnsupportedProtocol],
+  [ConnectResult.Closed]: [],
 };
 
 type SocketState = {
@@ -134,7 +144,7 @@ export class MachinesGateway
       updateRuntime: (kind) =>
         send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
       sendAgents: (data) => send(socket, { event: ServerEvent.Agents, data }),
-      close: (reason) => socket.close(closeCodes[reason]),
+      close: (reason) => socket.close(...closings[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
 
@@ -145,7 +155,7 @@ export class MachinesGateway
       connection,
     });
     if (result !== ConnectResult.Connected) {
-      socket.close(refusalCodes[result]);
+      socket.close(...refusals[result]);
       return;
     }
 

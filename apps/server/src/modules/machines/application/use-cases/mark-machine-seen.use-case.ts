@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { UnitOfWork } from '../../../../shared/kernel/index.js';
 import type { MachineId } from '../../domain/value-objects/index.js';
-import { MachineConnections, MachineRepository } from '../ports/index.js';
+import {
+  DisconnectReason,
+  MachineConnections,
+  MachineRepository,
+} from '../ports/index.js';
 
 @Injectable()
 export class MarkMachineSeenUseCase {
@@ -16,6 +20,12 @@ export class MarkMachineSeenUseCase {
     const isPaired = await this.unitOfWork.run(() =>
       this.machines.markSeen(id, new Date()),
     );
-    if (!isPaired) this.connections.closeUnpaired(id);
+    if (isPaired) return;
+
+    const key = await this.machines.findUnpairedKey(id);
+    this.connections.close(
+      id,
+      key ? DisconnectReason.Unpaired : DisconnectReason.Unknown,
+    );
   }
 }

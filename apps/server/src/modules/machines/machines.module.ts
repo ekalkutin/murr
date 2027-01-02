@@ -4,7 +4,7 @@ import { APPLICATION_PROVIDERS } from './application/index.js';
 import { MachineAgentsChannel } from './application/machine-agents-channel.js';
 import {
   CheckRuntimeOwnerUseCase,
-  FindMachineRuntimesUseCase,
+  FindMachineUseCase,
   FindOwnerMachinesUseCase,
 } from './application/use-cases/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
@@ -22,7 +22,7 @@ import {
   ],
   exports: [
     CheckRuntimeOwnerUseCase,
-    FindMachineRuntimesUseCase,
+    FindMachineUseCase,
     FindOwnerMachinesUseCase,
     MachineAgentsChannel,
   ],
