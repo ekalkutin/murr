@@ -1,14 +1,24 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rename,
+  rm,
+  stat,
+  utimes,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Logger } from '@nestjs/common';
 
 import type { AcpAdapter } from './acp-adapter.js';
 import { AdapterDownloadFailedException } from './adapter-download-failed.exception.js';
+import { flushToDisk } from './flush-to-disk.js';
 import { downloadPackage } from './npm-package.js';
 
 const TEMPORARY_PREFIX = '.download-';
+const UNUSED_LIFETIME_MS = 30 * 24 * 60 * 60_000;
 
 /** Скачивает ACP-адаптер, когда он понадобился впервые. */
 export class AdapterStore {
@@ -33,6 +43,8 @@ export class AdapterStore {
       this.downloads.set(adapterFolder, download);
       await download.finally(() => this.downloads.delete(adapterFolder));
     }
+    const now = new Date();
+    await utimes(adapterFolder, now, now);
     return join(adapterFolder, 'node_modules', name, 'dist', 'index.js');
   }
 
@@ -59,12 +71,14 @@ export class AdapterStore {
             ),
           ),
         );
-        // Папка с номером версии появляется, только когда скачано всё.
+        // Папка с номером версии появляется, только когда всё скачано и
+        // лежит на диске: дальше её содержимое не проверяем.
+        await flushToDisk(temporaryFolder);
         await rename(temporaryFolder, adapterFolder);
       } finally {
         await rm(temporaryFolder, { recursive: true, force: true });
       }
-      await this.removeOtherVersions(versionsFolder, version);
+      await this.removeUnusedVersions(versionsFolder);
     } catch (error) {
       // Тот же адаптер мог успеть скачать другой процесс Murr.
       if (existsSync(adapterFolder)) return;
@@ -72,19 +86,18 @@ export class AdapterStore {
     }
   }
 
-  private async removeOtherVersions(
-    versionsFolder: string,
-    version: string,
-  ): Promise<void> {
+  /** Недавние не трогает: с ними может работать другой процесс Murr. */
+  private async removeUnusedVersions(versionsFolder: string): Promise<void> {
     const entries = await readdir(versionsFolder);
     await Promise.all(
       entries
-        .filter(
-          (entry) => entry !== version && !entry.startsWith(TEMPORARY_PREFIX),
-        )
-        .map((entry) =>
-          rm(join(versionsFolder, entry), { recursive: true, force: true }),
-        ),
+        .filter((entry) => !entry.startsWith(TEMPORARY_PREFIX))
+        .map(async (entry) => {
+          const folder = join(versionsFolder, entry);
+          const { mtimeMs: usedAt } = await stat(folder);
+          if (Date.now() - usedAt > UNUSED_LIFETIME_MS)
+            await rm(folder, { recursive: true, force: true });
+        }),
     );
   }
 }

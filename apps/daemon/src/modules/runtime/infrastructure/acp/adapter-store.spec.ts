@@ -3,10 +3,13 @@ import { createHash } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
+  utimes,
   writeFile,
+  type FileHandle,
 } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -91,11 +94,34 @@ it('downloads an adapter with its dependencies only once', async () => {
   expect(onRequest).toHaveBeenCalledTimes(2);
 });
 
-it('replaces the previous version', async () => {
+it('removes only the versions that nobody has used for long', async () => {
+  const folder = join(root, 'store', ADAPTER);
   await store.provide(await publishAdapter('1.0.0'));
-  await store.provide(await publishAdapter('1.1.0'));
+  const used = await publishAdapter('1.1.0');
+  await store.provide(used);
+  const longAgo = new Date('2020-01-01');
+  await utimes(join(folder, '1.0.0'), longAgo, longAgo);
+  await utimes(join(folder, '1.1.0'), longAgo, longAgo);
 
-  expect(await readdir(join(root, 'store', ADAPTER))).toEqual(['1.1.0']);
+  await store.provide(used);
+  await store.provide(await publishAdapter('1.2.0'));
+
+  expect((await readdir(folder)).sort()).toEqual(['1.1.0', '1.2.0']);
+});
+
+it('does not keep an adapter that may not have reached the disk', async () => {
+  const handle = await open(root);
+  const sync = vi
+    .spyOn(Object.getPrototypeOf(handle) as FileHandle, 'sync')
+    .mockRejectedValueOnce(new Error('disk failure'));
+  await handle.close();
+  const adapter = await publishAdapter();
+
+  await expect(store.provide(adapter)).rejects.toThrow('disk failure');
+  expect(await readdir(join(root, 'store', ADAPTER))).toEqual([]);
+
+  expect(await store.provide(adapter)).toContain('1.0.0');
+  sync.mockRestore();
 });
 
 it('refuses a changed package and can try again', async () => {
