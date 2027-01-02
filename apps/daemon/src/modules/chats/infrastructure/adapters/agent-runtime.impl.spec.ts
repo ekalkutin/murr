@@ -22,6 +22,7 @@ import {
   type WaitForRuntimeUpdateUseCase,
 } from '../../../runtime/index.js';
 import {
+  AgentEventType,
   PermissionsTightened,
   RuntimeSessionNotFound,
   RuntimeUpdating,
@@ -190,6 +191,37 @@ it('sends changed instructions once, with the next message', async () => {
 
   await session.send('Third');
   expect(sendToRuntime.mock.lastCall![0]).toBe('Third');
+});
+
+it('repeats folders and instructions after the history was compacted', async () => {
+  const session = await open();
+  const received: AgentEvent[] = [];
+  session.events.subscribe((event) => received.push(event));
+  await session.send('Hi');
+
+  runtimeEvents.next({ type: RuntimeSessionEventType.HistoryCompacted });
+  expect(session.instructionsHash).toBeNull();
+  expect(received).toEqual([{ type: AgentEventType.InstructionsForgotten }]);
+
+  await session.send('Second');
+  const [text] = sendToRuntime.mock.lastCall!;
+  expect(text).toContain(project);
+  expect(text).toMatch(/<murr-instructions>[^]*Be brief\.[^]*\n\nSecond$/);
+
+  await session.send('Third');
+  expect(sendToRuntime.mock.lastCall![0]).toBe('Third');
+});
+
+it('repeats them too when the history was compacted during sending', async () => {
+  const session = await open();
+  sendToRuntime.mockImplementationOnce(async () => {
+    runtimeEvents.next({ type: RuntimeSessionEventType.HistoryCompacted });
+  });
+  await session.send('Hi');
+  await session.send('Second');
+
+  expect(sendToRuntime.mock.lastCall![0]).toContain('<murr-instructions>');
+  expect(sendToRuntime.mock.lastCall![0]).toContain(project);
 });
 
 it('remembers which instructions a continued session has got', async () => {

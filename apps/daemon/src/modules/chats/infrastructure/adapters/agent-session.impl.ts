@@ -27,7 +27,7 @@ import {
 
 type Options = Readonly<{
   runtimeKind: RuntimeKind;
-  /** Уходит вместе с первым сообщением. */
+  /** Уходит вместе с первым сообщением и после сжатия истории. */
   introduction: string;
   /** Нынешние инструкции. */
   instructions: () => string;
@@ -136,11 +136,19 @@ export class AgentSessionImpl extends AgentSession {
         ? null
         : describeInstructions(instructions);
 
-    await this.session.send(
-      [this.introduction, update, text].filter(Boolean).join('\n\n'),
-    );
+    const { introduction, knownInstructionsHash } = this;
+    // До отправки: пока она идёт, историю могут сжать, и сообщать придётся снова.
     this.introduction = null;
     this.knownInstructionsHash = currentHash;
+    try {
+      await this.session.send(
+        [introduction, update, text].filter(Boolean).join('\n\n'),
+      );
+    } catch (error) {
+      this.introduction = introduction;
+      this.knownInstructionsHash = knownInstructionsHash;
+      throw error;
+    }
   }
 
   public override stop(): Promise<void> {
@@ -200,6 +208,10 @@ export class AgentSessionImpl extends AgentSession {
       case RuntimeSessionEventType.BackgroundWork:
         this.hasBackgroundWork = event.workIds.length > 0;
         break;
+      case RuntimeSessionEventType.HistoryCompacted:
+        this.introduction = this.options.introduction;
+        this.knownInstructionsHash = null;
+        break;
       default:
         return;
     }
@@ -214,7 +226,7 @@ export const hashOf = (instructions: string): string =>
 const describeInstructions = (instructions: string): string =>
   [
     '<murr-instructions>',
-    'Your instructions have changed. These replace all the earlier ones:',
+    'Your current instructions. They replace all the earlier ones:',
     instructions,
     '</murr-instructions>',
   ].join('\n');
@@ -223,6 +235,8 @@ const toAgentEvent = (event: RuntimeSessionEvent): AgentEvent | null => {
   switch (event.type) {
     case RuntimeSessionEventType.BackgroundWork:
       return null;
+    case RuntimeSessionEventType.HistoryCompacted:
+      return { type: AgentEventType.InstructionsForgotten };
     case RuntimeSessionEventType.RunFinished: {
       const { result, reason } = event;
       return {
