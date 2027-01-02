@@ -5,6 +5,11 @@ import { JwtModule } from '@nestjs/jwt';
 import type { Env } from '../../env.js';
 
 import { APPLICATION_PROVIDERS } from './application/index.js';
+import { SessionEndings } from './application/services/index.js';
+import {
+  CheckSessionUseCase,
+  EndSessionUseCase,
+} from './application/use-cases/index.js';
 import { INFRASTRUCTURE_PROVIDERS } from './infrastructure/index.js';
 import {
   PRESENTATION_CONTROLLERS,
@@ -29,5 +34,6 @@ import {
     ...INFRASTRUCTURE_PROVIDERS,
     ...PRESENTATION_PROVIDERS,
   ],
+  exports: [CheckSessionUseCase, EndSessionUseCase, SessionEndings],
 })
 export class IdentityModule {}

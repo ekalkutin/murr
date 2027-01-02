@@ -7,6 +7,7 @@ import { useAccount, useSignOutMutation } from '../../../shared/session';
 
 import { SettingRow } from './setting-row';
 import { SettingsSection } from './settings-section';
+import { SignOutEverywhere } from './sign-out-everywhere';
 
 export const AccountSettings: React.FC = () => {
   const { email } = useAccount();
@@ -29,6 +30,7 @@ export const AccountSettings: React.FC = () => {
           {t('signOut')}
         </Button>
       </SettingRow>
+      <SignOutEverywhere />
     </SettingsSection>
   );
 };

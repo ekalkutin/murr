@@ -392,7 +392,8 @@ export const scenarios: Record<string, Scenario> = {
         >;
         return publicKeys!.length === 0 && revokedDeviceIds!.length === 1;
       });
-      // The account is still signed in here, so a new key is let in.
+      // Its session is over as well, so only the password lets a new key in.
+      await stage.signIn();
       await connect(stage);
     },
   },

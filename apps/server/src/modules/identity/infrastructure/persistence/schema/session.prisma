@@ -1,0 +1,21 @@
+// use prisma-8
+
+namespace identity {
+  model Session {
+    id               Uuid      @id
+    accountId        Uuid
+    browser          String?
+    system           String?
+    isNewDevice      Boolean
+    createdAt        DateTime
+    seenAt           DateTime
+    expiresAt        DateTime
+    endedAt          DateTime?
+    newDevicesSeenAt DateTime
+    account          Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+    @@index([accountId])
+    @@index([expiresAt])
+    @@map("session")
+  }
+}
