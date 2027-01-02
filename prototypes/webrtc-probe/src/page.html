@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="stun" content="{{stun}}" />
+    <link rel="icon" href="data:," />
+    <title>Проверка прямой связи · Murr</title>
+    <style>
+      :root {
+        --back: light-dark(#f6f5f8, #17151b);
+        --card: light-dark(#fff, #221f28);
+        --text: light-dark(#1d1a22, #f0eef4);
+        --dim: light-dark(#655f70, #a9a2b6);
+        --line: light-dark(#e2dee8, #37323f);
+        --accent: light-dark(#6a4fb0, #b9a2ec);
+        --on-accent: light-dark(#fff, #1d1a22);
+        --good: light-dark(#1b7a46, #6fd69b);
+        --bad: light-dark(#b3302f, #ff9a92);
+        --warn: light-dark(#8a5a00, #f0c060);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 40rem;
+        padding: 1.25rem 1rem 3rem;
+        background: var(--back);
+        color: var(--text);
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 1rem;
+        font-size: 1.35rem;
+        line-height: 1.25;
+      }
+      h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.1rem;
+      }
+      p {
+        margin: 0 0 0.75rem;
+      }
+      ol {
+        margin: 0 0 1rem;
+        padding-left: 1.25rem;
+      }
+      section,
+      .warning {
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background: var(--card);
+      }
+      .warning {
+        color: var(--warn);
+      }
+      button,
+      input {
+        min-height: 3rem;
+        width: 100%;
+        border-radius: 0.6rem;
+        font: inherit;
+      }
+      button {
+        margin-bottom: 0.6rem;
+        padding: 0.6rem 1rem;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      button.quiet {
+        background: transparent;
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      input {
+        margin-bottom: 0.6rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line);
+        background: var(--back);
+        color: var(--text);
+        font-size: 1.25rem;
+        text-transform: uppercase;
+      }
+      .dim {
+        color: var(--dim);
+      }
+      .code {
+        margin: 0.5rem 0 1rem;
+        font:
+          700 clamp(1.5rem, 8vw, 2.2rem) / 1.2 ui-monospace,
+          monospace;
+        text-align: center;
+        white-space: nowrap;
+        user-select: all;
+      }
+      .qr {
+        max-width: 15rem;
+        margin-bottom: 0.75rem;
+        padding: 0.5rem;
+        background: #fff;
+      }
+      .qr svg {
+        display: block;
+        width: 100%;
+      }
+      .good {
+        color: var(--good);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .vpn {
+        color: var(--warn);
+      }
+      details {
+        margin-bottom: 0.75rem;
+      }
+      summary {
+        padding: 0.4rem 0;
+        color: var(--accent);
+      }
+      pre {
+        margin: 0 0 0.75rem;
+        font: inherit;
+        font-size: 0.9rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Проверка прямой связи с машиной</h1>
+    <div id="warnings"></div>
+
+    <section id="start">
+      <button id="computer" hidden>Проверить с этого компьютера</button>
+      <button id="wifi" hidden>Проверить по Wi-Fi</button>
+      <button id="mobile" hidden>Проверить мобильный интернет</button>
+      <p class="dim">Проверка передаёт около 7 МБ.</p>
+    </section>
+
+    <section id="phone" hidden>
+      <h2>Телефон</h2>
+      <p>
+        Подключите телефон к тому же Wi-Fi и наведите камеру. Ссылка работает
+        только до остановки пробы. Если страница не открывается, её блокирует
+        Windows: что делать, написано в README.
+      </p>
+      <div id="qr" class="qr"></div>
+      <h2>Код с телефона</h2>
+      <form id="code-form">
+        <input
+          id="code-input"
+          aria-label="Код с телефона"
+          placeholder="XXXX-XXXX-XXXX"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button>Ввести код</button>
+      </form>
+      <p id="code-status" class="dim" role="status">
+        Нужен только для проверки мобильного интернета.
+      </p>
+    </section>
+
+    <section id="steps" hidden>
+      <div id="switch-step">
+        <h2>Смените сеть</h2>
+        <ol>
+          <li>Выключите Wi-Fi и VPN на телефоне.</li>
+          <li>Дождитесь значка LTE или 5G.</li>
+          <li>Вернитесь сюда. Страницу не обновляйте.</li>
+        </ol>
+        <p id="switch-status" class="bad" role="status"></p>
+        <button id="switched">Wi-Fi выключен</button>
+      </div>
+      <div id="code-step" hidden>
+        <h2>Введите код на компьютере</h2>
+        <p>Код нужен на странице пробы, в поле «Код с телефона».</p>
+        <p id="code" class="code"></p>
+        <p>Сразу после этого нажмите кнопку:</p>
+        <button id="entered">Код введён</button>
+      </div>
+    </section>
+
+    <section id="progress" role="status" hidden></section>
+    <div id="results"></div>
+
+    <script type="module" src="page.ts"></script>
+  </body>
+</html>
