@@ -11,7 +11,14 @@ import {
 const id = '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11';
 const date = '2027-01-02T03:04:05.000Z';
 const message = { id, text: 'Fix the build' };
-const run = { id, chatId: id, position: 0, status: 'running' };
+const run = {
+  id,
+  chatId: id,
+  position: 0,
+  status: 'running',
+  startedAt: date,
+  endedAt: null,
+};
 const chat = {
   id,
   agentId: id,
@@ -87,8 +94,8 @@ describe('commands', () => {
     ['load-items', { chatId: id, beforePosition: null }],
     ['create-chat', { chatId: id, agentId: id, message }],
     ['send-message', { chatId: id, message }],
-    ['resend-message', { messageId: id, delivery: 'undelivered' }],
-    ['resend-message', { messageId: id, delivery: 'unknown' }],
+    ['resend-message', { messageId: id, runId: id, delivery: 'undelivered' }],
+    ['resend-message', { messageId: id, runId: id, delivery: 'unknown' }],
     ['stop-run', { runId: id }],
     ['continue-run', { runId: id }],
     ['answer-approval', { approvalId: id, optionId: 'yes' }],
@@ -115,7 +122,7 @@ describe('commands', () => {
       const command = {
         id,
         command: 'resend-message',
-        data: { messageId: id, delivery },
+        data: { messageId: id, runId: id, delivery },
       };
 
       expect(chatCommandSchema.safeParse(command).success).toBe(false);

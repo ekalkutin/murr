@@ -49,7 +49,9 @@ export class FakeAgentSession extends AgentSession {
 }
 
 export class FakeAgentRuntime extends AgentRuntime {
-  public readonly opened: OpenSessionOptions[] = [];
+  public readonly opened: Omit<OpenSessionOptions, 'signal'>[] = [];
+  /** Последней сессии. */
+  public signal: AbortSignal | null = null;
   public readonly sessions: FakeAgentSession[] = [];
   /** Заменяет открытие сессии, например ошибкой. */
   public openWith:
@@ -62,7 +64,9 @@ export class FakeAgentRuntime extends AgentRuntime {
   }
 
   public async open(options: OpenSessionOptions): Promise<AgentSession> {
-    this.opened.push(options);
+    const { agentId, sessionId } = options;
+    this.opened.push({ agentId, sessionId });
+    this.signal = options.signal;
     const session = new FakeAgentSession(
       options.sessionId ?? `native-${this.sessions.length + 1}`,
     );

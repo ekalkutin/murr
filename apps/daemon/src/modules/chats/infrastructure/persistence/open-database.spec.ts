@@ -1,4 +1,7 @@
 import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -6,13 +9,22 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { ChatsDatabaseTooNew } from './chats-database-too-new.exception.js';
+import {
+  ChatsDatabaseMissing,
+  ChatsDatabaseTooNew,
+  ChatsOfAnotherMachine,
+} from './chats-database.exceptions.js';
 import { MIGRATIONS } from './migrations.js';
 import { openDatabase } from './open-database.js';
+
+const machineId = crypto.randomUUID();
+const open = (migrations?: readonly string[], file = path) =>
+  openDatabase(file, machineId, migrations);
 
 let folder: string;
 let path: string;
@@ -22,7 +34,7 @@ const NEXT_MIGRATION =
 const migrated = [...MIGRATIONS, NEXT_MIGRATION];
 
 const createStore = () => {
-  const database = openDatabase(path);
+  const database = open();
   database.exec("INSERT INTO deleted_agent (id) VALUES ('kept')");
   database.close();
 };
@@ -35,7 +47,7 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 it('creates a database only its owner can read', () => {
-  const database = openDatabase(path);
+  const database = open();
   database.exec("INSERT INTO deleted_agent (id) VALUES ('kept')");
 
   for (const file of [path, `${path}-wal`])
@@ -46,8 +58,8 @@ it('creates a database only its owner can read', () => {
 it('applies only the new migrations and keeps the data', () => {
   createStore();
 
-  openDatabase(path, migrated).close();
-  const database = openDatabase(path, migrated);
+  open(migrated).close();
+  const database = open(migrated);
 
   expect({ ...database.prepare('SELECT * FROM deleted_agent').get() }).toEqual({
     id: 'kept',
@@ -60,9 +72,9 @@ it('undoes a migration that fails halfway', () => {
   createStore();
   const broken = [...MIGRATIONS, `${NEXT_MIGRATION}; DELETE FROM missing;`];
 
-  expect(() => openDatabase(path, broken)).toThrow('missing');
+  expect(() => open(broken)).toThrow('missing');
 
-  const database = openDatabase(path);
+  const database = open();
   expect({ ...database.prepare('SELECT * FROM deleted_agent').get() }).toEqual({
     id: 'kept',
   });
@@ -71,18 +83,144 @@ it('undoes a migration that fails halfway', () => {
 
 it('does not touch a database of a newer version', () => {
   createStore();
-  openDatabase(path, migrated).close();
+  open(migrated).close();
 
-  expect(() => openDatabase(path)).toThrow(ChatsDatabaseTooNew);
+  expect(() => open()).toThrow(ChatsDatabaseTooNew);
 
-  openDatabase(path, migrated).close();
+  open(migrated).close();
 });
 
 it('does not replace a damaged database', () => {
   createStore();
   writeFileSync(path, 'damaged '.repeat(1000));
 
-  expect(() => openDatabase(path)).toThrow();
+  expect(() => open()).toThrow();
 
   expect(readFileSync(path, 'utf8')).toContain('damaged');
+});
+
+const modeOf = (file: string) => statSync(file).mode & 0o777;
+const count = (database: DatabaseSync, table: string) =>
+  database.prepare(`SELECT count(*) AS count FROM ${table}`).get()?.count;
+const addChat = (database: DatabaseSync) =>
+  database.exec(`
+    INSERT INTO chat (id, agent_id, title, created_at, updated_at)
+      VALUES ('chat', 'agent', 'Title', 'now', 'now');
+    INSERT INTO run (id, chat_id, position, status, started_at)
+      VALUES ('run', 'chat', 0, 'completed', 'now');
+    INSERT INTO item (id, chat_id, run_id, position, kind, status, created_at)
+      VALUES ('item', 'chat', 'run', 1, 'action', 'completed', 'now');
+  `);
+const REBUILD_CHAT = `
+  CREATE TABLE new_chat AS SELECT * FROM chat;
+  DROP TABLE chat;
+  CREATE TABLE chat (id TEXT PRIMARY KEY, title TEXT NOT NULL) STRICT;
+  INSERT INTO chat SELECT id, title FROM new_chat;
+  DROP TABLE new_chat;`;
+
+it('keeps runs and items when a migration creates the chat table again', () => {
+  const database = open();
+  addChat(database);
+  database.close();
+
+  const updated = open([...MIGRATIONS, REBUILD_CHAT]);
+
+  expect(['chat', 'run', 'item'].map((table) => count(updated, table))).toEqual(
+    [1, 1, 1],
+  );
+  updated.exec('DELETE FROM chat');
+  expect(count(updated, 'item')).toBe(0);
+  updated.close();
+});
+
+it('undoes a migration that leaves items without their chat', () => {
+  const database = open();
+  addChat(database);
+  database.close();
+
+  expect(() => open([...MIGRATIONS, 'DELETE FROM chat'])).toThrow(
+    'without their chat',
+  );
+
+  const untouched = open();
+  expect(count(untouched, 'chat')).toBe(1);
+  untouched.close();
+});
+
+it('neither opens nor changes the chats of another machine', () => {
+  const database = open();
+  addChat(database);
+  database.close();
+
+  for (const migrations of [MIGRATIONS, migrated])
+    expect(() => openDatabase(path, crypto.randomUUID(), migrations)).toThrow(
+      ChatsOfAnotherMachine,
+    );
+
+  const own = open();
+  expect(count(own, 'chat')).toBe(1);
+  own.close();
+});
+
+it('restricts access to files that already exist', () => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, '');
+  chmodSync(path, 0o644);
+  chmodSync(dirname(path), 0o755);
+
+  const database = open();
+
+  expect([path, `${path}-wal`, dirname(path)].map(modeOf)).toEqual([
+    0o600, 0o600, 0o700,
+  ]);
+  database.close();
+});
+
+it('does not replace a missing database while its latest changes are left', () => {
+  const database = open();
+  addChat(database);
+  const wal = readFileSync(`${path}-wal`);
+  database.close();
+  rmSync(path);
+  writeFileSync(`${path}-wal`, wal);
+
+  expect(() => open()).toThrow(ChatsDatabaseMissing);
+
+  expect(existsSync(path)).toBe(false);
+  expect(readFileSync(`${path}-wal`)).toEqual(wal);
+});
+
+it('does not apply a migration that another process has just applied', () => {
+  createStore();
+  let isOtherDone = false;
+  // Другой процесс успевает между чтением версии и миграцией.
+  const racing = new Proxy(migrated, {
+    get: (target, key) => {
+      if (key === 'length' && !isOtherDone) {
+        isOtherDone = true;
+        open(migrated).close();
+      }
+      return Reflect.get(target, key);
+    },
+  });
+
+  const database = open(racing);
+
+  expect({ ...database.prepare('SELECT * FROM deleted_agent').get() }).toEqual({
+    id: 'kept',
+    note: 'new',
+  });
+  database.close();
+});
+
+it('allows one active run in a chat', () => {
+  const database = open();
+  addChat(database);
+  const addRun = (id: string, position: number) =>
+    database.exec(`INSERT INTO run (id, chat_id, position, status, started_at)
+      VALUES ('${id}', 'chat', ${position}, 'running', 'now')`);
+
+  addRun('first', 2);
+  expect(() => addRun('second', 3)).toThrow('UNIQUE');
+  database.close();
 });

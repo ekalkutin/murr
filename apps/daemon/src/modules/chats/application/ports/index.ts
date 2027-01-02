@@ -2,9 +2,11 @@ export {
   AgentEventType,
   AgentRuntime,
   AgentSession,
+  RuntimeSessionNotFound,
   type AgentEvent,
   type OpenSessionOptions,
 } from './agent-runtime.js';
+export { ChatsNotSaved } from './chats-not-saved.exception.js';
 export {
   ChatStore,
   type ChatItemsPage,

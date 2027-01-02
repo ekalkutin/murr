@@ -98,10 +98,12 @@ export type SendMessageDto = z.infer<typeof sendMessageSchema>;
 export const resendMessageSchema = z.object({
   messageId: z.uuid(),
   /**
-   * What the user saw when they chose to send it again. Rejected if it has changed
-   * since: an `unknown` message may reach the agent twice, and the user has to
-   * know that.
+   * `runId` and `delivery` are what the user saw when they chose to send it again.
+   * Rejected if they have changed since: an `unknown` message may reach the agent
+   * twice, and the user has to know that. `runId` tells a late repeat from a new
+   * attempt, because a message becomes `unknown` at most once in a run.
    */
+  runId: z.uuid(),
   delivery: z.enum(MessageDelivery).extract(['Undelivered', 'Unknown']),
 });
 export type ResendMessageDto = z.infer<typeof resendMessageSchema>;
@@ -134,6 +136,7 @@ export type MarkReadDto = z.infer<typeof markReadSchema>;
 
 /**
  * Commands that change something run once, even if sent again with the same `id`.
+ * The same `id` with other data is rejected with `ID_TAKEN`.
  * The daemon rejects an invalid command by its `id`, and without an `id` it
  * closes the connection.
  */

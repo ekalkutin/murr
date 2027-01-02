@@ -46,15 +46,22 @@ export type PendingMessage = Readonly<{
   isSending: boolean;
 }>;
 
-/** Ответ на команду, `null` — она выполнена. */
-export type CommandAnswer = Readonly<{ rejection: ChatsErrorCode | null }>;
+export type CommandAnswer = Readonly<{
+  /** По нему видно, что под тем же id пришла другая команда. */
+  hash: string;
+  /** `null` — команда выполнена. */
+  rejection: ChatsErrorCode | null;
+}>;
 
 /** Менять данные можно только внутри `write()`. */
 export abstract class ChatStore {
   /** Сохранённые изменения, по порядку `seq`. */
   public abstract readonly events: Observable<ChatStoreEvent>;
 
-  /** Сохраняет всё или ничего. Журнал изменений ведёт сам. */
+  /**
+   * Сохраняет всё или ничего. Журнал изменений ведёт сам. Бросает
+   * `ChatsNotSaved`, если записать сейчас нельзя.
+   */
   public abstract write<T>(work: () => T): T;
 
   public abstract snapshot(): ChatStoreEvent;
@@ -62,7 +69,8 @@ export abstract class ChatStore {
   public abstract eventsSince(cursor: ChatsCursorDto): ChatStoreEvent[] | null;
 
   public abstract findChat(id: string): ChatDto | null;
-  public abstract listWorkingChats(): ChatDto[];
+  /** Чаты, в которых остались незаконченные run, записи или передача. */
+  public abstract listUnsettledChatIds(): string[];
   /** Чату сразу нужен run, без него чата не бывает. */
   public abstract addChat(chat: NewChat): void;
   public abstract saveReadPosition(chatId: string, position: number): void;
@@ -70,8 +78,12 @@ export abstract class ChatStore {
   public abstract isChatIdUsed(id: string): boolean;
 
   public abstract findRun(id: string): RunDto | null;
+  public abstract findLatestRun(chatId: string): RunDto | null;
   /** Начинает новый run в конце чата. */
-  public abstract addRun(chatId: string): RunDto;
+  public abstract addRun(
+    chatId: string,
+    options?: Readonly<{ continuesWork: boolean }>,
+  ): RunDto;
   public abstract saveRun(run: RunDto): void;
 
   public abstract findItem(id: string): ChatItemDto | null;
@@ -80,18 +92,17 @@ export abstract class ChatStore {
     beforePosition: number | null,
   ): ChatItemsPage;
   public abstract listOpenItems(chatId: string): OpenItem[];
-  /** Вопросы без ответа. Без `chatId` — во всех чатах. */
-  public abstract listPendingForms(chatId?: string): UnansweredForm[];
-  /** Записи, с которыми runtime уже имел дело. */
-  public abstract hasProgress(runId: string): boolean;
+  public abstract listPendingForms(chatId: string): UnansweredForm[];
+  /** Агент уже что-то делал в этом run, или run сам продолжает такую работу. */
+  public abstract hasWorkToContinue(runId: string): boolean;
   /** Ставит запись в конец чата. */
   public abstract addItem(item: NewChatItem): void;
   public abstract saveItem(item: ChatItemDto): void;
   /** Бережёт начало длинного ответа от падения daemon. В журнал не попадает. */
   public abstract saveStreamedText(messageId: string, text: string): void;
 
-  /** Сообщения, которые ещё не дошли до runtime. Без `chatId` — во всех чатах. */
-  public abstract listPendingMessages(chatId?: string): PendingMessage[];
+  /** Сообщения, которые ещё не дошли до runtime. */
+  public abstract listPendingMessages(chatId: string): PendingMessage[];
   public abstract listUndeliveredMessages(runId: string): AccountMessageDto[];
   /** После падения по этой отметке видно, что сообщение могло дойти. */
   public abstract markSending(messageId: string): void;
@@ -103,10 +114,14 @@ export abstract class ChatStore {
   public abstract saveAnswer(commandId: string, answer: CommandAnswer): void;
 
   public abstract listAgentChatIds(agentId: string): string[];
+  /** После `deleteAll()` удалёнными считаются все агенты. */
   public abstract isAgentDeleted(agentId: string): boolean;
   /** Запоминает удаление: запоздалая команда не вернёт чат агента. */
   public abstract deleteAgent(agentId: string): void;
   public abstract deleteAll(): void;
-  /** Стирает удалённое с диска, а не только из таблиц. */
+  /**
+   * Стирает удалённое с диска, а не только из таблиц. Если базу читает другая
+   * программа, повторит позже.
+   */
   public abstract eraseDeleted(): void;
 }

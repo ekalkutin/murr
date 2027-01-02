@@ -11,10 +11,14 @@ export class DeleteAgentChatsUseCase {
     private readonly sessions: AgentSessions,
   ) {}
 
+  /**
+   * Если бросает ошибку, чаты могли остаться: повторяйте, пока не получится.
+   * Папку агента удаляйте только после этого, раньше в неё могут писать процессы.
+   */
   public async execute(agentId: string): Promise<void> {
-    const closing = this.sessions.close(this.store.listAgentChatIds(agentId));
     this.store.write(() => this.store.deleteAgent(agentId));
+    const closed = this.sessions.discardDeleted();
     this.store.eraseDeleted();
-    await closing;
+    await closed;
   }
 }

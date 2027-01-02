@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Subject } from 'rxjs';
 
 import type { MessageChunkDto } from '@murr/contracts/daemon/chats';
@@ -6,13 +6,18 @@ import type { MessageChunkDto } from '@murr/contracts/daemon/chats';
 import { AgentRuntime, ChatStore } from '../ports/index.js';
 
 import { ChatSession } from './chat-session.js';
+import { settlesWithin } from './settles-within.js';
+
+const SHUTDOWN_TIMEOUT_MS = 15_000;
 
 /** Открытые сессии runtime, не больше одной на чат. */
 @Injectable()
 export class AgentSessions {
   public readonly chunks = new Subject<MessageChunkDto>();
+  private readonly logger = new Logger('Chats');
   private readonly sessions = new Map<string, ChatSession>();
-  private readonly closing = new Map<string, Promise<void>>();
+  /** Ещё не закрылись или не всё записали. */
+  private readonly closing = new Set<ChatSession>();
 
   constructor(
     private readonly store: ChatStore,
@@ -27,13 +32,16 @@ export class AgentSessions {
     const existing = this.sessions.get(chatId);
     if (existing) return existing;
 
+    const previous = [...this.closing].filter(
+      (session) => session.chatId === chatId,
+    );
     const session = new ChatSession({
       chatId,
       store: this.store,
       runtime: this.runtime,
       onChunk: (chunk) => this.chunks.next(chunk),
-      previous: this.closing.get(chatId),
-      onClosing: (closing) => this.forget(chatId, closing),
+      previous: Promise.all(previous.map(({ closed }) => closed)),
+      onClosing: (closingSession) => this.forget(closingSession),
     });
     this.sessions.set(chatId, session);
     return session;
@@ -46,21 +54,39 @@ export class AgentSessions {
     );
   }
 
-  /** После вызова закрытые сессии ничего не записывают. */
-  public async close(chatIds: readonly string[]): Promise<void> {
-    for (const chatId of chatIds) void this.find(chatId)?.close();
-    await Promise.all(chatIds.map((chatId) => this.closing.get(chatId)));
+  /** Пробует записать то, что раньше не удалось. */
+  public saveUnsaved(): void {
+    for (const session of this.all()) if (!session.saveUnsaved()) return;
   }
 
-  public async closeAll(): Promise<void> {
-    await this.close([...this.sessions.keys(), ...this.closing.keys()]);
+  /**
+   * Закрывает сессии чатов, которых больше нет в хранилище. Завершается, когда
+   * не осталось их процессов, в том числе от прошлых сессий.
+   */
+  public async discardDeleted(): Promise<void> {
+    const deleted = this.all().filter(
+      ({ chatId }) => !this.store.findLatestRun(chatId),
+    );
+    for (const session of deleted) session.discard();
+    await Promise.all(deleted.map(({ closed }) => closed));
   }
 
-  private forget(chatId: string, closing: Promise<void>): void {
-    this.sessions.delete(chatId);
-    this.closing.set(chatId, closing);
-    void closing.then(() => {
-      if (this.closing.get(chatId) === closing) this.closing.delete(chatId);
-    });
+  /** Записывает всё, что успели агенты, прерывает их run и закрывает сессии. */
+  public async shutDown(): Promise<void> {
+    for (const session of this.sessions.values()) session.interrupt();
+
+    const closed = Promise.all([...this.closing].map(({ closed }) => closed));
+    if (!(await settlesWithin(closed, SHUTDOWN_TIMEOUT_MS)))
+      this.logger.warn('Some chats were not saved or closed in time');
+  }
+
+  private all(): ChatSession[] {
+    return [...this.sessions.values(), ...this.closing];
+  }
+
+  private forget(session: ChatSession): void {
+    this.sessions.delete(session.chatId);
+    this.closing.add(session);
+    void session.closed.then(() => this.closing.delete(session));
   }
 }

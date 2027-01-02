@@ -4,12 +4,19 @@
  */
 export const MIGRATIONS: readonly string[] = [
   `
+  -- Чьи это чаты. Строка одна, после отвязки машины её нет.
+  CREATE TABLE machine (
+    id TEXT PRIMARY KEY
+  ) STRICT;
+
   CREATE TABLE chat (
     id TEXT PRIMARY KEY,
     agent_id TEXT NOT NULL,
     title TEXT NOT NULL,
     runtime_session_id TEXT,
     read_position INTEGER NOT NULL DEFAULT 0,
+    -- Run и записи чата нумеруются вместе.
+    next_position INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   ) STRICT;
@@ -21,8 +28,13 @@ export const MIGRATIONS: readonly string[] = [
     position INTEGER NOT NULL,
     status TEXT NOT NULL,
     failure_reason TEXT,
+    continues_work INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
     UNIQUE (chat_id, position)
   ) STRICT;
+  CREATE UNIQUE INDEX run_active ON run (chat_id)
+    WHERE status IN ('running', 'waiting');
 
   CREATE TABLE item (
     id TEXT PRIMARY KEY,
@@ -44,8 +56,11 @@ export const MIGRATIONS: readonly string[] = [
     answers TEXT,
     UNIQUE (chat_id, position)
   ) STRICT;
-
   CREATE INDEX item_run ON item (run_id);
+  CREATE INDEX item_open ON item (chat_id, position)
+    WHERE status IN ('pending', 'running', 'streaming');
+  CREATE INDEX item_of_agent ON item (chat_id, position)
+    WHERE author = 'agent';
 
   -- Одна строка на чат, run или запись: новое изменение заменяет прежнее.
   CREATE TABLE change (
@@ -58,7 +73,9 @@ export const MIGRATIONS: readonly string[] = [
 
   CREATE TABLE command (
     id TEXT PRIMARY KEY,
-    rejection TEXT
+    hash TEXT NOT NULL,
+    rejection TEXT,
+    created_at TEXT NOT NULL
   ) STRICT;
 
   CREATE TABLE deleted_agent (

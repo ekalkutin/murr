@@ -23,7 +23,11 @@ export const AgentEventType = {
   QuestionsClosed: 'questions-closed',
 } as const;
 
-/** Все id здесь выдаёт runtime. */
+/**
+ * Все id здесь выдаёт runtime. Id сообщений и действий различаются в пределах
+ * run, id одобрений и вопросов — пока на них не ответили. Всё, что относится к
+ * run, приходит до `RunFinished`: записи законченного run уже не меняются.
+ */
 export type AgentEvent = Readonly<
   | { type: typeof AgentEventType.RunStarted }
   | { type: typeof AgentEventType.RunWaiting }
@@ -74,16 +78,26 @@ export abstract class AgentSession {
     formId: string,
     answers: QuestionAnswerDto[] | null,
   ): void;
+  /** Ждёт, пока завершатся все процессы: потом папку агента могут удалить. */
   public abstract close(): Promise<void>;
 }
+
+/** Runtime ответил, что такой сессии у него нет. Другие сбои сюда не относятся. */
+export class RuntimeSessionNotFound extends Error {}
 
 export type OpenSessionOptions = Readonly<{
   agentId: string;
   /** `null` начинает новую сессию. */
   sessionId: string | null;
+  /**
+   * Срабатывает, если сессия не открылась или не закрылась вовремя: сразу
+   * завершите её процессы.
+   */
+  signal: AbortSignal;
 }>;
 
 /** Открывает сессию агента в его папке и с его инструкциями. */
 export abstract class AgentRuntime {
+  /** Бросает `RuntimeSessionNotFound`, если сессии с `sessionId` больше нет. */
   public abstract open(options: OpenSessionOptions): Promise<AgentSession>;
 }

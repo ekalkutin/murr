@@ -1,29 +1,30 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
-import { QuestionFormStatus, RunStatus } from '@murr/contracts/daemon/chats';
+import { RunStatus } from '@murr/contracts/daemon/chats';
 
-import {
-  closeForms,
-  closeRun,
-  giveUpDelivery,
-} from '../agent-sessions/index.js';
+import { settleChat } from '../agent-sessions/index.js';
 import { ChatStore } from '../ports/index.js';
 
-/** Нужен при запуске daemon, пока нет ни одной сессии. Сам работу не продолжает. */
+/**
+ * Нужен при запуске daemon, пока нет ни одной сессии, и только после
+ * `DaemonLock.acquire()`: иначе прервал бы работу другого daemon. Сам работу не
+ * продолжает.
+ */
 @Injectable()
 export class InterruptUnfinishedRunsUseCase {
+  private readonly logger = new Logger('Chats');
+
   constructor(private readonly store: ChatStore) {}
 
   public execute(): void {
-    this.store.write(() => {
-      giveUpDelivery(this.store, this.store.listPendingMessages());
-      for (const chat of this.store.listWorkingChats())
-        closeRun(this.store, chat.latestRun, { status: RunStatus.Interrupted });
-      closeForms(
-        this.store,
-        this.store.listPendingForms(),
-        QuestionFormStatus.Expired,
-      );
-    });
+    for (const chatId of this.store.listUnsettledChatIds())
+      try {
+        this.store.write(() =>
+          settleChat(this.store, chatId, { status: RunStatus.Interrupted }),
+        );
+      } catch (error) {
+        // Один испорченный чат не должен закрывать остальные.
+        this.logger.error(`Could not interrupt chat ${chatId}`, error);
+      }
   }
 }

@@ -20,6 +20,7 @@ import {
   DeleteAllChatsUseCase,
   ExecuteChatCommandUseCase,
   InterruptUnfinishedRunsUseCase,
+  ShutDownChatsUseCase,
 } from '../application/use-cases/index.js';
 import { ChatStoreImpl, openDatabase } from '../infrastructure/index.js';
 
@@ -111,23 +112,27 @@ export class TestClient {
   }
 }
 
+export const MACHINE_ID = '5b0c9f0e-7f57-4f0c-8a53-6f1f8a3c9d21';
+
 /** Один запуск daemon над файлом базы. */
 export class TestDaemon {
   public readonly runtime = new FakeAgentRuntime();
   public readonly store: ChatStoreImpl;
   public readonly deleteAgentChats: DeleteAgentChatsUseCase;
   public readonly deleteAllChats: DeleteAllChatsUseCase;
+  public readonly shutDownChats: ShutDownChatsUseCase;
   private readonly connect: ConnectClientUseCase;
   private readonly database: DatabaseSync;
 
-  constructor(path: string) {
-    this.database = openDatabase(path);
+  constructor(path: string, machineId = MACHINE_ID) {
+    this.database = openDatabase(path, machineId);
     this.store = new ChatStoreImpl(this.database);
     const sessions = new AgentSessions(this.store, this.runtime);
     new InterruptUnfinishedRunsUseCase(this.store).execute();
 
     this.deleteAgentChats = new DeleteAgentChatsUseCase(this.store, sessions);
     this.deleteAllChats = new DeleteAllChatsUseCase(this.store, sessions);
+    this.shutDownChats = new ShutDownChatsUseCase(sessions);
     this.connect = new ConnectClientUseCase(
       this.store,
       sessions,

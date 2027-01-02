@@ -5,12 +5,12 @@ export const ChatsErrorCode = {
   NotSubscribed: 'NOT_SUBSCRIBED',
   /** Nothing was saved, the disk may be full. The same command can be sent again. */
   StorageFailed: 'STORAGE_FAILED',
-  /** A new chat or message needs an id that has never been used. */
+  /** A new chat, message or command needs an id that has never been used. */
   IdTaken: 'ID_TAKEN',
   AgentNotFound: 'AGENT_NOT_FOUND',
   ChatNotFound: 'CHAT_NOT_FOUND',
   MessageNotFound: 'MESSAGE_NOT_FOUND',
-  /** Its delivery is not what the user saw: another client may have sent it again. */
+  /** Its run or delivery is not what the user saw: another client may have sent it again. */
   MessageDeliveryChanged: 'MESSAGE_DELIVERY_CHANGED',
   RunNotFound: 'RUN_NOT_FOUND',
   /** Only the latest run of a chat can be continued, if it failed or was interrupted. */

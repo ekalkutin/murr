@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -47,6 +49,11 @@ export type ChangingCommandDto = Exclude<
 /** Отказ или то, что нужно сделать, когда команда уже сохранена. */
 type Outcome = ChatsErrorCode | (() => void);
 
+const hashOf = ({ command, data }: ChangingCommandDto): string =>
+  createHash('sha256')
+    .update(JSON.stringify([command, data]))
+    .digest('hex');
+
 @Injectable()
 export class ExecuteChatCommandUseCase {
   constructor(
@@ -56,17 +63,23 @@ export class ExecuteChatCommandUseCase {
 
   /** Возвращает код отказа. Если сохранить не удалось, бросает ошибку. */
   public execute(command: ChangingCommandDto): ChatsErrorCode | null {
+    // Иначе команда увидела бы чат таким, каким он был до сбоя записи.
+    this.sessions.saveUnsaved();
+    const hash = hashOf(command);
     let afterSave = () => {};
 
     const { rejection } = this.store.write(() => {
       const previous = this.store.findAnswer(command.id);
-      if (previous) return previous;
+      if (previous)
+        return previous.hash === hash
+          ? previous
+          : { rejection: ChatsErrorCode.IdTaken };
 
       const outcome = this.apply(command);
       const isRejected = typeof outcome === 'string';
       if (!isRejected) afterSave = outcome;
 
-      const answer = { rejection: isRejected ? outcome : null };
+      const answer = { hash, rejection: isRejected ? outcome : null };
       this.store.saveAnswer(command.id, answer);
       return answer;
     });
@@ -120,14 +133,18 @@ export class ExecuteChatCommandUseCase {
     return this.passMessage(chat, (run) => this.addMessage(run, message));
   }
 
-  private resendMessage({ messageId, delivery }: ResendMessageDto): Outcome {
+  private resendMessage({
+    messageId,
+    runId,
+    delivery,
+  }: ResendMessageDto): Outcome {
     const message = this.store.findItem(messageId);
     if (
       message?.kind !== ChatItemKind.Message ||
       message.author !== MessageAuthor.Account
     )
       return ChatsErrorCode.MessageNotFound;
-    if (message.delivery !== delivery)
+    if (message.runId !== runId || message.delivery !== delivery)
       return ChatsErrorCode.MessageDeliveryChanged;
 
     const chat = this.store.findChat(message.chatId);
@@ -163,13 +180,14 @@ export class ExecuteChatCommandUseCase {
     const run = this.store.findRun(runId);
     if (!run) return ChatsErrorCode.RunNotFound;
     const { chatId } = run;
-    const isLatest = this.store.findChat(chatId)?.latestRun.id === runId;
-    if (!isLatest || !isContinuable(run))
+    const chat = this.store.findChat(chatId);
+    if (chat?.latestRun.id !== runId || !isContinuable(run))
       return ChatsErrorCode.RunNotContinuable;
 
     const undelivered = this.store.listUndeliveredMessages(runId);
-    const hasWork = this.store.hasProgress(runId) || !undelivered.length;
-    const continued = this.store.addRun(chatId);
+    const continuesWork =
+      this.store.hasWorkToContinue(runId) || !undelivered.length;
+    const continued = this.store.addRun(chatId, { continuesWork });
     for (const message of undelivered)
       this.store.saveItem({
         ...message,
@@ -179,7 +197,7 @@ export class ExecuteChatCommandUseCase {
 
     return () => {
       const session = this.sessions.findOrCreate(chatId);
-      if (hasWork) session.continue(continued.id);
+      if (continuesWork) session.continue(continued.id);
       session.deliver();
     };
   }

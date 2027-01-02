@@ -50,6 +50,8 @@ export const toRun = (row: Row): RunDto => {
     id: String(row.id),
     chatId: String(row.chat_id),
     position: Number(row.position),
+    startedAt: String(row.started_at),
+    endedAt: row.ended_at as string | null,
   };
   const status = row.status as RunStatus;
   return status === RunStatus.Failed

@@ -17,6 +17,12 @@ const baseRunSchema = z.object({
   chatId: z.uuid(),
   /** Where the run starts among the items of the chat. It may have no items. */
   position: z.int().nonnegative(),
+  startedAt: z.iso.datetime(),
+  /**
+   * `null` while the agent works. After a crash of the daemon it is the time when
+   * the daemon started again.
+   */
+  endedAt: z.iso.datetime().nullable(),
 });
 
 export const runSchema = z.discriminatedUnion('status', [

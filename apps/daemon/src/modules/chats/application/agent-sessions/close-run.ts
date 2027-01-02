@@ -8,11 +8,14 @@ import {
 
 import {
   closeItem,
+  isWorking,
   type OpenItem,
   type RunResult,
   type UnansweredForm,
 } from '../../domain/chat-rules.js';
 import type { ChatStore, PendingMessage } from '../ports/index.js';
+
+type ReadStreamedText = (messageId: string) => string | undefined;
 
 /** Вызывается внутри `store.write()`. */
 export const closeForms = (
@@ -26,17 +29,11 @@ export const closeForms = (
 /** Вызывается внутри `store.write()`. */
 export const closeRun = (
   store: ChatStore,
-  { id, chatId, position }: RunDto,
+  { id, chatId, position, startedAt }: RunDto,
   result: RunResult,
-  readStreamedText: (messageId: string) => string | undefined = () => undefined,
+  readStreamedText: ReadStreamedText = () => undefined,
 ): void => {
-  const withStreamedText = (item: OpenItem): OpenItem =>
-    item.kind === ChatItemKind.Message
-      ? { ...item, text: readStreamedText(item.id) ?? item.text }
-      : item;
-
-  for (const item of store.listOpenItems(chatId))
-    store.saveItem(closeItem(withStreamedText(item), result.status));
+  closeItems(store, chatId, result, readStreamedText);
 
   // Агент мог закончить run, не дожидаясь ответа: он ещё пригодится.
   if (result.status !== RunStatus.Completed)
@@ -46,7 +43,40 @@ export const closeRun = (
       QuestionFormStatus.Expired,
     );
 
-  store.saveRun({ id, chatId, position, ...result });
+  const endedAt = new Date().toISOString();
+  store.saveRun({ id, chatId, position, startedAt, endedAt, ...result });
+};
+
+const closeItems = (
+  store: ChatStore,
+  chatId: string,
+  result: RunResult,
+  readStreamedText: ReadStreamedText,
+): void => {
+  const withStreamedText = (item: OpenItem): OpenItem =>
+    item.kind === ChatItemKind.Message
+      ? { ...item, text: readStreamedText(item.id) ?? item.text }
+      : item;
+
+  for (const item of store.listOpenItems(chatId))
+    store.saveItem(closeItem(withStreamedText(item), result.status));
+};
+
+/**
+ * Сессии больше нет: закрывает всё, что без неё не закончится. Вызывается внутри
+ * `store.write()`.
+ */
+export const settleChat = (
+  store: ChatStore,
+  chatId: string,
+  result: RunResult,
+  readStreamedText: ReadStreamedText = () => undefined,
+): void => {
+  giveUpDelivery(store, store.listPendingMessages(chatId));
+  const run = store.findLatestRun(chatId);
+  if (run && isWorking(run)) closeRun(store, run, result, readStreamedText);
+  else closeItems(store, chatId, result, readStreamedText);
+  closeForms(store, store.listPendingForms(chatId), QuestionFormStatus.Expired);
 };
 
 /** Больше не пытается передать эти сообщения. Вызывается внутри `store.write()`. */

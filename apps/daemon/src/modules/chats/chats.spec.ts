@@ -257,11 +257,12 @@ it('does not reuse ids of chats and messages', async () => {
 });
 
 it('interrupts a run after a restart and continues it only when asked', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
   const chatId = await createChat();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   write('Half of ');
-  vi.setSystemTime(Date.now() + 6000);
   write('the answer');
+  vi.advanceTimersByTime(5000);
+  vi.useRealTimers();
   emit({
     type: AgentEventType.Action,
     actionId: 'a',
@@ -746,10 +747,10 @@ it('skips open questions before it passes a new message', async () => {
 it.each([
   [
     'the run is stopped',
-    () => {
+    (chatId: string) => {
       client.send({
         command: ChatCommand.StopRun,
-        data: { runId: daemon.store.listWorkingChats()[0]!.latestRun.id },
+        data: { runId: runOf(chatId).id },
       });
       emit({
         type: AgentEventType.RunFinished,
@@ -772,7 +773,7 @@ it.each([
   const chatId = await createChat();
   askQuestions();
 
-  end();
+  end(chatId);
 
   expect(formIn(chatId).status).toBe(QuestionFormStatus.Expired);
   expect(answerQuestions(formIn(chatId).id, webOnly)).toBe(
@@ -842,9 +843,13 @@ const resend = (
     | typeof MessageDelivery.Undelivered
     | typeof MessageDelivery.Unknown = MessageDelivery.Undelivered,
   id?: string,
+  runId = daemon.store.findItem(messageId)?.runId ?? crypto.randomUUID(),
 ) =>
   client.send(
-    { command: ChatCommand.ResendMessage, data: { messageId, delivery } },
+    {
+      command: ChatCommand.ResendMessage,
+      data: { messageId, runId, delivery },
+    },
     id,
   );
 /** Чат, первое сообщение которого не дошло, а run закончился ошибкой. */
@@ -870,8 +875,10 @@ it('sends an undelivered message again once, even if the command repeats', async
   const failed = runOf(chatId).id;
   const commandId = crypto.randomUUID();
 
-  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
-  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
+  const repeat = () =>
+    resend(messageId, MessageDelivery.Undelivered, commandId, failed);
+  expect(repeat()).toBeNull();
+  expect(repeat()).toBeNull();
   expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
   await settle();
   expect(resend(messageId)).toBe(ChatsErrorCode.MessageDeliveryChanged);
@@ -889,7 +896,7 @@ it('sends an undelivered message again once, even if the command repeats', async
   const { session } = daemon.runtime;
   restart();
   client = daemon.openClient();
-  expect(resend(messageId, MessageDelivery.Undelivered, commandId)).toBeNull();
+  expect(repeat()).toBeNull();
   await settle();
   expect(daemon.runtime.sessions).toEqual([]);
   expect(session.sent).toHaveLength(1);

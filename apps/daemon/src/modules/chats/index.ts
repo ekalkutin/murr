@@ -3,6 +3,7 @@ export {
   AgentEventType,
   AgentRuntime,
   AgentSession,
+  RuntimeSessionNotFound,
   ChatStore,
   type AgentEvent,
   type OpenSessionOptions,
@@ -13,5 +14,6 @@ export {
   DeleteAllChatsUseCase,
   ExecuteChatCommandUseCase,
   InterruptUnfinishedRunsUseCase,
+  ShutDownChatsUseCase,
 } from './application/use-cases/index.js';
 export { ChatStoreImpl, openDatabase } from './infrastructure/index.js';
