@@ -157,6 +157,14 @@ it('opens a session in the folder of the agent with its settings', async () => {
   );
 });
 
+it('tells the agent that its other chats share the folders', async () => {
+  await open();
+
+  const [, { instructions }] = openSession.mock.lastCall!;
+  expect(instructions).toContain('Read a file again before you change it');
+  expect(instructions).toContain('Do not switch branches');
+});
+
 it('gives the agent its MCP servers until the session ends', async () => {
   const servers = [{ type: 'http', name: 'murr-shop' }] as never;
   const close = vi.fn<() => void>();

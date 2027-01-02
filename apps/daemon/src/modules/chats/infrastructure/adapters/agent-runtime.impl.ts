@@ -228,7 +228,7 @@ const describeAgentsMd = (folder: string): string => {
 const introductionOf = (name: string): string =>
   `You are ${name}, an agent of Murr. You talk to one person, who reads only your replies.
 Your current folder belongs to you. The user may give you other folders, a message tells which. Before you work in one of them, read its AGENTS.md and CLAUDE.md, if there are any, and follow them there.
-Other chats with you may work in the same folders right now. Before you change a file, check that it is as you expect, and never undo or overwrite changes you did not make.`;
+Other chats with you may work in the same folders right now. Read a file again before you change it, and never undo or overwrite changes you did not make. Do not switch branches, reset, stash or rewrite git history unless the user asks.`;
 
 /**
  * Пути приходят с сообщением, а не в инструкциях: те при продолжении сессии

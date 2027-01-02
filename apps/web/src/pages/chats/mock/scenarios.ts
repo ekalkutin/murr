@@ -32,7 +32,6 @@ export const Scenario = {
   SessionLost: 'session-lost',
   PermissionsTightened: 'permissions-tightened',
   FolderTaken: 'folder-taken',
-  Parallel: 'parallel',
   MachineOffline: 'machine-offline',
   NoDirectPath: 'no-direct-path',
   MachineOutdated: 'machine-outdated',
@@ -539,23 +538,6 @@ const SCENARIOS: Record<Scenario, () => ScenarioData> = {
     chat.setRunStatus(RunStatus.Completed);
     chat.markRead();
     return withChat(chat);
-  },
-  [Scenario.Parallel]: () => {
-    const chat = migrationChat(5);
-    chat.markRead();
-    const other = seedChat(DEVELOPER.id, 'Ускорить сборку', {
-      minutesAgo: 8,
-    });
-    other.startRun();
-    other.accountMessage('Сборка идёт четыре минуты. Ускорь, если получится.');
-    other.action('Замеряю шаги сборки', ActionStatus.Running);
-    return withChat(chat, {
-      chats: [chat, other, ...readChats()],
-      start: (daemon) => {
-        daemon.work(chat, [{ kind: 'think', ms: 20_000 }, ...STREAMED_WORK]);
-        daemon.work(other, [{ kind: 'think', ms: 600_000 }]);
-      },
-    });
   },
   [Scenario.MachineOffline]: () =>
     unreachable({ problem: LinkProblem.MachineOffline }),
