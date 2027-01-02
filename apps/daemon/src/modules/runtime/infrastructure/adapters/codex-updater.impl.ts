@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { RuntimeKind } from '@murr/contracts/server/machines';
+import {
+  CODEX_UPDATE_COMMAND_SINCE,
+  RuntimeKind,
+} from '@murr/contracts/server/machines';
 
 import { CliUpdater } from '../cli/cli-updater.js';
 import { Executables } from '../cli/executables.js';
@@ -14,8 +17,7 @@ export class CodexUpdater extends CliUpdater {
     shell: 'sh',
     environment: { CODEX_NON_INTERACTIVE: 'true' },
   } as const;
-  /** Раньше Codex принимал слово `update` за сообщение агенту. */
-  protected override readonly updateCommandSince = '0.128.0';
+  protected override readonly updateCommandSince = CODEX_UPDATE_COMMAND_SINCE;
 
   constructor(executables: Executables) {
     super(executables);

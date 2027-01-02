@@ -23,5 +23,8 @@ export const RuntimeUpdateStatus = {
 export type RuntimeUpdateStatus =
   (typeof RuntimeUpdateStatus)[keyof typeof RuntimeUpdateStatus];
 
+/** Older versions take `codex update` for a prompt. */
+export const CODEX_UPDATE_COMMAND_SINCE = '0.128.0';
+
 /** The daemon gives up in 15 minutes and may need a few more to check. */
 export const RUNTIME_UPDATE_LIMIT_MS = 20 * 60_000;

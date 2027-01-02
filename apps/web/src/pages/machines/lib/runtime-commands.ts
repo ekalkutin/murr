@@ -1,4 +1,7 @@
-import { RuntimeKind } from '@murr/contracts/server/machines';
+import {
+  CODEX_UPDATE_COMMAND_SINCE,
+  RuntimeKind,
+} from '@murr/contracts/server/machines';
 
 type RuntimeCommands = {
   installCommand: string;
@@ -17,7 +20,7 @@ export const RUNTIME_COMMANDS: Record<RuntimeKind, RuntimeCommands> = {
   [RuntimeKind.Codex]: {
     installCommand: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
     updateCommand: 'codex update',
-    updateCommandSince: '0.128.0',
+    updateCommandSince: CODEX_UPDATE_COMMAND_SINCE,
     signInCommand: 'codex login',
   },
 };
