@@ -1,11 +1,19 @@
 import { createSocket, type Socket } from 'node:dgram';
 import { once } from 'node:events';
+import { setTimeout as wait } from 'node:timers/promises';
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { PortMapping } from '@murr/contracts/daemon/links';
 
 import { readMappedAddress, StunServers } from './stun-servers.js';
+
+vi.mock('node:dns/promises', () => ({
+  lookup: async (host: string) => {
+    if (host === 'late.test') await wait(300);
+    return { address: '127.0.0.1', family: 4 };
+  },
+}));
 
 const sockets: Socket[] = [];
 afterEach(() => {
@@ -66,6 +74,20 @@ it.each([
     expect(stun.network.portMapping).toBe(mapping);
   },
 );
+
+it('leaves alone a server whose name was found too late', async () => {
+  const live = await startServer(7000);
+  const late = await startServer(7000);
+  const [, latePort] = late.address.split(':');
+
+  const servers = [live.address, `late.test:${latePort}`];
+  const stun = await new StunServers(servers).find();
+  // Long enough for a repeated request: sending to a closed socket throws.
+  await wait(700);
+
+  expect(stun.server).toBe(live.address);
+  expect(late.requests()).toBe(0);
+});
 
 it('asks again only when nobody has answered', async () => {
   const silent = await startServer(null);
