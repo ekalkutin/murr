@@ -13,6 +13,8 @@ export type MachineStatus = (typeof MachineStatus)[keyof typeof MachineStatus];
 export const machineSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** Ed25519 key, SPKI DER in Base64. A device checks it on a direct link. */
+  publicKey: z.base64(),
   status: z.enum(MachineStatus),
   /** Accurate to one ping, `null` until the first connection. */
   lastSeenAt: z.iso.datetime().nullable(),

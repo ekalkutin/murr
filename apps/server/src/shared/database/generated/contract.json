@@ -24,6 +24,10 @@
       "model": "DeletionConfirmation",
       "namespace": "agents"
     },
+    "device": {
+      "model": "Device",
+      "namespace": "links"
+    },
     "machine": {
       "model": "Machine",
       "namespace": "machines"
@@ -469,6 +473,94 @@
               },
               "namespaceId": "identity",
               "table": "account"
+            }
+          }
+        }
+      },
+      "links": {
+        "models": {
+          "Device": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "ownerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revokedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "seenAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "ownerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Account",
+                  "namespace": "identity"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "ownerId": {
+                  "column": "ownerId"
+                },
+                "publicKey": {
+                  "column": "publicKey"
+                },
+                "revokedAt": {
+                  "column": "revokedAt"
+                },
+                "seenAt": {
+                  "column": "seenAt"
+                }
+              },
+              "namespaceId": "links",
+              "table": "device"
             }
           }
         }
@@ -1245,6 +1337,87 @@
         "id": "identity",
         "kind": "postgres-schema"
       },
+      "links": {
+        "entries": {
+          "table": {
+            "device": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "ownerId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "publicKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "revokedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "seenAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "device_ownerId_idx_e2d0c1ef"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "namespaceId": "links",
+                    "tableName": "device"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "identity",
+                    "tableName": "account"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "ownerId"
+                  ],
+                  "name": "device_ownerId_idx_e2d0c1ef",
+                  "prefix": "device_ownerId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            }
+          }
+        },
+        "id": "links",
+        "kind": "postgres-schema"
+      },
       "machines": {
         "entries": {
           "table": {
@@ -1547,7 +1720,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c3e229db4d6cc526af35c9917b5f5fbcec8c856d46190b08740c2dfd698b34c6"
+    "storageHash": "f9de8f32baeaaf37084be77b9ad63f05e5106af2afb9fbacaae2dd33068f2242"
   },
   "execution": {
     "executionHash": "3c173fd3ddbcd6eaec118e2a04a50d1f94395b8faee58863a4f65715a9e8902c",

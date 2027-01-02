@@ -1,0 +1,169 @@
+[
+  {
+    "id": "schema.links",
+    "label": "Create schema \"links\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"links\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"links\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.device",
+    "label": "Create table \"device\"",
+    "summary": "Creates table \"device\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "links",
+        "objectType": "table",
+        "name": "device"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"device\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"links\".\"device\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"device\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"device\"",
+        "sql": "CREATE TABLE \"links\".\"device\" (\n  \"id\" text NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"publicKey\" text NOT NULL,\n  \"revokedAt\" timestamptz(3),\n  \"seenAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"device\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"links\".\"device\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"device\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.device.device_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"device_ownerId_idx_e2d0c1ef\" on \"device\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "links",
+        "objectType": "index",
+        "name": "device_ownerId_idx_e2d0c1ef",
+        "table": "device"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"device_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"links\".\"device_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"device_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"device_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"device_ownerId_idx_e2d0c1ef\" ON \"links\".\"device\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"device_ownerId_idx_e2d0c1ef\" exists on \"device\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"links\".\"device_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"links\".\"device\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.device.device_ownerId_fkey",
+    "label": "Add foreign key \"device_ownerId_fkey\" on \"device\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "links",
+        "objectType": "foreignKey",
+        "name": "device_ownerId_fkey",
+        "table": "device"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"device_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "device_ownerId_fkey",
+          "links",
+          "\"links\".\"device\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"device_ownerId_fkey\" on \"device\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"device_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"links\".\"device\"\nADD CONSTRAINT \"device_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"identity\".\"account\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"device_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "device_ownerId_fkey",
+          "links",
+          "\"links\".\"device\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"identity\".\"account\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

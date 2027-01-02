@@ -9,6 +9,7 @@ import {
   UninstallServiceCommand,
 } from './service.command.js';
 import { StartCommand } from './start.command.js';
+import { UdpPortCommand } from './udp-port.command.js';
 import { UpdateCommand } from './update.command.js';
 
 export const COMMANDS: Provider[] = [
@@ -18,6 +19,7 @@ export const COMMANDS: Provider[] = [
   InstallServiceCommand,
   UninstallServiceCommand,
   UpdateCommand,
+  UdpPortCommand,
   ChatCommand,
   AskUserToolCommand,
 ];

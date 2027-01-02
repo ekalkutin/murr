@@ -6,6 +6,7 @@ import {
   defer,
   EMPTY,
   exhaustMap,
+  filter,
   first,
   from,
   ignoreElements,
@@ -15,11 +16,13 @@ import {
   mergeMap,
   Observable,
   of,
+  pairwise,
   skipWhile,
   take,
   tap,
   throwError,
   timeout,
+  timer,
 } from 'rxjs';
 
 import {
@@ -35,6 +38,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { MURR_VERSION } from '../../../../shared/murr-version.js';
+import { outgoingAddress } from '../../../../shared/outgoing-address.js';
 import { MachineUnpaired } from '../../application/exceptions/index.js';
 import {
   ServerConnection,
@@ -50,6 +54,7 @@ import { splitOffer } from '../connection/split-offer.js';
 import { UnsupportedProtocol } from '../connection/unsupported-protocol.exception.js';
 
 const UNPAIR_TIMEOUT_MS = 15_000;
+const NETWORK_CHECK_MS = 3_000;
 
 /** Что делать, когда сервер подтвердил машину. */
 type OnAuthenticated = (socket: ServerSocket) => Observable<void>;
@@ -69,6 +74,8 @@ export class ServerConnectionImpl extends ServerConnection {
       onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
+      onDevices,
+      answerLink,
       onUnsupportedProtocol,
     }: ConnectOptions,
   ): Observable<void> {
@@ -82,6 +89,7 @@ export class ServerConnectionImpl extends ServerConnection {
         merge(
           of(undefined),
           this.sendPings(socket),
+          this.watchNetwork(),
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
           this.confirmDeletions(socket, deletedAgents),
@@ -91,7 +99,9 @@ export class ServerConnectionImpl extends ServerConnection {
             onAgentsSettled,
             onUpdateRuntime,
             onCancelRuntimeUpdate,
+            onDevices,
           }),
+          this.answerLinks(socket, answerLink),
         ),
       );
     }).pipe(
@@ -181,6 +191,9 @@ export class ServerConnectionImpl extends ServerConnection {
       case ServerEvent.AgentsSettled:
       case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
+      case ServerEvent.Devices:
+      // А это answerLinks().
+      case ServerEvent.OpenLink:
       case ServerEvent.Pong:
         return EMPTY;
     }
@@ -263,12 +276,14 @@ export class ServerConnectionImpl extends ServerConnection {
       onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
+      onDevices,
     }: Pick<
       ConnectOptions,
       | 'onAgents'
       | 'onAgentsSettled'
       | 'onUpdateRuntime'
       | 'onCancelRuntimeUpdate'
+      | 'onDevices'
     >,
   ): Observable<never> {
     return socket.events.pipe(
@@ -280,7 +295,25 @@ export class ServerConnectionImpl extends ServerConnection {
           onUpdateRuntime(event.data.kind);
         if (event.event === ServerEvent.CancelRuntimeUpdate)
           onCancelRuntimeUpdate(event.data.kind);
+        if (event.event === ServerEvent.Devices) onDevices(event.data);
       }),
+      ignoreElements(),
+    );
+  }
+
+  private answerLinks(
+    socket: ServerSocket,
+    answerLink: ConnectOptions['answerLink'],
+  ): Observable<never> {
+    return socket.events.pipe(
+      filter((event) => event.event === ServerEvent.OpenLink),
+      // Устройства не ждут друг друга.
+      mergeMap(async ({ data: { requestId, offer } }) =>
+        socket.send({
+          event: DaemonEvent.AnswerLink,
+          data: { requestId, answer: await answerLink(offer) },
+        }),
+      ),
       ignoreElements(),
     );
   }
@@ -288,6 +321,24 @@ export class ServerConnectionImpl extends ServerConnection {
   private sendPings(socket: ServerSocket): Observable<never> {
     return interval(MachineHeartbeat.pingIntervalMs).pipe(
       tap(() => socket.send({ event: DaemonEvent.Ping })),
+      ignoreElements(),
+    );
+  }
+
+  /**
+   * После смены сети или включения VPN прежнее соединение молчит, а закрылось бы
+   * только через `silenceLimitMs`. Всё это время до машины не дозвониться.
+   */
+  private watchNetwork(): Observable<never> {
+    return timer(0, NETWORK_CHECK_MS).pipe(
+      exhaustMap(outgoingAddress),
+      // Без сети подождём: она может вернуться прежней.
+      filter((address) => address !== null),
+      pairwise(),
+      tap(([previous, current]) => {
+        if (previous !== current)
+          throw new ConnectionLost('The network has changed');
+      }),
       ignoreElements(),
     );
   }

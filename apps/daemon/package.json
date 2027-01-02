@@ -17,9 +17,11 @@
     "@agentclientprotocol/sdk": "2.16.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "@murr/contracts": "workspace:*",
+    "@murr/link": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "nest-commander": "^3.21.0",
+    "node-datachannel": "0.33.7",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "zod": "catalog:"

@@ -17,6 +17,7 @@ import {
 
 import type { AgentsMemory } from '../../../agents/index.js';
 import type { Chats, LocalClients } from '../../../chats/index.js';
+import type { AllowedDevices, Links } from '../../../links/index.js';
 import type {
   RuntimeSessions,
   UpdateRuntimeUseCase,
@@ -110,6 +111,16 @@ const localClients = {
   start: vi.fn<LocalClients['start']>(),
   stop: vi.fn<LocalClients['stop']>(),
 };
+const devices = {
+  open: vi.fn<AllowedDevices['open']>(),
+  update: vi.fn<AllowedDevices['update']>(),
+  forget: vi.fn<AllowedDevices['forget']>(),
+};
+const links = {
+  open: vi.fn<Links['open']>(),
+  close: vi.fn<Links['close']>(),
+  answer: vi.fn<Links['answer']>(),
+};
 const keepMachineOnline = new KeepMachineOnlineUseCase(
   pairingStore,
   lock,
@@ -121,6 +132,8 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   agents as unknown as AgentsMemory,
   chats as unknown as Chats,
   localClients as unknown as LocalClients,
+  devices as unknown as AllowedDevices,
+  links as unknown as Links,
 );
 
 const start = () => {
@@ -136,6 +149,36 @@ beforeEach(() => {
   chats.restoreAgents.mockResolvedValue();
   updates.start.mockImplementation(() => NEVER.subscribe());
   watchRuntimes.start.mockImplementation(() => NEVER.subscribe());
+});
+
+it('opens direct links before the server answers', async () => {
+  server.connect.mockReturnValue(NEVER);
+  const { finished, stop } = start();
+
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+  expect(devices.open).toHaveBeenCalledExactlyOnceWith(machine.id);
+  expect(links.open).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: machine.id,
+      publicKey: machine.key.publicKey,
+    }),
+  );
+  expect(links.close).not.toHaveBeenCalled();
+
+  stop.abort();
+  await finished;
+  expect(links.close).toHaveBeenCalledOnce();
+  expect(devices.forget).not.toHaveBeenCalled();
+});
+
+it('closes the links and forgets the devices of an unpaired machine', async () => {
+  pairingStore.load.mockResolvedValueOnce(machine).mockResolvedValue(null);
+  server.connect.mockReturnValue(throwError(() => new MachineUnpaired()));
+
+  await start().finished;
+
+  expect(links.close).toHaveBeenCalledBefore(chats.deleteAll);
+  expect(devices.forget).toHaveBeenCalledOnce();
 });
 
 it('requires pairing first', async () => {

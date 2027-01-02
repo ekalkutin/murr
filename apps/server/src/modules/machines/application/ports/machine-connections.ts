@@ -1,5 +1,7 @@
+import type { LinkOfferDto } from '@murr/contracts/daemon/links';
 import type {
   MachineAgentsDto,
+  MachineDevicesDto,
   RuntimeKind,
 } from '@murr/contracts/server/machines';
 
@@ -20,6 +22,8 @@ export type MachineConnection = Readonly<{
   sendAgents: (agents: MachineAgentsDto) => void;
   settleAgents: (agentIds: string[]) => void;
   cancelRuntimeUpdate: (kind: RuntimeKind) => void;
+  sendDevices: (devices: MachineDevicesDto) => void;
+  openLink: (requestId: string, offer: LinkOfferDto) => void;
   close: (reason: DisconnectReason) => void;
 }>;
 

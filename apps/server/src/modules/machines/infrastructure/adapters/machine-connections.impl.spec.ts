@@ -13,6 +13,8 @@ const createConnection = () => ({
   updateRuntime: () => {},
   sendAgents: () => {},
   settleAgents: () => {},
+  sendDevices: () => {},
+  openLink: () => {},
   cancelRuntimeUpdate: () => {},
   close: vi.fn<MachineConnection['close']>(),
 });

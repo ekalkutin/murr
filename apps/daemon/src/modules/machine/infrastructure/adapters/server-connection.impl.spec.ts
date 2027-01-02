@@ -12,6 +12,11 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as ServerSideSocket } from 'ws';
 
+import {
+  LINK_PROTOCOL_VERSION,
+  LinkRefusal,
+  type LinkAnswerDto,
+} from '@murr/contracts/daemon/links';
 import { PermissionMode } from '@murr/contracts/server/agents';
 import {
   DaemonEvent,
@@ -28,6 +33,7 @@ import {
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
+import { outgoingAddress } from '../../../../shared/outgoing-address.js';
 import {
   MachineConnectedElsewhere,
   MachineUnpaired,
@@ -39,6 +45,8 @@ import { ConnectionLost } from '../connection/connection-lost.exception.js';
 
 import { ServerConnectionImpl } from './server-connection.impl.js';
 
+vi.mock('../../../../shared/outgoing-address.js');
+
 let server: WebSocketServer;
 let machine: Machine;
 let subscription: Subscription | undefined;
@@ -49,6 +57,7 @@ let runtimes: ReplaySubject<ReportedRuntimeDto[]>;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
+  vi.mocked(outgoingAddress).mockResolvedValue('192.168.1.2');
   updateStatus.next(null);
   runtimes = new ReplaySubject(1);
   onUnsupportedProtocol.mockReset();
@@ -79,6 +88,9 @@ const offers = new Subject<OfferAgentsDto>();
 const onAgentsSettled = vi.fn<ConnectOptions['onAgentsSettled']>();
 const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
 
+const onDevices = vi.fn<ConnectOptions['onDevices']>();
+const answerLink = vi.fn<ConnectOptions['answerLink']>();
+
 const options = () => ({
   updateStatus,
   runtimes,
@@ -88,6 +100,8 @@ const options = () => ({
   onAgentsSettled,
   onUpdateRuntime,
   onCancelRuntimeUpdate,
+  onDevices,
+  answerLink,
   onUnsupportedProtocol,
 });
 
@@ -202,6 +216,40 @@ it('keeps trying while the server is unreachable', async () => {
 
   server = new WebSocketServer({ port, path: '/api/machines/connect' });
   await once(server, 'connection');
+});
+
+it('takes the devices and answers every link offer with its own answer', async () => {
+  const { socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  const devices = { publicKeys: ['AAAA'], revokedDeviceIds: [] };
+  send(socket, { event: ServerEvent.Devices, data: devices });
+  await vi.waitFor(() => expect(onDevices).toHaveBeenCalledWith(devices));
+
+  const slow = Promise.withResolvers<LinkAnswerDto>();
+  const refusal: LinkAnswerDto = {
+    status: 'refused',
+    reason: LinkRefusal.DeviceUnknown,
+    protocolVersion: LINK_PROTOCOL_VERSION,
+  };
+  answerLink.mockReturnValueOnce(slow.promise).mockResolvedValue(refusal);
+  const offer = {
+    protocolVersion: LINK_PROTOCOL_VERSION,
+    sessionId: crypto.randomUUID(),
+    deviceId: 'd'.repeat(43),
+    sdp: 'v=0',
+  };
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+  const answer = receive(socket);
+  for (const requestId of [first, second])
+    send(socket, { event: ServerEvent.OpenLink, data: { requestId, offer } });
+
+  expect(await answer).toEqual({
+    event: DaemonEvent.AnswerLink,
+    data: { requestId: second, answer: refusal },
+  });
+  const late = receive(socket);
+  slow.resolve(refusal);
+  expect(await late).toMatchObject({ data: { requestId: first } });
 });
 
 it('takes the agents from the server and tells when one is gone', async () => {
@@ -394,6 +442,26 @@ it('pings the server and reconnects when it stays silent', async () => {
 
   const reconnected = once(server, 'connection');
   await vi.advanceTimersByTimeAsync(15_000 + 1000);
+  await reconnected;
+});
+
+it('connects again as soon as the machine gets another address', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+  const { onOnline, socket } = await connect();
+  send(socket, { event: ServerEvent.Authenticated });
+  while (!onOnline.mock.calls.length) await new Promise(setImmediate);
+  const onConnection = vi.fn<() => void>();
+  server.on('connection', onConnection);
+
+  vi.mocked(outgoingAddress).mockResolvedValueOnce(null);
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect(onConnection).not.toHaveBeenCalled();
+
+  const reconnected = once(server, 'connection');
+  vi.mocked(outgoingAddress).mockResolvedValue('100.100.1.2');
+  await vi.advanceTimersByTimeAsync(3_000 + 1_000);
   await reconnected;
 });
 

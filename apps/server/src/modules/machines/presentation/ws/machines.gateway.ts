@@ -13,6 +13,7 @@ import { WebSocket } from 'ws';
 
 import { API_PREFIX } from '@murr/contracts/server/address';
 import {
+  answerLinkSchema,
   authenticateMachineSchema,
   confirmAgentDeletedSchema,
   DaemonEvent,
@@ -29,6 +30,7 @@ import {
 
 import { Public } from '../../../../shared/http/index.js';
 import { MachineAgentsChannel } from '../../application/machine-agents-channel.js';
+import { MachineLinksChannel } from '../../application/machine-links-channel.js';
 import {
   DisconnectReason,
   type MachineConnection,
@@ -100,6 +102,7 @@ export class MachinesGateway
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly disconnectMachine: DisconnectMachineUseCase,
     private readonly agents: MachineAgentsChannel,
+    private readonly links: MachineLinksChannel,
   ) {}
 
   public handleConnection(socket: WebSocket): void {
@@ -152,6 +155,12 @@ export class MachinesGateway
           event: ServerEvent.CancelRuntimeUpdate,
           data: { kind },
         }),
+      sendDevices: (data) => send(socket, { event: ServerEvent.Devices, data }),
+      openLink: (requestId, offer) =>
+        send(socket, {
+          event: ServerEvent.OpenLink,
+          data: { requestId, offer },
+        }),
       close: (reason) => socket.close(...closings[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
@@ -172,6 +181,7 @@ export class MachinesGateway
     state.silenceTimer.refresh();
     // До этого события машина ничего другого не слушает.
     send(socket, { event: ServerEvent.Authenticated });
+    this.links.connected.next(id);
     this.agents.connected.next(id);
   }
 
@@ -254,6 +264,21 @@ export class MachinesGateway
     // Агенту нужен runtime, а сервер мог забыть и их.
     await state.runtimesSaved;
     this.agents.offered.next({ machineId: state.machineId, offer: offer.data });
+  }
+
+  @SubscribeMessage(DaemonEvent.AnswerLink)
+  public answerLink(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): void {
+    const machineId = this.states.get(socket)?.machineId;
+    const answer = answerLinkSchema.safeParse(body);
+    if (!machineId || !answer.success) {
+      socket.close();
+      return;
+    }
+
+    this.links.answered.next({ machineId, ...answer.data });
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

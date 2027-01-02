@@ -22,6 +22,7 @@ import {
 
 import { AgentsMemory } from '../../../agents/index.js';
 import { Chats, LocalClients } from '../../../chats/index.js';
+import { AllowedDevices, Links } from '../../../links/index.js';
 import {
   RuntimeSessions,
   UpdateRuntimeUseCase,
@@ -56,6 +57,8 @@ export class KeepMachineOnlineUseCase {
     private readonly agents: AgentsMemory,
     private readonly chats: Chats,
     private readonly localClients: LocalClients,
+    private readonly devices: AllowedDevices,
+    private readonly links: Links,
   ) {}
 
   public async execute(stop: AbortSignal): Promise<void> {
@@ -80,11 +83,13 @@ export class KeepMachineOnlineUseCase {
       await this.localClients.start();
       this.agents.open(machine.id);
       this.chats.open(machine.id, this.lock);
+      await this.openLinks(machine);
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
     } finally {
       background.unsubscribe();
       await this.localClients.stop();
+      this.links.close();
       await Promise.all([this.chats.close(), this.updateRuntime.stop()]);
       await this.lock.release();
     }
@@ -111,6 +116,7 @@ export class KeepMachineOnlineUseCase {
       if (current.id !== machine.id) {
         this.agents.open(current.id);
         await this.chats.reopen(current.id, this.lock);
+        await this.openLinks(current);
       }
       return current;
     }
@@ -127,6 +133,16 @@ export class KeepMachineOnlineUseCase {
     return null;
   }
 
+  private async openLinks(machine: Machine): Promise<void> {
+    const { id, key } = machine;
+    this.links.open({
+      id,
+      publicKey: key.publicKey,
+      sign: (text) => key.sign(text),
+    });
+    await this.devices.open(id);
+  }
+
   /** Сервер, который забыл эту машину, о замене не скажет. */
   private watchReplacement(machine: Machine): Observable<unknown> {
     return interval(PAIRING_CHECK_INTERVAL_MS).pipe(
@@ -140,10 +156,12 @@ export class KeepMachineOnlineUseCase {
    * следующий запуск снова узнает об отвязке.
    */
   private async deleteChats(stop: AbortSignal): Promise<boolean> {
+    this.links.close();
     for (;;)
       try {
         await this.chats.deleteAll(this.lock);
         this.agents.forget();
+        await this.devices.forget();
         return true;
       } catch (error) {
         this.logger.error('Could not delete the chats of this machine', error);
@@ -191,6 +209,9 @@ export class KeepMachineOnlineUseCase {
         onAgentsSettled: (ids) => this.agents.settle(ids),
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onCancelRuntimeUpdate: (kind) => this.updateRuntime.cancel(kind),
+        onDevices: (devices) =>
+          void this.devices.update(machine.id, devices).catch(() => {}),
+        answerLink: (offer) => this.links.answer(offer),
         onUnsupportedProtocol: () => this.updates.checkNow(),
       })
       .pipe(
