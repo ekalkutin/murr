@@ -68,7 +68,7 @@ const closeItems = (
   store: ChatStore,
   items: readonly OpenItem[],
   result: RunResult,
-  readStreamedText: ReadStreamedText,
+  readStreamedText: ReadStreamedText = () => undefined,
 ): void => {
   const withStreamedText = (item: OpenItem): OpenItem =>
     item.kind === ChatItemKind.Message
@@ -87,12 +87,22 @@ export const settleChat = (
   store: ChatStore,
   chatId: string,
   result: RunResult,
-  readStreamedText: ReadStreamedText = () => undefined,
+  readStreamedText?: ReadStreamedText,
 ): void => {
   giveUpDelivery(store, store.listPendingMessages(chatId));
   const run = store.findLatestRun(chatId);
   if (run && isWorking(run)) closeRun(store, run, result, { readStreamedText });
-  else closeItems(store, store.listOpenItems(chatId), result, readStreamedText);
+  closeAgentItems(store, chatId, result, readStreamedText);
+};
+
+/** Закрывает всё, чего агент без сессии не закончит. Сообщений ему не касается. */
+export const closeAgentItems = (
+  store: ChatStore,
+  chatId: string,
+  result: RunResult,
+  readStreamedText?: ReadStreamedText,
+): void => {
+  closeItems(store, store.listOpenItems(chatId), result, readStreamedText);
   closeForms(store, store.listPendingForms(chatId), QuestionFormStatus.Expired);
 };
 

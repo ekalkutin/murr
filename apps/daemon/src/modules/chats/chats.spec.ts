@@ -1583,6 +1583,63 @@ it('starts new chats of an agent the server has brought back', async () => {
   expect(itemsOf(chatId)).toHaveLength(1);
 });
 
+it('tells a client that was offline about a chat erased before the agent came back', async () => {
+  const chatId = mainChatIdOf(agentId);
+  const start = (text: string) =>
+    client.send({
+      command: ChatCommand.CreateChat,
+      data: { chatId, agentId, message: { id: crypto.randomUUID(), text } },
+    });
+  start('Old');
+  await settle();
+  const { cursor } = client;
+  client.disconnect();
+  const deleteAndRestore = async () => {
+    await daemon.deleteAgentChats.execute(agentId);
+    daemon.chats.restoreAgent.execute(agentId);
+  };
+  const cursorNow = () => daemon.openClient().cursor;
+  const changesSince = (known: typeof cursor) => {
+    client = daemon.openClient(known);
+    return client.events
+      .filter(
+        ({ event }) =>
+          event === ChatEvent.ChatDeleted || event === ChatEvent.ChatChanged,
+      )
+      .map(({ event }) => event);
+  };
+
+  await deleteAndRestore();
+  expect(changesSince(cursor)).toEqual([ChatEvent.ChatDeleted]);
+  expect(client.of(ChatEvent.ChatDeleted)[0]?.data.chatId).toBe(chatId);
+  const afterDeletion = cursorNow();
+  expect(changesSince(afterDeletion)).toEqual([]);
+
+  expect(start('New')).toBeNull();
+  await settle();
+  expect(changesSince(cursor)).toEqual([
+    ChatEvent.ChatDeleted,
+    ChatEvent.ChatChanged,
+  ]);
+  expect(changesSince(afterDeletion)).toEqual([ChatEvent.ChatChanged]);
+
+  const beforeSecond = cursorNow();
+  await deleteAndRestore();
+  expect(changesSince(beforeSecond)).toEqual([ChatEvent.ChatDeleted]);
+  expect(changesSince(cursor)).toEqual([ChatEvent.ChatDeleted]);
+});
+
+it('deletes nothing for clients when the agent had no main chat', async () => {
+  const other = await createChat();
+  await daemon.deleteAgentChats.execute(agentId);
+
+  daemon.chats.restoreAgent.execute(agentId);
+
+  expect(
+    client.of(ChatEvent.ChatDeleted).map(({ data }) => data.chatId),
+  ).toEqual([other]);
+});
+
 it('keeps all chats when the deleted agent is unknown', async () => {
   const chatId = await createChat();
 

@@ -1,3 +1,5 @@
+import { hash } from 'node:crypto';
+
 import { Logger } from '@nestjs/common';
 import { Subject, Subscription, type Observable } from 'rxjs';
 
@@ -27,12 +29,18 @@ type Options = Readonly<{
   runtimeKind: RuntimeKind;
   /** Уходит вместе с первым сообщением. */
   introduction: string;
+  /** Нынешние инструкции. */
+  instructions: () => string;
+  /** Тех инструкций, которые сессия уже получила. */
+  instructionsHash: string | null;
   /** Режим, в котором сессию открыли. */
   permissionMode: PermissionMode;
   /** Нынешний режим и все следующие. */
   permissionModes: Observable<PermissionMode>;
   /** Не считая режима прав: он меняется без новой сессии. */
   hasNewSettings: () => boolean;
+  /** Папку, с которой сессию открыли, у агента забрали. */
+  hasLostFolder: () => boolean;
 }>;
 
 /** Сессия runtime на языке чатов. */
@@ -44,6 +52,7 @@ export class AgentSessionImpl extends AgentSession {
   /** Пока новый режим не начал действовать, сообщения ждут. */
   private modeChanged: Promise<void> = Promise.resolve();
   private introduction: string | null;
+  private knownInstructionsHash: string | null;
   private isRunning = false;
   private hasBackgroundWork = false;
   private changedAt = Date.now();
@@ -54,6 +63,7 @@ export class AgentSessionImpl extends AgentSession {
   ) {
     super();
     this.introduction = options.introduction;
+    this.knownInstructionsHash = options.instructionsHash;
     this.permissionMode = options.permissionMode;
     session.events.subscribe({
       next: (event) => {
@@ -79,6 +89,10 @@ export class AgentSessionImpl extends AgentSession {
     return this.session.id;
   }
 
+  public override get instructionsHash(): string | null {
+    return this.knownInstructionsHash;
+  }
+
   public override get runtimeKind(): RuntimeKind {
     return this.options.runtimeKind;
   }
@@ -92,24 +106,41 @@ export class AgentSessionImpl extends AgentSession {
   }
 
   public override get isOutdated(): boolean {
-    return this.isFree && this.options.hasNewSettings();
+    if (this.isRunning) return false;
+    return (
+      this.options.hasLostFolder() ||
+      (this.isFree && this.options.hasNewSettings())
+    );
   }
 
   public override async send(text: string): Promise<void> {
-    // Команду вроде `/compact` runtime узнаёт только в самом начале.
-    const introduction = text.startsWith('/') ? null : this.introduction;
     await this.modeChanged;
     this.isRunning = true;
     try {
-      await this.session.send(
-        introduction ? `${introduction}\n\n${text}` : text,
-      );
-      if (introduction) this.introduction = null;
+      // Команду вроде `/compact` runtime узнаёт только в самом начале.
+      if (text.startsWith('/')) await this.session.send(text);
+      else await this.sendWithNews(text);
     } catch (error) {
       if (error instanceof RuntimeUpdatingException)
         throw new RuntimeUpdating(error.message, { cause: error });
       throw error;
     }
+  }
+
+  /** Вместе с сообщением сообщает то, чего агент ещё не знает. */
+  private async sendWithNews(text: string): Promise<void> {
+    const instructions = this.options.instructions();
+    const currentHash = hashOf(instructions);
+    const update =
+      currentHash === this.knownInstructionsHash
+        ? null
+        : describeInstructions(instructions);
+
+    await this.session.send(
+      [this.introduction, update, text].filter(Boolean).join('\n\n'),
+    );
+    this.introduction = null;
+    this.knownInstructionsHash = currentHash;
   }
 
   public override stop(): Promise<void> {
@@ -175,6 +206,18 @@ export class AgentSessionImpl extends AgentSession {
     this.changedAt = Date.now();
   }
 }
+
+export const hashOf = (instructions: string): string =>
+  hash('sha256', instructions);
+
+/** Claude и Codex продолжают сессию с инструкциями её первого сообщения. */
+const describeInstructions = (instructions: string): string =>
+  [
+    '<murr-instructions>',
+    'Your instructions have changed. These replace all the earlier ones:',
+    instructions,
+    '</murr-instructions>',
+  ].join('\n');
 
 const toAgentEvent = (event: RuntimeSessionEvent): AgentEvent | null => {
   switch (event.type) {
