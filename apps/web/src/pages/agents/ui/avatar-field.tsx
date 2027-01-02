@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from '@murr/ui/primitives/toggle-group';
 
 import { useErrorText, type FormError } from '../../../shared/errors';
 import { useMessages } from '../../../shared/i18n';
-import { AgentAvatar } from '../../../shared/ui';
+import { AgentAvatar, AvatarMotion } from '../../../shared/ui';
 import { readAvatarImage } from '../lib/read-avatar-image';
 import {
   AVATAR_COLORS,
@@ -70,7 +70,8 @@ export const AvatarField: React.FC<Props> = (props) => {
     <div className='grid gap-3'>
       <AgentAvatar
         avatar={value}
-        isAlive
+        motion={AvatarMotion.Always}
+        followsPointer
         className='mb-1 size-15.5 justify-self-center md:size-18'
       />
       <ToggleGroup

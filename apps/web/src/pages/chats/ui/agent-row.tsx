@@ -4,8 +4,9 @@ import { useMemo } from 'react';
 import type { ChatDto } from '@murr/contracts/daemon/chats';
 
 import { useLanguage, useMessages } from '../../../shared/i18n';
-import { AgentAvatar } from '../../../shared/ui';
+import { AgentAvatar, AvatarMotion } from '../../../shared/ui';
 import { formatShortTime } from '../lib/format-time';
+import { agentMood } from '../model/agent-mood';
 import { chatPreview } from '../model/chat-preview';
 import { agentMark, ChatMark, isUnread } from '../model/chat-status';
 import { ConnectionStatus, type ChatAgent } from '../model/chats-source';
@@ -53,7 +54,13 @@ export const AgentRow: React.FC<Props> = (props) => {
       className={`flex h-15.5 w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-fast focus-visible:-outline-offset-1 ${isSelected ? 'chat-selected-row' : 'hover:bg-control'}`}
     >
       <span className={`relative shrink-0 ${isOffline ? 'opacity-50' : ''}`}>
-        <AgentAvatar avatar={agent.avatar} className='size-11.5' />
+        <AgentAvatar
+          avatar={agent.avatar}
+          mood={agentMood(state, chats)}
+          changesFaces
+          motion={AvatarMotion.Lively}
+          className='size-11.5'
+        />
         {mark && (
           <MarkBadge
             mark={mark}

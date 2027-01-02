@@ -1,7 +1,7 @@
 import type React from 'react';
 
 import { useMessages } from '../../../shared/i18n';
-import { AgentAvatar } from '../../../shared/ui';
+import { AgentAvatar, AvatarMotion, type AvatarMood } from '../../../shared/ui';
 import type { ListedStatus } from '../model/all-chats';
 import type { ChatAgent } from '../model/chats-source';
 
@@ -12,10 +12,12 @@ type Props = {
   title: string;
   agent: ChatAgent;
   status: ListedStatus;
+  /** Only in a sample: a real agent is busy with other chats too. */
+  mood?: AvatarMood;
 };
 
 export const AllChatsRow: React.FC<Props> = (props) => {
-  const { title, agent, status } = props;
+  const { title, agent, status, mood } = props;
   const t = useMessages('chats');
   const { label, tone, progress } = STATUS_VIEWS[status];
 
@@ -24,7 +26,12 @@ export const AllChatsRow: React.FC<Props> = (props) => {
       <ProgressMark progress={progress} />
       <span className='truncate'>{title}</span>
       <span className={`text-[13px] ${tone}`}>{t(label)}</span>
-      <AgentAvatar avatar={agent.avatar} className='size-4.5' />
+      <AgentAvatar
+        avatar={agent.avatar}
+        mood={mood}
+        motion={AvatarMotion.Lively}
+        className='size-4.5'
+      />
     </span>
   );
 };
