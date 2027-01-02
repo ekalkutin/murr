@@ -55,6 +55,11 @@ export class AllowedDevices {
     return this.keys.get(deviceId) ?? null;
   }
 
+  /** Навсегда, даже если сервер об этом забыл. */
+  public isRevoked(deviceId: string): boolean {
+    return this.revoked.has(deviceId);
+  }
+
   /** Ждёт списка, который пришёл раньше этого вызова. */
   public settled(): Promise<void> {
     return this.latest;
@@ -97,7 +102,7 @@ export class AllowedDevices {
     } catch (error) {
       this.logger.warn(`Could not save the devices: ${error}`);
       // В прежнем файле могло остаться устройство, которое уже отозвали.
-      this.store.delete();
+      this.store.forgetKeys();
     }
   }
 }

@@ -16,11 +16,18 @@ const { values } = parseArgs({
     socket: { type: 'string' },
     page: { type: 'string' },
     intercept: { type: 'boolean', default: false },
+    /** The second server answers later than the first one. */
+    slow: { type: 'boolean', default: false },
   },
 });
 
+const SLOW_MS = 600;
+
 const serveStun = () => {
+  // DNS that never answers.
+  createSocket('udp4').bind(53, '198.51.100.1');
   for (const host of ['198.51.100.1', '203.0.113.1']) {
+    const delayMs = values.slow && host === '203.0.113.1' ? SLOW_MS : 0;
     const socket = createSocket('udp4');
     socket.on('message', (message, { address, port }) => {
       if (message.length < 20 || message.readUInt16BE(0) !== 1) return;
@@ -36,7 +43,7 @@ const serveStun = () => {
       [0x21, 0x12, 0xa4, 0x42].forEach(
         (byte, index) => (reply[28 + index] = own[index]! ^ byte),
       );
-      socket.send(reply, port, address);
+      setTimeout(() => socket.send(reply, port, address), delayMs);
     });
     socket.bind(3478, host);
   }

@@ -2,6 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -81,9 +82,21 @@ const startServer = async (directory: string) => {
     for (const side of [socket, upstream])
       side.on('error', () => [socket, upstream].map((one) => one.destroy()));
   }).listen(socketPath);
+  // Scenarios have no way to Docker from their namespaces.
+  const databasePath = join(directory, 'database.sock');
+  const database = createHttpServer(async (incoming, outgoing) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of incoming) chunks.push(chunk as Buffer);
+    const sql = Buffer.concat(chunks).toString();
+    outgoing.end(
+      docker('exec', container, 'psql', '-U', 'murr', '-Atc', sql, 'murr'),
+    );
+  }).listen(databasePath);
   return {
     socketPath,
+    databasePath,
     stop: () => {
+      database.close();
       gate.close();
       server.kill();
       docker('rm', '-f', container);
@@ -149,6 +162,7 @@ const playAll = async () => {
   const env = {
     ...process.env,
     CHECK_SERVER: server.socketPath,
+    CHECK_DATABASE: server.databasePath,
     CHECK_PAGE: page,
   };
   const names = Object.keys(scenarios).filter((name) =>
@@ -175,6 +189,8 @@ if (values.scenario) {
       udpPort: scenario.udpPort ?? null,
       wifi: scenario.wifi ?? false,
       vpn: scenario.vpn ?? false,
+      silentDns: scenario.silentDns ?? false,
+      slowStun: scenario.slowStun ?? false,
     },
     async (stage) => {
       const result = await scenario.play(stage);

@@ -8,12 +8,19 @@ it('finds the fingerprint, however it is written', () => {
   );
 });
 
-it('takes a repeated fingerprint for one', () => {
-  const line = 'a=fingerprint:sha-256 AB:CD\r\n';
-  expect(fingerprintOf(line + line)).toBe('sha-256 AB:CD');
-});
+const line = 'a=fingerprint:sha-256 AB:CD';
 
-it.each(['v=0\r\n', 'a=fingerprint:sha-256 AB\na=fingerprint:sha-256 CD\n'])(
-  'does not guess: %j',
-  (sdp) => expect(() => fingerprintOf(sdp)).toThrow('exactly one'),
-);
+it.each([
+  ['none', 'v=0\r\n'],
+  ['two', `${line}\n${line.replace('AB', 'EF')}\n`],
+  ['a repeated one', `${line}\r\n${line}\r\n`],
+  // Firefox takes these, so it would trust a key that Murr has not seen.
+  ['one with two spaces', `${line}\r\na=fingerprint:sha-256  EF:AB\r\n`],
+  ['one with a tab', `${line}\r\na=fingerprint:sha-256\tEF:AB\r\n`],
+  ['one in capitals', `${line}\r\nA=FINGERPRINT:sha-256 EF:AB\r\n`],
+  ['one after a lone CR', `${line}\ra=fingerprint:sha-256 EF:AB\r\n`],
+  ['one with a tail', `${line} EF:AB\r\n`],
+  ['only a strange one', 'a=fingerprint:sha-256  AB:CD\r\n'],
+])('does not guess: %s', (_, sdp) => {
+  expect(() => fingerprintOf(sdp)).toThrow('exactly one');
+});

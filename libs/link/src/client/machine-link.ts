@@ -2,7 +2,12 @@ import { LinkCloseReason } from '@murr/contracts/daemon/links';
 
 import type { MessageStream } from '../message-stream.ts';
 
-import { LinkFailed, LinkProblem, type LinkFailure } from './link-failure.ts';
+import {
+  LinkFailed,
+  LinkProblem,
+  type LinkFailure,
+  type PlainProblem,
+} from './link-failure.ts';
 
 export const LinkStatus = {
   Connecting: 'connecting',
@@ -40,6 +45,7 @@ const LASTING: ReadonlySet<LinkProblem> = new Set([
   LinkProblem.MachineOutdated,
   LinkProblem.ClientOutdated,
   LinkProblem.MachineUnable,
+  LinkProblem.MachineUdpPortBusy,
   LinkProblem.MachineNotVerified,
   LinkProblem.DeviceRefused,
   LinkProblem.BrowserUnsupported,
@@ -100,14 +106,21 @@ export class MachineLink {
     void this.connect();
   }
 
-  /** For the moments when the network may have changed. */
+  /** For the moments when the link may have broken without a word. */
   public check(): void {
     if (this.stream) this.stream.checkAlive(ALIVE_LIMIT_MS);
     else this.retry();
   }
 
+  /** An attempt under way knows only addresses of the previous network. */
+  public changeNetwork(): void {
+    this.attempt?.abort();
+    this.attempt = null;
+    this.check();
+  }
+
   /** The stream works, but the machine cannot do what it is for. */
-  public fail(problem: Exclude<LinkProblem, 'no-direct-path'>): void {
+  public fail(problem: PlainProblem): void {
     const { stream } = this;
     this.stream = null;
     stream?.close();

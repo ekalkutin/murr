@@ -8,7 +8,7 @@ const CANDIDATE =
   /^a=(candidate:\S+ 1 udp \d+ (\S+) \d+ typ (?:host|srflx)\b.*)$/i;
 /** Так браузер прячет адрес в домашней сети. */
 const HIDDEN_NAME = /^[\da-f-]{36}\.local$/i;
-const ANY_CANDIDATE = /^a=(?:candidate:.*|end-of-candidates)\r?\n/gm;
+const ANY_CANDIDATE = /^\s*a=\s*(?:candidate|end-of-candidates)/im;
 
 export const isHidden = ({ address }: Candidate): boolean =>
   HIDDEN_NAME.test(address);
@@ -29,8 +29,12 @@ export const withAddress = (
   found: string,
 ): string => line.replace(address, found);
 
+/** Оставшиеся библиотека приняла бы сама и стала бы искать имена из них в DNS. */
 export const withoutCandidates = (sdp: string): string =>
-  sdp.replace(ANY_CANDIDATE, '');
+  sdp
+    .split(/(?<=\n)/)
+    .filter((line) => !ANY_CANDIDATE.test(line))
+    .join('');
 
 /**
  * В режиме mirrored браузер Windows достаёт WSL только через 127.0.0.1, а

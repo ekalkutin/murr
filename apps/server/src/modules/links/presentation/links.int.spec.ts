@@ -20,6 +20,7 @@ import { WebSocket } from 'ws';
 
 import {
   LINK_PROTOCOL_VERSION,
+  LinkRefusal,
   PortMapping,
   type LinkAnswerDto,
   type LinkOfferDto,
@@ -381,6 +382,32 @@ describe('opening a link', () => {
 
     expect(await errorCodeOf(response)).toBe(LinksErrorCode.DeviceNotFound);
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('believes a machine that remembers the device as revoked', async () => {
+    const machine = await pair();
+    const daemon = await connect(machine);
+    const refusal: LinkAnswerDto = {
+      status: 'refused',
+      reason: LinkRefusal.DeviceRevoked,
+      protocolVersion: LINK_PROTOCOL_VERSION,
+    };
+    daemon.answerWith(() => refusal);
+    const { deviceId, publicKey } = await authorizeNew();
+    const other = await authorizeNew();
+
+    const response = await open(machine.machineId, createOffer(deviceId));
+
+    expect(await response.json()).toEqual(refusal);
+    await vi.waitFor(() =>
+      expect(daemon.devices()).toEqual({
+        publicKeys: [other.publicKey],
+        revokedDeviceIds: [deviceId],
+      }),
+    );
+    expect(await errorCodeOf(await authorize(publicKey))).toBe(
+      LinksErrorCode.DeviceRevoked,
+    );
   });
 
   it('ignores an answer of another machine', async () => {

@@ -7,6 +7,7 @@ import { dtlsBinding, fingerprintOf, normalizeFingerprint } from '@murr/link';
 
 import {
   PeerConnector,
+  UdpPortBusy,
   type Peer,
   type UdpPort,
 } from '../../application/ports/index.js';
@@ -33,6 +34,8 @@ const GATHERING_MS = 2_000;
  */
 const HEAD_START_MS = 300;
 const CONNECTING_MS = 30_000;
+/** Так библиотека сообщает, что не заняла порт. */
+const NO_SOCKET = /gather local ICE candidates/;
 
 type Opened = Awaited<Peer['opened']>;
 
@@ -85,6 +88,12 @@ export class PeerConnectorImpl extends PeerConnector {
       };
     } catch (error) {
       peer.close();
+      if (
+        port &&
+        NO_SOCKET.test(String(error)) &&
+        !(await this.udpPort.isFree(port))
+      )
+        throw new UdpPortBusy(port);
       throw error;
     }
   }

@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
-import { lookup } from 'node:dns/promises';
+import { Resolver } from 'node:dns/promises';
 import { once } from 'node:events';
+import { isIPv4 } from 'node:net';
 
 import {
   PortMapping,
@@ -13,6 +14,7 @@ import { outgoingAddress } from '../../../../shared/outgoing-address.js';
 
 import { isPublicAddress } from './addresses.js';
 
+/** Вместе с поиском имён: без STUN связь внутри дома всё равно откроется. */
 const TIMEOUT_MS = 2_000;
 const REPEAT_MS = 400;
 /** Ответы других серверов показывают, какой у машины NAT. */
@@ -55,15 +57,30 @@ export const readMappedAddress = (message: Buffer): string | null => {
   return null;
 };
 
+/**
+ * Не `lookup()`: он занимает потоки Node, и при молчащем DNS их не осталось бы
+ * для файлов.
+ */
+const findAddress = async (
+  resolver: Resolver,
+  host: string,
+): Promise<string | null> => {
+  if (isIPv4(host)) return host;
+  const addresses = await resolver.resolve4(host).catch(() => []);
+  return addresses[0] ?? null;
+};
+
+/** Без ответа ждёт, пока не закроют сокет. */
 const ask = async (
   socket: Socket,
+  resolver: Resolver,
   server: string,
   signal: AbortSignal,
 ): Promise<Answer | null> => {
   const [host, port] = server.split(':');
-  const found = await lookup(host!, 4).catch(() => null);
+  const address = await findAddress(resolver, host!);
   // Имя могло найтись, когда ответ уже не нужен и сокет закрыт.
-  if (!found || signal.aborted) return null;
+  if (!address || signal.aborted) return null;
 
   const transaction = randomBytes(12);
   const request = Buffer.alloc(HEADER_BYTES);
@@ -72,21 +89,18 @@ const ask = async (
   transaction.copy(request, 8);
 
   const { promise, resolve } = Promise.withResolvers<Answer | null>();
-  const send = () =>
-    socket.send(request, Number(port), found.address, () => {});
+  const send = () => socket.send(request, Number(port), address, () => {});
   const onMessage = (message: Buffer) => {
     if (!message.subarray(8, HEADER_BYTES).equals(transaction)) return;
     const mapped = readMappedAddress(message);
-    resolve(mapped ? { server: `${found.address}:${port}`, mapped } : null);
+    resolve(mapped ? { server: `${address}:${port}`, mapped } : null);
   };
   socket.on('message', onMessage);
   socket.once('close', () => resolve(null));
   // Если сокет не умеет отправлять, ошибка нужна здесь, а не в таймере.
   send();
-  const limit = setTimeout(() => resolve(null), TIMEOUT_MS);
   const repeat = setInterval(send, REPEAT_MS);
   return promise.finally(() => {
-    clearTimeout(limit);
     clearInterval(repeat);
     socket.off('message', onMessage);
   });
@@ -140,17 +154,22 @@ export class StunServers {
     socket.bind(0);
     await once(socket, 'listening');
 
+    const resolver = new Resolver();
+    signal.addEventListener('abort', () => resolver.cancel());
+
     const answers: Answer[] = [];
     const first = Promise.withResolvers<void>();
     const all = Promise.all(
       this.servers.map(async (server) => {
-        const answer = await ask(socket, server, signal);
+        const answer = await ask(socket, resolver, server, signal);
         if (!answer) return;
         answers.push(answer);
         first.resolve();
       }),
     );
+    const limit = setTimeout(first.resolve, TIMEOUT_MS);
     await Promise.race([first.promise, all]);
+    clearTimeout(limit);
     await Promise.race([
       all,
       new Promise((resolve) => setTimeout(resolve, MORE_ANSWERS_MS)),

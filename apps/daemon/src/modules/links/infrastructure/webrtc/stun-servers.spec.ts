@@ -8,10 +8,23 @@ import { PortMapping } from '@murr/contracts/daemon/links';
 
 import { readMappedAddress, StunServers } from './stun-servers.js';
 
+const cancelled = vi.hoisted(() => vi.fn<() => void>());
 vi.mock('node:dns/promises', () => ({
-  lookup: async (host: string) => {
-    if (host === 'late.test') await wait(300);
-    return { address: '127.0.0.1', family: 4 };
+  Resolver: class {
+    private stop: (() => void) | null = null;
+    public async resolve4(host: string): Promise<string[]> {
+      if (host === 'silent.test')
+        return new Promise((_, reject) => {
+          this.stop = () => reject(new Error('ECANCELLED'));
+        });
+      if (host === 'unknown.test') throw new Error('ENOTFOUND');
+      if (host === 'late.test') await wait(300);
+      return ['127.0.0.1'];
+    }
+    public cancel(): void {
+      cancelled();
+      this.stop?.();
+    }
   },
 }));
 
@@ -87,6 +100,28 @@ it('leaves alone a server whose name was found too late', async () => {
 
   expect(stun.server).toBe(live.address);
   expect(late.requests()).toBe(0);
+});
+
+it('goes on without STUN when DNS is silent', async () => {
+  const startedAt = performance.now();
+  const stun = await new StunServers(['silent.test:3478']).find();
+
+  expect(performance.now() - startedAt).toBeLessThan(2_500);
+  expect(stun).toMatchObject({
+    server: null,
+    network: { hasExternalAddress: false },
+  });
+  expect(cancelled).toHaveBeenCalled();
+});
+
+it('does not wait for the name of one server when another answers', async () => {
+  const live = await startServer(7000);
+  const startedAt = performance.now();
+  const servers = ['silent.test:3478', 'unknown.test:3478', live.address];
+  const stun = await new StunServers(servers).find();
+
+  expect(stun.server).toBe(live.address);
+  expect(performance.now() - startedAt).toBeLessThan(1_000);
 });
 
 it('asks again only when nobody has answered', async () => {

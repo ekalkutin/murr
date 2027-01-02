@@ -9,6 +9,7 @@ import type { DevicesStore, RememberedDevices } from './ports/index.js';
 const store = {
   load: vi.fn<DevicesStore['load']>(),
   save: vi.fn<DevicesStore['save']>(),
+  forgetKeys: vi.fn<DevicesStore['forgetKeys']>(),
   delete: vi.fn<DevicesStore['delete']>(),
 };
 const machineId = crypto.randomUUID();
@@ -56,6 +57,7 @@ it('does not take back a device that has ever been revoked', async () => {
   });
 
   expect(devices.keyOf(phone.id)).toBeNull();
+  expect(devices.isRevoked(phone.id)).toBe(true);
   expect(store.save).toHaveBeenLastCalledWith(remembered([], [phone.id]));
 });
 
@@ -96,7 +98,7 @@ it('tells about a revoked device even when the disk is read-only', async () => {
     throw new Error('EROFS');
   };
   store.save.mockImplementation(failure);
-  store.delete.mockImplementation(failure);
+  store.forgetKeys.mockImplementation(failure);
   const onChange = vi.fn<() => void>();
   devices.changes.subscribe(onChange);
 
@@ -121,7 +123,9 @@ it('does not leave a revoked device on the disk when it cannot save', async () =
   });
 
   expect(devices.keyOf(phone.id)).toBeNull();
-  expect(store.delete).toHaveBeenCalled();
+  expect(store.forgetKeys).toHaveBeenCalled();
+  // Иначе вместе с ключами забылись бы отозванные.
+  expect(store.delete).not.toHaveBeenCalled();
 });
 
 it('forgets everything with the machine', async () => {
