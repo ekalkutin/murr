@@ -10,6 +10,7 @@ import {
   RuntimeUpdateStatus,
 } from '@murr/contracts/server/machines';
 
+import type { MachineAgentsChannel } from '../../application/machine-agents-channel.js';
 import {
   ConnectResult,
   type ConnectMachineUseCase,
@@ -35,6 +36,7 @@ const connect = () => {
     { execute: saveRuntimes } as unknown as ReportMachineRuntimesUseCase,
     { execute: async () => {} } as unknown as UnpairCurrentMachineUseCase,
     { execute: () => {} } as unknown as DisconnectMachineUseCase,
+    { connected: { next: () => {} } } as unknown as MachineAgentsChannel,
   );
   const terminate = vi.fn<() => void>();
   const socket = {

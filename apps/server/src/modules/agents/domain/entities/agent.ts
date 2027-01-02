@@ -1,3 +1,5 @@
+import { agentSchema, PermissionMode } from '@murr/contracts/server/agents';
+
 import {
   AccountId,
   Aggregate,
@@ -15,12 +17,17 @@ import {
 
 import { AvatarImage } from './avatar-image.js';
 
+const { permissionMode: permissionModeSchema, folders: foldersSchema } =
+  agentSchema.shape;
+
 type CreateProps = Readonly<{
   ownerId: AccountId;
   name: AgentName;
   description: string;
   instructions: string;
   avatar: GeneratedAvatar | AvatarImage;
+  permissionMode?: PermissionMode;
+  folders?: readonly string[];
   runtimeId: RuntimeId;
 }>;
 
@@ -29,6 +36,9 @@ type UpdateProps = Readonly<{
   description: string;
   instructions: string;
   avatar: AgentAvatar | AvatarImage;
+  /** Без них остаются прежние. */
+  permissionMode?: PermissionMode;
+  folders?: readonly string[];
   runtimeId: RuntimeId | null;
 }>;
 
@@ -39,6 +49,8 @@ type ReconstituteProps = Readonly<{
   description: string;
   instructions: string;
   avatar: unknown;
+  permissionMode: string;
+  folders: unknown;
   runtimeId: string | null;
 }>;
 
@@ -54,6 +66,9 @@ export class Agent extends Aggregate<AgentId> {
     readonly description: string,
     readonly instructions: string,
     avatar: AgentAvatar | AvatarImage,
+    readonly permissionMode: PermissionMode,
+    /** Папки на машине, с которыми агент работает кроме своей. */
+    readonly folders: readonly string[],
     /** `null`, когда машину с этим runtime отвязали. */
     readonly runtimeId: RuntimeId | null,
   ) {
@@ -71,6 +86,8 @@ export class Agent extends Aggregate<AgentId> {
       props.description,
       props.instructions,
       props.avatar,
+      props.permissionMode ?? PermissionMode.Ask,
+      props.folders ?? [],
       props.runtimeId,
     );
   }
@@ -83,6 +100,8 @@ export class Agent extends Aggregate<AgentId> {
       props.description,
       props.instructions,
       restoreAvatar(props.avatar),
+      permissionModeSchema.parse(props.permissionMode),
+      foldersSchema.parse(props.folders),
       props.runtimeId ? new RuntimeId(props.runtimeId) : null,
     );
   }
@@ -95,6 +114,8 @@ export class Agent extends Aggregate<AgentId> {
       props.description,
       props.instructions,
       props.avatar,
+      props.permissionMode ?? this.permissionMode,
+      props.folders ?? this.folders,
       props.runtimeId,
     );
   }

@@ -1,4 +1,7 @@
-import type { RuntimeKind } from '@murr/contracts/server/machines';
+import type {
+  MachineAgentsDto,
+  RuntimeKind,
+} from '@murr/contracts/server/machines';
 
 import type { MachineId } from '../../domain/value-objects/index.js';
 
@@ -12,6 +15,7 @@ export type DisconnectReason =
 export type MachineConnection = Readonly<{
   isOpen: () => boolean;
   updateRuntime: (kind: RuntimeKind) => void;
+  sendAgents: (agents: MachineAgentsDto) => void;
   close: (reason: DisconnectReason) => void;
 }>;
 

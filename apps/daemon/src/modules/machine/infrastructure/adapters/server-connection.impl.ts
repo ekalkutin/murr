@@ -156,6 +156,8 @@ export class ServerConnectionImpl extends ServerConnection {
         return onAuthenticated(socket);
       // Команды слушает receiveRuntimeUpdates().
       case ServerEvent.UpdateRuntime:
+      // Агентов daemon пока не запускает.
+      case ServerEvent.Agents:
       case ServerEvent.Pong:
         return EMPTY;
     }

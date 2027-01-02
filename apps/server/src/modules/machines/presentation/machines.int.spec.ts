@@ -30,6 +30,7 @@ import {
   type DaemonEventDto,
   type MachineDto,
   type ReportedRuntimeDto,
+  type ServerEventDto,
 } from '@murr/contracts/server/machines';
 
 import { createApp } from '../../../../test/create-app.js';
@@ -115,9 +116,11 @@ const statusOf = async (id: string) => (await findMachine(id))?.status;
 const unpair = (id: string, { cookie }: Owner): Promise<Response> =>
   request('DELETE', MachinesApi.Unpair.replace(':machineId', id), { cookie });
 
-const receive = async (socket: WebSocket) => {
+/** Список агентов приходит сам, здесь он не нужен. */
+const receive = async (socket: WebSocket): Promise<ServerEventDto> => {
   const [data] = await once(socket, 'message');
-  return serverEventSchema.parse(JSON.parse(String(data)));
+  const event = serverEventSchema.parse(JSON.parse(String(data)));
+  return event.event === ServerEvent.Agents ? receive(socket) : event;
 };
 
 const send = (socket: WebSocket, event: DaemonEventDto) =>

@@ -6,7 +6,10 @@ import {
   Database,
   restoreAggregate,
 } from '../../../../../shared/database/index.js';
-import type { AccountId } from '../../../../../shared/kernel/index.js';
+import type {
+  AccountId,
+  RuntimeId,
+} from '../../../../../shared/kernel/index.js';
 import { AgentRepository } from '../../../application/ports/index.js';
 import { Agent, AvatarImage } from '../../../domain/entities/index.js';
 import type {
@@ -40,6 +43,8 @@ export class AgentRepositoryImpl extends AgentRepository {
       description: agent.description,
       instructions: agent.instructions,
       avatar: avatar.toJSON(),
+      permissionMode: agent.permissionMode,
+      folders: [...agent.folders],
       runtimeId: agent.runtimeId?.value ?? null,
     };
 
@@ -89,6 +94,20 @@ export class AgentRepositoryImpl extends AgentRepository {
     const rows = await this.database.reader.orm.agents.Agent.where({
       ownerId: ownerId.value,
     })
+      .orderBy((agent) => agent.id.asc())
+      .all();
+
+    return rows.map((row) => restoreAggregate(() => Agent.reconstitute(row)));
+  }
+
+  public override async findByRuntimes(
+    runtimeIds: RuntimeId[],
+  ): Promise<Agent[]> {
+    if (runtimeIds.length === 0) return [];
+
+    const rows = await this.database.reader.orm.agents.Agent.where((agent) =>
+      agent.runtimeId.in(runtimeIds.map(({ value }) => value)),
+    )
       .orderBy((agent) => agent.id.asc())
       .all();
 

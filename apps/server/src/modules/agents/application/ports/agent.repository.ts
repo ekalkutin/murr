@@ -1,4 +1,4 @@
-import type { AccountId } from '../../../../shared/kernel/index.js';
+import type { AccountId, RuntimeId } from '../../../../shared/kernel/index.js';
 import type { Agent, AvatarImage } from '../../domain/entities/index.js';
 import type {
   AgentId,
@@ -21,6 +21,7 @@ export abstract class AgentRepository {
     name: AgentName,
   ): Promise<Agent | null>;
   public abstract findByOwner(ownerId: AccountId): Promise<Agent[]>;
+  public abstract findByRuntimes(runtimeIds: RuntimeId[]): Promise<Agent[]>;
   public abstract findAvatarImage(
     ownerId: AccountId,
     id: AvatarImageId,

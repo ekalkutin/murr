@@ -11,6 +11,7 @@ import { MachineConnectionsImpl } from './machine-connections.impl.js';
 const createConnection = () => ({
   isOpen: () => true,
   updateRuntime: () => {},
+  sendAgents: () => {},
   close: vi.fn<MachineConnection['close']>(),
 });
 

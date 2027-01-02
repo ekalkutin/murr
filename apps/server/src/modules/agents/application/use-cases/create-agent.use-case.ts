@@ -14,19 +14,22 @@ import { AgentNameTaken, RuntimeNotFound } from '../exceptions/index.js';
 import { fromNewAvatarDto, toAgentDto } from '../mappers/index.js';
 import { AgentRepository } from '../ports/index.js';
 
+import { SyncMachineAgentsUseCase } from './sync-machine-agents.use-case.js';
+
 @Injectable()
 export class CreateAgentUseCase {
   constructor(
     private readonly agents: AgentRepository,
     private readonly checkRuntimeOwner: CheckRuntimeOwnerUseCase,
     private readonly unitOfWork: UnitOfWork,
+    private readonly syncMachineAgents: SyncMachineAgentsUseCase,
   ) {}
 
   public async execute(
     accountId: AccountId,
     dto: CreateAgentDto,
   ): Promise<AgentDto> {
-    const { description, instructions } = dto;
+    const { description, instructions, permissionMode, folders } = dto;
     const name = new AgentName(dto.name);
     const runtimeId = new RuntimeId(dto.runtimeId);
     const agent = Agent.create({
@@ -35,6 +38,8 @@ export class CreateAgentUseCase {
       description,
       instructions,
       avatar: fromNewAvatarDto(dto.avatar),
+      permissionMode,
+      folders,
       runtimeId,
     });
 
@@ -47,6 +52,8 @@ export class CreateAgentUseCase {
 
       await this.agents.save(agent);
     });
+
+    await this.syncMachineAgents.execute(accountId);
 
     return toAgentDto(agent);
   }

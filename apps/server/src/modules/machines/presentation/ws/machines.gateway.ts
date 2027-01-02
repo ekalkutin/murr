@@ -14,6 +14,7 @@ import { WebSocket } from 'ws';
 import { API_PREFIX } from '@murr/contracts/server/address';
 import {
   authenticateMachineSchema,
+  confirmAgentDeletedSchema,
   DaemonEvent,
   MachineCloseCode,
   MachineHeartbeat,
@@ -25,6 +26,7 @@ import {
 } from '@murr/contracts/server/machines';
 
 import { Public } from '../../../../shared/http/index.js';
+import { MachineAgentsChannel } from '../../application/machine-agents-channel.js';
 import {
   DisconnectReason,
   type MachineConnection,
@@ -86,6 +88,7 @@ export class MachinesGateway
     private readonly reportMachineRuntimes: ReportMachineRuntimesUseCase,
     private readonly unpairCurrentMachine: UnpairCurrentMachineUseCase,
     private readonly disconnectMachine: DisconnectMachineUseCase,
+    private readonly agents: MachineAgentsChannel,
   ) {}
 
   public handleConnection(socket: WebSocket): void {
@@ -111,7 +114,7 @@ export class MachinesGateway
   public async authenticate(
     @ConnectedSocket() socket: WebSocket,
     @MessageBody() body: unknown,
-  ): Promise<ServerEventDto | undefined> {
+  ): Promise<void> {
     const state = this.states.get(socket);
     if (!state) {
       socket.close();
@@ -130,6 +133,7 @@ export class MachinesGateway
       isOpen: () => socket.readyState === WebSocket.OPEN,
       updateRuntime: (kind) =>
         send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
+      sendAgents: (data) => send(socket, { event: ServerEvent.Agents, data }),
       close: (reason) => socket.close(closeCodes[reason]),
     };
     socket.once('close', () => this.disconnectMachine.execute(id, connection));
@@ -148,7 +152,9 @@ export class MachinesGateway
     state.machineId = id;
     state.connection = connection;
     state.silenceTimer.refresh();
-    return { event: ServerEvent.Authenticated };
+    // До этого события машина ничего другого не слушает.
+    send(socket, { event: ServerEvent.Authenticated });
+    this.agents.connected.next(id);
   }
 
   @SubscribeMessage(DaemonEvent.Ping)
@@ -198,6 +204,21 @@ export class MachinesGateway
     );
     state.runtimesSaved = saving.catch(() => {});
     await saving;
+  }
+
+  @SubscribeMessage(DaemonEvent.ConfirmAgentDeleted)
+  public confirmAgentDeleted(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): void {
+    const machineId = this.states.get(socket)?.machineId;
+    const confirmation = confirmAgentDeletedSchema.safeParse(body);
+    if (!machineId || !confirmation.success) {
+      socket.close();
+      return;
+    }
+
+    this.agents.deleted.next({ machineId, agentId: confirmation.data.agentId });
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)
