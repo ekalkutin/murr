@@ -6,7 +6,7 @@ import { startMcpServer } from './mcp-server.mjs';
 import { interceptedCode, signInByHand, signInFrom } from './sign-in.mjs';
 import { startWebServer } from './web-server.mjs';
 
-const home = new URL('.run/sign-in/', import.meta.url).pathname;
+const home = new URL('.run/sign-in-${process.pid}/', import.meta.url).pathname;
 rmSync(home, { recursive: true, force: true });
 mkdirSync(home, { recursive: true });
 const step = async (name, run) => {
@@ -47,8 +47,13 @@ await step('Вход с экрана телефона, в той же вклад
 await step('Код из журнала, чужой state и чужой iss не подходят', () =>
   interceptedCode({ web, daemon, mcp }),
 );
-await step('Адрес вставили руками, сервер murr кода не видел', () =>
-  signInByHand({ web, daemon }),
+await step(
+  'Возврат на 127.0.0.1, браузер на том же компьютере: вставлять не надо',
+  () => signInByHand({ web, daemon }),
+);
+await step(
+  'То же с другого устройства: адрес вставили, сервер murr кода не видел',
+  () => signInByHand({ web, daemon, isOtherDevice: true }),
 );
 
 await step('20 вызовов сразу после истечения: одно обновление', async () => {

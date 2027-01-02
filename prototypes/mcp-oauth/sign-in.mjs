@@ -90,30 +90,29 @@ export const interceptedCode = async ({ web, daemon, mcp }) => {
   );
 };
 
-export const signInByHand = async ({ web, daemon }) => {
+export const signInByHand = async ({ web, daemon, isOtherDevice }) => {
   const before = web.log.length;
   const browser = await chromium.launch();
   const context = await browser.newContext();
   context.setDefaultTimeout(8_000);
   const page = await context.newPage();
+  // На другом устройстве по этому адресу никого нет.
+  if (isOtherDevice)
+    await page.route('http://127.0.0.1:28418/**', (route) =>
+      route.abort('connectionrefused'),
+    );
+  const returned = page.waitForRequest(/:28418/);
   await page.goto(machineAt(web, daemon));
-  const failed = new Promise((resolve) =>
-    page.on(
-      'requestfailed',
-      (request) => request.url().includes('28418') && resolve(request.url()),
-    ),
-  );
   await page.click('#by-hand');
-  // Навигация не закончится: на этом адресе никто не слушает.
-  void page.click('#allow').catch(() => {});
-  const address = await failed;
+  await page.click('#allow');
+  const address = (await returned).url();
+  if (isOtherDevice) {
+    const murr = await context.newPage();
+    await murr.goto(machineAt(web, daemon));
+    await murr.fill('#address', address);
+    await murr.click('#paste button');
+    await waitFor(murr, 'Вход выполнен');
+  } else await waitFor(page, 'Вход выполнен');
   await browser.close();
-  const second = await chromium.launch();
-  const murr = await second.newPage();
-  await murr.goto(machineAt(web, daemon));
-  await murr.fill('#address', address);
-  await murr.click('#paste button');
-  await waitFor(murr, 'Вход выполнен');
-  await second.close();
   assert.ok(!web.log.slice(before).some((entry) => entry.includes('code')));
 };

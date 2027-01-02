@@ -12,6 +12,7 @@ import {
 
 import { json, listen, readBody } from './lib.mjs';
 
+const LOOPBACK_PORT = 28418;
 const SIGN_IN_LIFETIME_MS = 10 * 60_000;
 const RENEW_BEFORE_MS = 1_000;
 const FORWARDED = [
@@ -39,6 +40,7 @@ export const startDaemon = async ({
   const sessions = new Set();
   let renewal = null;
   let generation = 0;
+  let loopback = null;
 
   const save = async (next) => {
     record = next;
@@ -54,7 +56,7 @@ export const startDaemon = async ({
   const startSignIn = async ({ webOrigin, byHand }) => {
     const state = randomUUID();
     const redirectUrl = byHand
-      ? 'http://127.0.0.1:28418/callback'
+      ? `http://127.0.0.1:${LOOPBACK_PORT}/callback`
       : `${webOrigin}/mcp-callback`;
     const attempt = { until: Date.now() + SIGN_IN_LIFETIME_MS };
     attempt.provider = {
@@ -80,7 +82,32 @@ export const startDaemon = async ({
     };
     await auth(attempt.provider, { serverUrl });
     attempts.set(state, attempt);
+    if (byHand) await listenForReturn();
     return { url: attempt.url };
+  };
+
+  /** Браузер на этом же компьютере вернётся сам. В WSL закрытый порт не отказывает, а молчит. */
+  const listenForReturn = async () => {
+    loopback ??= (
+      await listen(async (request, response) => {
+        const { pathname, search } = new URL(request.url, 'http://127.0.0.1');
+        if (pathname !== '/callback') return json(response, 404, {});
+        const { error } = await finishSignIn({ query: search });
+        response
+          .writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'referrer-policy': 'no-referrer',
+          })
+          .end(
+            `<p id="status">${error ? 'Не вышло' : 'Вход выполнен, вернитесь в Murr'}</p>`,
+          );
+      }, LOOPBACK_PORT)
+    ).server;
+    setTimeout(stopListening, SIGN_IN_LIFETIME_MS).unref();
+  };
+  const stopListening = () => {
+    loopback?.close();
+    loopback = null;
   };
 
   const finishSignIn = async ({ query }) => {
@@ -99,6 +126,7 @@ export const startDaemon = async ({
     } catch (error) {
       return { error: error.constructor.name };
     }
+    stopListening();
     generation++;
     await save({
       client: app ?? attempt.client,
@@ -268,6 +296,7 @@ export const startDaemon = async ({
       };
     },
     close: () => {
+      stopListening();
       server.closeAllConnections();
       server.close();
     },
