@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { chatsCursorSchema } from './commands.ts';
 import { receivedChatItemSchema } from './dto/chat-item.dto.ts';
 import { chatSchema } from './dto/chat.dto.ts';
+import { memoryFileInfoSchema, memoryHashSchema } from './dto/memory.dto.ts';
 import { runSchema } from './dto/run.dto.ts';
 import { ChatsErrorCode } from './errors.ts';
 
@@ -29,6 +30,9 @@ export const ChatEvent = {
   /** Also brings new items, such as the start of a message of the agent. */
   ItemChanged: 'item-changed',
   MessageChunk: 'message-chunk',
+  MemoryListed: 'memory-listed',
+  MemoryLoaded: 'memory-loaded',
+  MemorySaved: 'memory-saved',
 } as const;
 export type ChatEvent = (typeof ChatEvent)[keyof typeof ChatEvent];
 
@@ -73,6 +77,28 @@ export const messageChunkSchema = z.object({
 });
 export type MessageChunkDto = z.infer<typeof messageChunkSchema>;
 
+export const memoryListedSchema = z.object({
+  commandId: z.uuid(),
+  /** Only files that exist: the main one first, then topics by name. */
+  files: z.array(memoryFileInfoSchema),
+});
+export type MemoryListedDto = z.infer<typeof memoryListedSchema>;
+
+export const memoryLoadedSchema = z.object({
+  commandId: z.uuid(),
+  /** Empty if there is no file. May be over the limit: files are also edited by hand. */
+  text: z.string(),
+  hash: memoryHashSchema,
+});
+export type MemoryLoadedDto = z.infer<typeof memoryLoadedSchema>;
+
+export const memorySavedSchema = z.object({
+  commandId: z.uuid(),
+  /** For the next `save-memory`. */
+  hash: memoryHashSchema,
+});
+export type MemorySavedDto = z.infer<typeof memorySavedSchema>;
+
 export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.ProtocolUnsupported),
@@ -113,6 +139,18 @@ export const chatEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ChatEvent.MessageChunk),
     data: messageChunkSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.MemoryListed),
+    data: memoryListedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.MemoryLoaded),
+    data: memoryLoadedSchema,
+  }),
+  z.object({
+    event: z.literal(ChatEvent.MemorySaved),
+    data: memorySavedSchema,
   }),
 ]);
 export type ChatEventDto = z.infer<typeof chatEventSchema>;
