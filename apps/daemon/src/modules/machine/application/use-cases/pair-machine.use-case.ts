@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { DEFAULT_SERVER_URL } from '@murr/contracts/server/address';
 
+import { AgentsMemory } from '../../../agents/index.js';
 import { ChatStorage } from '../../../chats/index.js';
 import { Machine } from '../../domain/entities/index.js';
 import { MachineKey } from '../../domain/value-objects/index.js';
@@ -31,6 +32,12 @@ type PairMachineParams = Readonly<{
   replace: boolean;
 }>;
 
+type PairedMachine = Readonly<{
+  machine: Machine;
+  /** `false`, если сервер узнал машину по ключу, а код ему не подошёл. */
+  isCodeAccepted: boolean;
+}>;
+
 @Injectable()
 export class PairMachineUseCase {
   private readonly logger = new Logger('Pairing');
@@ -41,9 +48,10 @@ export class PairMachineUseCase {
     private readonly server: ServerConnection,
     private readonly lock: DaemonLock,
     private readonly chats: ChatStorage,
+    private readonly agents: AgentsMemory,
   ) {}
 
-  public async execute(params: PairMachineParams): Promise<Machine> {
+  public async execute(params: PairMachineParams): Promise<PairedMachine> {
     const { code, replace } = params;
 
     const previous = replace
@@ -72,7 +80,7 @@ export class PairMachineUseCase {
     // Только после сохранения: отвязанный daemon сразу ищет новую привязку.
     if (previous) await this.unpairReplaced(previous);
     if (replace) await this.deleteChats();
-    return machine;
+    return { machine, isCodeAccepted: true };
   }
 
   /**
@@ -91,10 +99,10 @@ export class PairMachineUseCase {
       name: string;
       serverUrl: string;
     }>,
-  ): Promise<Machine> {
+  ): Promise<PairedMachine> {
     const { id, key } = machine;
     try {
-      const { accountId = null } = await this.pairingApi.restore(serverUrl, {
+      const answer = await this.pairingApi.restore(serverUrl, {
         code,
         name,
         publicKey: key.publicKey,
@@ -102,9 +110,15 @@ export class PairMachineUseCase {
         accountId: machine.accountId,
         signature: machine.signRestoration(code),
       });
-      const restored = new Machine({ id, name, serverUrl, key, accountId });
+      const restored = new Machine({
+        id,
+        name: answer.name,
+        serverUrl,
+        key,
+        accountId: answer.accountId ?? null,
+      });
       await this.pairingStore.save(restored);
-      return restored;
+      return { machine: restored, isCodeAccepted: answer.isCodeAccepted };
     } catch (error) {
       if (error instanceof RestorationRefused)
         throw new MachineNotRestored(machine, error.refusal, this.chats.path);
@@ -145,6 +159,7 @@ export class PairMachineUseCase {
     }
     try {
       this.chats.delete(this.lock);
+      this.agents.forget();
     } catch (error) {
       this.logger.warn(
         `The chats of the previous pairing will be deleted when Murr starts: ${error instanceof Error ? error.message : error}`,

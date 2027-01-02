@@ -55,6 +55,8 @@ beforeEach(() => {
   agent = {
     id: crypto.randomUUID(),
     name: 'Kitty',
+    description: '',
+    avatar: null,
     instructions: 'Be brief.',
     permissionMode: PermissionMode.Ask,
     runtimeKind: RuntimeKind.Codex,

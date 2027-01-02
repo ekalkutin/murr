@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { machineAgentSchema } from './dto/machine-agent.dto.ts';
+import { machineAgentListSchema } from './dto/machine-agent.dto.ts';
 import { reportedRuntimeSchema } from './dto/runtime.dto.ts';
 import { RuntimeKind } from './runtime.ts';
 import { MachineUpdateStatus } from './update.ts';
@@ -13,6 +13,8 @@ export const ServerEvent = {
   UpdateRuntime: 'update-runtime',
   /** Comes after `authenticated` and after every change of the agents. */
   Agents: 'agents',
+  /** Answers `DaemonEvent.OfferAgents`, comes after the new list of agents. */
+  AgentsSettled: 'agents-settled',
   /** Ignored once the update has started. */
   CancelRuntimeUpdate: 'cancel-runtime-update',
 } as const;
@@ -20,14 +22,9 @@ export const ServerEvent = {
 export const machineAgentsSchema = z.object({
   /**
    * All agents that run on this machine. Replaces the previous list. Without those
-   * that only a newer daemon can run: they must not cost it the whole list.
+   * that only a newer daemon can run.
    */
-  agents: z.array(z.unknown()).transform((agents) =>
-    agents.flatMap((agent) => {
-      const known = machineAgentSchema.safeParse(agent);
-      return known.success ? [known.data] : [];
-    }),
-  ),
+  agents: machineAgentListSchema,
   /**
    * Agents the user has deleted. Repeated until the machine confirms that their
    * chats and folders are gone. An agent missing from `agents` is not deleted: it
@@ -44,6 +41,12 @@ export const machineAgentsSchema = z.object({
 });
 export type MachineAgentsDto = z.infer<typeof machineAgentsSchema>;
 
+/**
+ * Offered agents the server has decided about: it either took them back or never
+ * will. The machine offers the others again when it gets the next list.
+ */
+export const agentsSettledSchema = z.object({ agentIds: z.array(z.uuid()) });
+
 export const serverEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(ServerEvent.Challenge),
@@ -56,6 +59,10 @@ export const serverEventSchema = z.discriminatedUnion('event', [
     data: z.object({ kind: z.enum(RuntimeKind) }),
   }),
   z.object({ event: z.literal(ServerEvent.Agents), data: machineAgentsSchema }),
+  z.object({
+    event: z.literal(ServerEvent.AgentsSettled),
+    data: agentsSettledSchema,
+  }),
   z.object({
     event: z.literal(ServerEvent.CancelRuntimeUpdate),
     data: z.object({ kind: z.enum(RuntimeKind) }),
@@ -73,6 +80,11 @@ export const DaemonEvent = {
    * a project lies inside.
    */
   ConfirmAgentDeleted: 'confirm-agent-deleted',
+  /**
+   * Agents that used to run here and are in neither list of the server. It may have
+   * lost them with a part of its database, then it takes them back with their ids.
+   */
+  OfferAgents: 'offer-agents',
   /** Unpairs the authenticated machine, the server answers by closing. */
   Unpair: 'unpair',
 } as const;
@@ -100,6 +112,13 @@ export const reportRuntimesSchema = z.object({
 
 export const confirmAgentDeletedSchema = z.object({ agentId: z.uuid() });
 
+export const offerAgentsSchema = z.object({
+  /** Whose agents they are. */
+  accountId: z.uuid(),
+  agents: machineAgentListSchema,
+});
+export type OfferAgentsDto = z.infer<typeof offerAgentsSchema>;
+
 export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.Authenticate),
@@ -117,6 +136,10 @@ export const daemonEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal(DaemonEvent.ConfirmAgentDeleted),
     data: confirmAgentDeletedSchema,
+  }),
+  z.object({
+    event: z.literal(DaemonEvent.OfferAgents),
+    data: offerAgentsSchema,
   }),
   z.object({ event: z.literal(DaemonEvent.Unpair) }),
 ]);

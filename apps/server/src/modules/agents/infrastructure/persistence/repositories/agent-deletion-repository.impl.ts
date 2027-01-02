@@ -40,6 +40,11 @@ export class AgentDeletionRepositoryImpl extends AgentDeletionRepository {
     }));
   }
 
+  public override async has(agentId: AgentId): Promise<boolean> {
+    const { DeletedAgent } = this.database.reader.orm.agents;
+    return !!(await DeletedAgent.where({ id: agentId.value }).first());
+  }
+
   public override async findConfirmed(
     machineId: MachineId,
   ): Promise<AgentId[]> {

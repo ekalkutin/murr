@@ -15,7 +15,7 @@ import {
   type MachineAgentDto,
 } from '@murr/contracts/server/machines';
 
-import { KnownAgents } from '../../../agents/index.js';
+import type { AgentsMemory } from '../../../agents/index.js';
 import type { Chats, LocalClients } from '../../../chats/index.js';
 import type {
   RuntimeSessions,
@@ -51,10 +51,12 @@ const machine = createMachine();
 const createAgent = (): MachineAgentDto => ({
   id: crypto.randomUUID(),
   name: 'Kitty',
+  description: '',
   instructions: '',
   permissionMode: PermissionMode.Ask,
   folders: [],
   runtimeKind: RuntimeKind.Codex,
+  avatar: null,
 });
 
 const pairingStore = {
@@ -89,7 +91,13 @@ const isWorking = new BehaviorSubject(false);
 const isRunning = new BehaviorSubject(false);
 const pause = vi.fn<RuntimeSessions['pause']>();
 const isUpdating = new BehaviorSubject(false);
-const agents = new KnownAgents();
+const agents = {
+  offers: NEVER,
+  open: vi.fn<AgentsMemory['open']>(),
+  update: vi.fn<AgentsMemory['update']>(),
+  settle: vi.fn<AgentsMemory['settle']>(),
+  forget: vi.fn<AgentsMemory['forget']>(),
+};
 const chats = {
   open: vi.fn<Chats['open']>(),
   close: vi.fn<Chats['close']>(),
@@ -110,7 +118,7 @@ const keepMachineOnline = new KeepMachineOnlineUseCase(
   watchRuntimes as unknown as WatchRuntimesUseCase,
   { ...updateRuntime, isUpdating } as unknown as UpdateRuntimeUseCase,
   { isRunning, isWorking, pause } as unknown as RuntimeSessions,
-  agents,
+  agents as unknown as AgentsMemory,
   chats as unknown as Chats,
   localClients as unknown as LocalClients,
 );
@@ -153,6 +161,7 @@ it('forgets the pairing once the server drops it', async () => {
 
   expect(pairingStore.delete).toHaveBeenCalledWith(machine);
   expect(chats.deleteAll).toHaveBeenCalledBefore(pairingStore.delete);
+  expect(agents.forget).toHaveBeenCalledBefore(pairingStore.delete);
 });
 
 it('keeps the key of an unpaired machine until its chats are deleted', async () => {
@@ -166,6 +175,21 @@ it('keeps the key of an unpaired machine until its chats are deleted', async () 
 
   expect(pairingStore.delete).not.toHaveBeenCalled();
   expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('recalls its agents without the server and touches none of them', async () => {
+  server.connect.mockReturnValue(NEVER);
+
+  const { finished, stop } = start();
+  await vi.waitFor(() => expect(server.connect).toHaveBeenCalled());
+  stop.abort();
+  await finished;
+
+  expect(agents.open).toHaveBeenCalledExactlyOnceWith(machine.id);
+  expect(agents.open).toHaveBeenCalledBefore(chats.open);
+  expect(chats.deleteAgent).not.toHaveBeenCalled();
+  expect(chats.restoreAgents).not.toHaveBeenCalled();
+  expect(agents.forget).not.toHaveBeenCalled();
 });
 
 it('confirms a deleted agent only when nothing is left of it', async () => {
@@ -371,6 +395,7 @@ describe('when the pairing changes under a running daemon', () => {
     // Там могут лежать уже чаты новой привязки, восстановленные из копии.
     expect(chats.deleteAll).not.toHaveBeenCalled();
     expect(chats.reopen).toHaveBeenCalledExactlyOnceWith(replacement.id, lock);
+    expect(agents.open).toHaveBeenLastCalledWith(replacement.id);
   });
 
   it('follows the server to a new address without touching the chats', async () => {

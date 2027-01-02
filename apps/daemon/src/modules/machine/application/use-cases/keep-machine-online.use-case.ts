@@ -20,7 +20,7 @@ import {
   type MachineAgentsDto,
 } from '@murr/contracts/server/machines';
 
-import { KnownAgents } from '../../../agents/index.js';
+import { AgentsMemory } from '../../../agents/index.js';
 import { Chats, LocalClients } from '../../../chats/index.js';
 import {
   RuntimeSessions,
@@ -53,7 +53,7 @@ export class KeepMachineOnlineUseCase {
     private readonly watchRuntimes: WatchRuntimesUseCase,
     private readonly updateRuntime: UpdateRuntimeUseCase,
     private readonly runtimeSessions: RuntimeSessions,
-    private readonly agents: KnownAgents,
+    private readonly agents: AgentsMemory,
     private readonly chats: Chats,
     private readonly localClients: LocalClients,
   ) {}
@@ -78,6 +78,7 @@ export class KeepMachineOnlineUseCase {
     background.add(this.watchRuntimes.start());
     try {
       await this.localClients.start();
+      this.agents.open(machine.id);
       this.chats.open(machine.id, this.lock);
       while (machine && !stop.aborted)
         machine = await this.runUntilReplaced(machine, stop);
@@ -108,7 +109,7 @@ export class KeepMachineOnlineUseCase {
     if (current && !isSamePairing(current, machine)) {
       // Иначе переехал только сервер.
       if (current.id !== machine.id) {
-        this.agents.replace([]);
+        this.agents.open(current.id);
         await this.chats.reopen(current.id, this.lock);
       }
       return current;
@@ -142,7 +143,7 @@ export class KeepMachineOnlineUseCase {
     for (;;)
       try {
         await this.chats.deleteAll(this.lock);
-        this.agents.replace([]);
+        this.agents.forget();
         return true;
       } catch (error) {
         this.logger.error('Could not delete the chats of this machine', error);
@@ -153,16 +154,14 @@ export class KeepMachineOnlineUseCase {
       }
   }
 
-  private syncAgents(
-    machine: Machine,
-    { accountId, agents, deletedAgentIds, projectFolders }: MachineAgentsDto,
-  ): void {
+  private syncAgents(machine: Machine, list: MachineAgentsDto): void {
+    const { accountId, agents, deletedAgentIds } = list;
     this.pairingStore
       .rememberAccount(machine, accountId)
       .catch((error: unknown) =>
         this.logger.warn(`Could not save the account: ${error}`),
       );
-    this.agents.replace(agents, projectFolders);
+    this.agents.update(machine.id, list);
     this.chats
       .restoreAgents(
         agents
@@ -188,6 +187,8 @@ export class KeepMachineOnlineUseCase {
         runtimes: this.watchRuntimes.runtimes,
         onAgents: (agents) => this.syncAgents(machine, agents),
         deletedAgents: this.deletedAgents,
+        offers: this.agents.offers,
+        onAgentsSettled: (ids) => this.agents.settle(ids),
         onUpdateRuntime: (kind) => void this.updateRuntime.execute(kind),
         onCancelRuntimeUpdate: (kind) => this.updateRuntime.cancel(kind),
         onUnsupportedProtocol: () => this.updates.checkNow(),

@@ -92,6 +92,24 @@ export class Agent extends Aggregate<AgentId> {
     );
   }
 
+  /** Агент, которого сервер потерял, с его прежним номером. */
+  public static restore(
+    id: AgentId,
+    { permissionMode, folders, ...props }: Required<CreateProps>,
+  ): Agent {
+    return new Agent(
+      id,
+      props.ownerId,
+      props.name,
+      props.description,
+      props.instructions,
+      props.avatar,
+      permissionMode,
+      folders,
+      props.runtimeId,
+    );
+  }
+
   public static reconstitute(props: ReconstituteProps): Agent {
     return new Agent(
       new AgentId(props.id),

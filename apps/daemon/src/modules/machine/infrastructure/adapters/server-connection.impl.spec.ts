@@ -22,6 +22,7 @@ import {
   RuntimeKind,
   RuntimeStatus,
   ServerEvent,
+  type OfferAgentsDto,
   type ReportedRuntimeDto,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
@@ -73,6 +74,8 @@ afterEach(() => {
 
 const onAgents = vi.fn<ConnectOptions['onAgents']>();
 const deletedAgents = new Subject<string>();
+const offers = new Subject<OfferAgentsDto>();
+const onAgentsSettled = vi.fn<ConnectOptions['onAgentsSettled']>();
 const onCancelRuntimeUpdate = vi.fn<ConnectOptions['onCancelRuntimeUpdate']>();
 
 const options = () => ({
@@ -80,6 +83,8 @@ const options = () => ({
   runtimes,
   onAgents,
   deletedAgents,
+  offers,
+  onAgentsSettled,
   onUpdateRuntime,
   onCancelRuntimeUpdate,
   onUnsupportedProtocol,
@@ -207,6 +212,31 @@ it('takes the agents from the server and tells when one is gone', async () => {
     event: DaemonEvent.ConfirmAgentDeleted,
     data: { agentId },
   });
+});
+
+it('offers lost agents only after the runtimes they need', async () => {
+  const { socket } = await connect();
+  const received: string[] = [];
+  socket.on('message', (data) =>
+    received.push(daemonEventSchema.parse(JSON.parse(String(data))).event),
+  );
+  send(socket, { event: ServerEvent.Authenticated });
+  await vi.waitFor(() => expect(offers.observed).toBe(true));
+
+  offers.next({ accountId: crypto.randomUUID(), agents: [] });
+  runtimes.next([]);
+
+  await vi.waitFor(() =>
+    expect(received).toEqual([
+      DaemonEvent.ReportRuntimes,
+      DaemonEvent.OfferAgents,
+    ]),
+  );
+  const agentIds = [crypto.randomUUID()];
+  send(socket, { event: ServerEvent.AgentsSettled, data: { agentIds } });
+  await vi.waitFor(() =>
+    expect(onAgentsSettled).toHaveBeenCalledExactlyOnceWith(agentIds),
+  );
 });
 
 it('passes on that the user cancelled an update', async () => {

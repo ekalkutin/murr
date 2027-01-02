@@ -221,7 +221,11 @@ describe('a machine the server has forgotten', () => {
       signedAccountId = accountId,
       signer = privateKey,
       key = privateKey,
+      name = 'home-pc',
+      code: givenCode,
     }: {
+      name?: string;
+      code?: string;
       account?: Owner;
       accountId?: string | null;
       signedAccountId?: string | null;
@@ -229,13 +233,13 @@ describe('a machine the server has forgotten', () => {
       key?: KeyObject;
     } = {},
   ) => {
-    const code = await createCode(account);
+    const code = givenCode ?? (await createCode(account));
     const text = machineRestorationText(id, code, signedAccountId);
     const send = () =>
       request('POST', MachinesApi.Restore, {
         body: {
           code,
-          name: 'home-pc',
+          name,
           publicKey: createPublicKey(key)
             .export({ type: 'spki', format: 'der' })
             .toString('base64'),
@@ -260,6 +264,8 @@ describe('a machine the server has forgotten', () => {
     expect(await response.json()).toEqual({
       machineId: machine.id,
       accountId: owner.id,
+      name: 'home-pc',
+      isCodeAccepted: true,
     });
     const socket = await connect(machine.id, machine.privateKey);
     expect(await receive(socket)).toEqual({ event: ServerEvent.Authenticated });
@@ -274,7 +280,46 @@ describe('a machine the server has forgotten', () => {
     const again = await send();
 
     expect(again.status).toBe(201);
-    expect(await again.json()).toEqual(await response.json());
+    expect(await again.json()).toEqual({
+      ...((await response.json()) as object),
+      isCodeAccepted: false,
+    });
+  });
+
+  it('hears that its code is wrong and keeps its name', async () => {
+    const machine = await pairMachine();
+
+    const { response } = await restore(machine, {
+      code: 'WRNG-2222',
+      name: 'laptop',
+    });
+
+    expect(await response.json()).toEqual({
+      machineId: machine.id,
+      accountId: owner.id,
+      name: 'home-pc',
+      isCodeAccepted: false,
+    });
+    expect(await findMachine(machine.id)).toMatchObject({ name: 'home-pc' });
+  });
+
+  it('is not shown to anyone without its key and a code', async () => {
+    const machine = await pairMachine();
+    const key = newKey();
+
+    const answers = [
+      await restore(machine, { code: 'WRNG-2222', signer: key }),
+      await restore(machine, { code: 'WRNG-2222', signer: key, key }),
+    ];
+
+    for (const { response } of answers) {
+      const body = await response.text();
+      expect(JSON.parse(body)).toMatchObject({
+        code: MachinesErrorCode.PairingCodeInvalid,
+      });
+      expect(body).not.toContain(machine.id);
+      expect(body).not.toContain(owner.id);
+    }
   });
 
   it('is found by a server that remembers it at a new address', async () => {
@@ -285,6 +330,8 @@ describe('a machine the server has forgotten', () => {
       expect(await response.json()).toEqual({
         machineId: machine.id,
         accountId: owner.id,
+        name: 'home-pc',
+        isCodeAccepted: true,
       });
     }
   });

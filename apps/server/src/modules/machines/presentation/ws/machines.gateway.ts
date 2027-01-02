@@ -20,6 +20,7 @@ import {
   MachineCloseCode,
   MachineHeartbeat,
   MachinesApi,
+  offerAgentsSchema,
   reportRuntimesSchema,
   reportUpdateSchema,
   ServerEvent,
@@ -144,6 +145,8 @@ export class MachinesGateway
       updateRuntime: (kind) =>
         send(socket, { event: ServerEvent.UpdateRuntime, data: { kind } }),
       sendAgents: (data) => send(socket, { event: ServerEvent.Agents, data }),
+      settleAgents: (agentIds) =>
+        send(socket, { event: ServerEvent.AgentsSettled, data: { agentIds } }),
       cancelRuntimeUpdate: (kind) =>
         send(socket, {
           event: ServerEvent.CancelRuntimeUpdate,
@@ -234,6 +237,23 @@ export class MachinesGateway
     }
 
     this.agents.deleted.next({ machineId, agentId: confirmation.data.agentId });
+  }
+
+  @SubscribeMessage(DaemonEvent.OfferAgents)
+  public async offerAgents(
+    @ConnectedSocket() socket: WebSocket,
+    @MessageBody() body: unknown,
+  ): Promise<void> {
+    const state = this.states.get(socket);
+    const offer = offerAgentsSchema.safeParse(body);
+    if (!state?.machineId || !offer.success) {
+      socket.close();
+      return;
+    }
+
+    // Агенту нужен runtime, а сервер мог забыть и их.
+    await state.runtimesSaved;
+    this.agents.offered.next({ machineId: state.machineId, offer: offer.data });
   }
 
   @SubscribeMessage(DaemonEvent.Unpair)

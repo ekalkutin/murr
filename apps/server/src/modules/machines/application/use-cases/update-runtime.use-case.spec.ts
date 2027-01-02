@@ -34,6 +34,7 @@ const connectionStub = () => ({
   isOpen: () => true,
   updateRuntime: vi.fn<MachineConnection['updateRuntime']>(),
   sendAgents: () => {},
+  settleAgents: () => {},
   close: () => {},
   cancelRuntimeUpdate: () => {},
 });

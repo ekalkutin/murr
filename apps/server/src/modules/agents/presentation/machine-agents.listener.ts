@@ -9,6 +9,7 @@ import { Subscription } from 'rxjs';
 import { MachineAgentsChannel } from '../../machines/index.js';
 import {
   ConfirmAgentDeletedUseCase,
+  RestoreAgentsUseCase,
   SyncMachineAgentsUseCase,
 } from '../application/use-cases/index.js';
 import { AgentId } from '../domain/value-objects/index.js';
@@ -22,6 +23,7 @@ export class MachineAgentsListener implements OnModuleInit, OnModuleDestroy {
     private readonly channel: MachineAgentsChannel,
     private readonly syncMachineAgents: SyncMachineAgentsUseCase,
     private readonly confirmAgentDeleted: ConfirmAgentDeletedUseCase,
+    private readonly restoreAgents: RestoreAgentsUseCase,
   ) {}
 
   public onModuleInit(): void {
@@ -35,6 +37,13 @@ export class MachineAgentsListener implements OnModuleInit, OnModuleDestroy {
         this.confirmAgentDeleted
           .execute(new AgentId(agentId), machineId)
           .catch((error: unknown) => this.logger.error(error));
+      }),
+    );
+    this.subscription.add(
+      this.channel.offered.subscribe(({ machineId, offer }) => {
+        void this.restoreAgents
+          .execute(machineId, offer)
+          .then((agentIds) => this.channel.settle(machineId, agentIds));
       }),
     );
   }

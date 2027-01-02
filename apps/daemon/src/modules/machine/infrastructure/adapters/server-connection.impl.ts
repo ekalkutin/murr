@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   catchError,
+  combineLatest,
   defer,
   EMPTY,
   ignoreElements,
@@ -11,6 +12,7 @@ import {
   Observable,
   of,
   skipWhile,
+  take,
   tap,
   throwError,
   timeout,
@@ -23,6 +25,7 @@ import {
   MachinesApi,
   ServerEvent,
   type MachineUpdateStatus,
+  type OfferAgentsDto,
   type ReportedRuntimeDto,
   type ServerEventDto,
 } from '@murr/contracts/server/machines';
@@ -57,6 +60,8 @@ export class ServerConnectionImpl extends ServerConnection {
       runtimes,
       onAgents,
       deletedAgents,
+      offers,
+      onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
       onUnsupportedProtocol,
@@ -75,8 +80,10 @@ export class ServerConnectionImpl extends ServerConnection {
           this.reportUpdates(socket, changes),
           this.reportRuntimes(socket, runtimes),
           this.confirmDeletions(socket, deletedAgents),
+          this.offerAgents(socket, runtimes, offers),
           this.receiveCommands(socket, {
             onAgents,
+            onAgentsSettled,
             onUpdateRuntime,
             onCancelRuntimeUpdate,
           }),
@@ -166,6 +173,7 @@ export class ServerConnectionImpl extends ServerConnection {
         return onAuthenticated(socket);
       // Их слушает receiveCommands().
       case ServerEvent.Agents:
+      case ServerEvent.AgentsSettled:
       case ServerEvent.CancelRuntimeUpdate:
       case ServerEvent.UpdateRuntime:
       case ServerEvent.Pong:
@@ -212,20 +220,38 @@ export class ServerConnectionImpl extends ServerConnection {
     );
   }
 
+  /** Без runtimes машины сервер вернуть агентов не сможет, поэтому ждёт их. */
+  private offerAgents(
+    socket: ServerSocket,
+    runtimes: Observable<ReportedRuntimeDto[]>,
+    offers: Observable<OfferAgentsDto>,
+  ): Observable<never> {
+    return combineLatest([offers, runtimes.pipe(take(1))]).pipe(
+      tap(([data]) => socket.send({ event: DaemonEvent.OfferAgents, data })),
+      ignoreElements(),
+    );
+  }
+
   private receiveCommands(
     socket: ServerSocket,
     {
       onAgents,
+      onAgentsSettled,
       onUpdateRuntime,
       onCancelRuntimeUpdate,
     }: Pick<
       ConnectOptions,
-      'onAgents' | 'onUpdateRuntime' | 'onCancelRuntimeUpdate'
+      | 'onAgents'
+      | 'onAgentsSettled'
+      | 'onUpdateRuntime'
+      | 'onCancelRuntimeUpdate'
     >,
   ): Observable<never> {
     return socket.events.pipe(
       tap((event) => {
         if (event.event === ServerEvent.Agents) onAgents(event.data);
+        if (event.event === ServerEvent.AgentsSettled)
+          onAgentsSettled(event.data.agentIds);
         if (event.event === ServerEvent.UpdateRuntime)
           onUpdateRuntime(event.data.kind);
         if (event.event === ServerEvent.CancelRuntimeUpdate)

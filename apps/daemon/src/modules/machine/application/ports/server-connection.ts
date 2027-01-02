@@ -3,6 +3,7 @@ import type { BehaviorSubject, Observable } from 'rxjs';
 import type {
   MachineAgentsDto,
   MachineUpdateStatus,
+  OfferAgentsDto,
   ReportedRuntimeDto,
   RuntimeKind,
 } from '@murr/contracts/server/machines';
@@ -18,6 +19,10 @@ export type ConnectOptions = Readonly<{
   onAgents: (agents: MachineAgentsDto) => void;
   /** Id агентов, от которых на машине ничего не осталось. */
   deletedAgents: Observable<string>;
+  /** Агенты, которых сервер, возможно, потерял. */
+  offers: Observable<OfferAgentsDto>;
+  /** Об этих предложенных агентах сервер решил. */
+  onAgentsSettled: (agentIds: string[]) => void;
   /** Пользователь попросил обновить или установить runtime. */
   onUpdateRuntime: (kind: RuntimeKind) => void;
   /** Пользователь передумал, пока обновление ждёт агентов. */

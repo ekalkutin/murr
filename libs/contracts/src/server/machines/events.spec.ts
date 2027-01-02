@@ -5,10 +5,12 @@ import { serverEventSchema } from './index.ts';
 const agent = {
   id: '0b0e7c5e-93a5-4f0e-9a55-3f0d1c0f7a11',
   name: 'Kitty',
+  description: '',
   instructions: '',
   permissionMode: 'ask',
   folders: [],
   runtimeKind: 'codex',
+  avatar: null,
 };
 
 it('keeps known agents and deletions next to an agent of a newer server', () => {
