@@ -22,6 +22,7 @@ import {
   type WaitForRuntimeUpdateUseCase,
 } from '../../../runtime/index.js';
 import {
+  PermissionsTightened,
   RuntimeSessionNotFound,
   RuntimeUpdating,
   type AgentEvent,
@@ -201,7 +202,11 @@ it('stops an agent that goes on without asking', async () => {
 
   agents.replace([agent]);
 
-  await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+  await vi.waitFor(() =>
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(PermissionsTightened),
+    ),
+  );
   expect(closeSession).toHaveBeenCalled();
   await expect(session.send('Again')).rejects.toThrow('not supported');
   expect(sendToRuntime).not.toHaveBeenCalled();

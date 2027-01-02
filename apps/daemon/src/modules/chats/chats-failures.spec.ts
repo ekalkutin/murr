@@ -539,6 +539,7 @@ describe('when stricter permissions have stopped the agent', () => {
       type: AgentEventType.RunFinished,
       result: { status: RunStatus.Completed },
     });
+    daemon.runtime.session.isFree = false;
     await wait();
     await tighten();
 
@@ -547,6 +548,15 @@ describe('when stricter permissions have stopped the agent', () => {
       kind: ChatItemKind.WorkStopped,
       runId: runOf(chatId).id,
     });
+  });
+
+  it('says nothing when there was nothing to stop', async () => {
+    const chatId = await createChat();
+    reply('Done');
+    finish();
+    await tighten();
+
+    expect(itemsOf(chatId)).toHaveLength(2);
   });
 });
 

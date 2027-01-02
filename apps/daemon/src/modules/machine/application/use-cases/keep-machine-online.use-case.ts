@@ -94,35 +94,36 @@ export class KeepMachineOnlineUseCase {
     machine: Machine,
     stop: AbortSignal,
   ): Promise<Machine | null> {
+    let isUnpaired = false;
     try {
       await this.stayConnected(machine, stop);
       if (stop.aborted) return null;
     } catch (error) {
-      if (error instanceof MachineUnpaired) {
-        if (!(await this.deleteChats(stop))) return null;
-        await this.pairingStore.delete(machine);
-      } else if (!(error instanceof MachineConnectedElsewhere)) throw error;
+      isUnpaired = error instanceof MachineUnpaired;
+      if (!isUnpaired && !(error instanceof MachineConnectedElsewhere))
+        throw error;
     }
 
     const current = await this.pairingStore.load();
-    if (!current) {
-      this.logger.warn('This machine was unpaired. Pair it again to use.');
-      return null;
+    if (current && !isSamePairing(current, machine)) {
+      // Иначе переехал только сервер.
+      if (current.id !== machine.id) {
+        this.agents.replace([]);
+        await this.chats.reopen(current.id, this.lock);
+      }
+      return current;
+    }
+    if (isUnpaired) {
+      if (!(await this.deleteChats(stop))) return null;
+      await this.pairingStore.delete(machine);
     }
     // Не подключаемся снова: две копии вытесняли бы друг друга без конца.
-    if (isSamePairing(current, machine)) {
-      this.logger.warn(
-        'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.',
-      );
-      return null;
-    }
-    // Переехал только сервер.
-    if (current.id === machine.id) return current;
-
-    // Её заменили через `--replace`, и чаты прежней привязки больше не нужны.
-    if (!(await this.deleteChats(stop))) return null;
-    this.chats.open(current.id, this.lock);
-    return current;
+    this.logger.warn(
+      current && !isUnpaired
+        ? 'Another computer is online with a copy of this pairing. To use both, run "murr pair <code> --replace" here.'
+        : 'This machine was unpaired. Pair it again to use.',
+    );
+    return null;
   }
 
   /** Сервер, который забыл эту машину, о замене не скажет. */
@@ -163,7 +164,11 @@ export class KeepMachineOnlineUseCase {
       );
     this.agents.replace(agents, projectFolders);
     this.chats
-      .restoreAgents(agents.map(({ id }) => id))
+      .restoreAgents(
+        agents
+          .map(({ id }) => id)
+          .filter((id) => !deletedAgentIds.includes(id)),
+      )
       .catch((error: unknown) =>
         this.logger.warn(`Could not restore a deleted agent: ${error}`),
       );

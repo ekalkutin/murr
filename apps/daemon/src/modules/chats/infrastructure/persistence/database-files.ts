@@ -7,6 +7,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  statSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -18,6 +19,26 @@ export const unfinishedBackupPath = (file: string): string =>
   `${file}.backup-unfinished`;
 export const walPath = (file: string): string => `${file}-wal`;
 const sharedMemoryPath = (file: string): string => `${file}-shm`;
+
+const inodeOf = (path: string): bigint | undefined =>
+  statSync(path, { bigint: true, throwIfNoEntry: false })?.ino;
+
+/**
+ * Запоминает файлы открытой базы. Вызовите результат, когда закроете её: если
+ * базу за это время заменили другой, например из копии, он уберёт прежний WAL.
+ * SQLite его оставляет и записал бы в новую базу.
+ */
+export const watchReplacement = (file: string): (() => void) => {
+  const inode = inodeOf(file);
+  const logs = [walPath(file), sharedMemoryPath(file)].map(
+    (path) => [path, inodeOf(path)] as const,
+  );
+  return () => {
+    if (inodeOf(file) === inode) return;
+    for (const [path, known] of logs)
+      if (inodeOf(path) === known) rmSync(path, { force: true });
+  };
+};
 
 /** SQLite держит WAL рядом с настоящим файлом, а не со ссылкой на него. */
 export const resolveDatabaseFile = (path: string): string => {
