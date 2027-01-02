@@ -16,6 +16,12 @@
   --animate-chat-started: chat-started 1.6s ease-out;
   --animate-chat-panel: chat-panel 200ms cubic-bezier(0.23, 1, 0.32, 1);
   --animate-chat-dot: chat-dot 1.2s ease-in-out infinite;
+  --animate-chat-working: chat-working 0.9s linear infinite;
+  --animate-chat-sample-entry: chat-sample-entry 620ms
+    cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-chat-label-entry: chat-label-entry 200ms
+    cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-chat-label-exit: chat-label-exit 140ms cubic-bezier(0.4, 0, 1, 1);
   --animate-agent-breathe: agent-breathe 2.6s ease-in-out infinite;
 
   @keyframes chat-entry {
@@ -43,6 +49,40 @@
     from {
       opacity: 0;
       translate: 12px 0;
+    }
+  }
+
+  @keyframes chat-working {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes chat-sample-entry {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+      translate: 0 4px;
+      scale: 0.97;
+    }
+  }
+
+  @keyframes chat-label-entry {
+    from {
+      opacity: 0;
+      filter: blur(2px);
+      translate: -20px 0;
+    }
+  }
+
+  @keyframes chat-label-exit {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      filter: blur(2px);
+      translate: -20px 0;
     }
   }
 

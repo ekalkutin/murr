@@ -2,13 +2,19 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
-import { REDUCED_MOTION, useMediaQuery } from '../../../shared/lib';
+import {
+  REDUCED_MOTION,
+  useMediaQuery,
+  useWindowActivity,
+  WindowActivity,
+} from '../../../shared/lib';
 import { AvatarMood } from '../../../shared/ui';
 import { ChatSection, ListedStatus } from '../model/all-chats';
 import type { ChatAgent } from '../model/chats-source';
 
 import { AllChatsRow } from './all-chats-row';
 import { AllChatsSectionTitle } from './all-chats-section-title';
+import { SwapLabel } from './swap-label';
 
 export const AllChatsPitch: React.FC = () => {
   const t = useMessages('chats');
@@ -29,12 +35,12 @@ export const AllChatsPitch: React.FC = () => {
 };
 
 const SAMPLES = [
-  'sampleHiring',
-  'samplePapers',
-  'sampleCall',
-  'sampleVenues',
-  'sampleArticle',
-  'sampleContacts',
+  { title: 'sampleHiring', progress: 'sampleHiringProgress' },
+  { title: 'samplePapers', progress: 'samplePapersProgress' },
+  { title: 'sampleCall', progress: 'sampleCallProgress' },
+  { title: 'sampleVenues', progress: 'sampleVenuesProgress' },
+  { title: 'sampleArticle', progress: 'sampleArticleProgress' },
+  { title: 'sampleContacts', progress: 'sampleContactsProgress' },
 ] as const;
 
 /** From top to bottom. A sample goes the other way, from waiting to an answer. */
@@ -43,17 +49,14 @@ const SECTIONS = [
   ChatSection.Working,
   ChatSection.Waiting,
 ];
-/** By age, the newest first. The last one fades out in its place. */
+/** By age, the newest first. An older one gives its place away. */
 const STAGES = [
   { status: ListedStatus.NotStarted, mood: AvatarMood.Waiting, row: 2 },
   { status: ListedStatus.Working, mood: AvatarMood.Working, row: 1 },
   { status: ListedStatus.Answered, mood: AvatarMood.Responded, row: 0 },
-  { status: ListedStatus.Answered, mood: AvatarMood.Responded, row: 0 },
 ];
-const FULL_BOARD_STEP = 2;
+const FULL_BOARD_STEP = STAGES.length - 1;
 const STEP_MS = 2400;
-const SECTION_HEIGHT_REM = 5;
-const TITLE_HEIGHT_REM = 1.875;
 
 /** Shows how chats move through the list while there are none. */
 export const AllChatsSampleBoard: React.FC<{ agents: ChatAgent[] }> = (
@@ -62,51 +65,63 @@ export const AllChatsSampleBoard: React.FC<{ agents: ChatAgent[] }> = (
   const { agents } = props;
   const t = useMessages('chats');
   const isStill = useMediaQuery(REDUCED_MOTION);
+  const isResting = useWindowActivity() === WindowActivity.Resting;
+  const isPlaying = !isStill && !isResting;
   const [step, setStep] = useState(FULL_BOARD_STEP);
 
   useEffect(() => {
-    if (isStill) return;
+    if (!isPlaying) return;
     const timer = setInterval(() => setStep((value) => value + 1), STEP_MS);
     return () => clearInterval(timer);
-  }, [isStill]);
+  }, [isPlaying]);
+
+  const statusText = (
+    status: ListedStatus,
+    { progress }: (typeof SAMPLES)[number],
+  ) => {
+    switch (status) {
+      case ListedStatus.NotStarted:
+        return t('sampleQueued');
+      case ListedStatus.Working:
+        return t(progress);
+      default:
+        return t('statusAnswered');
+    }
+  };
 
   return (
     <div
       aria-hidden
       inert
-      className='relative mt-2 mb-auto mask-radial-from-45% mask-radial-to-100% opacity-60 select-none'
+      className='relative mt-4 mb-auto mask-radial-[80%_100%] mask-radial-from-45% mask-radial-to-100% mask-radial-at-[50%_45%] pb-8 opacity-60 select-none [--chat-accent-text:var(--chat-accent)] [--row:--spacing(9)] [--section:calc(--spacing(11)+var(--row))] pointer-coarse:[--row:--spacing(11)]'
     >
       {SECTIONS.map((section) => (
-        <div key={section} style={{ height: `${SECTION_HEIGHT_REM}rem` }}>
+        <div key={section} className='h-(--section)'>
           <AllChatsSectionTitle section={section} count={1} />
         </div>
       ))}
-      {STAGES.map(({ status, mood, row }, age) => ({
-        status,
-        mood,
-        row,
-        index: step - age,
-        isLeaving: age === STAGES.length - 1,
-      }))
-        .filter(({ index }) => index >= 0)
-        .map(({ status, mood, row, index, isLeaving }) => (
+      {STAGES.map(({ status, mood, row }, age) => {
+        const index = step - age;
+        const sample = SAMPLES[index % SAMPLES.length]!;
+
+        return (
           <div
             key={index}
-            className={`absolute inset-x-0 top-0 transition-[translate,opacity] duration-700 ease-out motion-reduce:transition-none ${isLeaving ? 'opacity-0' : ''}`}
-            style={{
-              translate: `0 ${row * SECTION_HEIGHT_REM + TITLE_HEIGHT_REM}rem`,
-            }}
+            className='absolute inset-x-0 top-7.5 text-muted-foreground transition-[translate] duration-760 ease-wheel'
+            style={{ translate: `0 calc(${row} * var(--section))` }}
           >
-            <div className='animate-chat-entry motion-reduce:animate-none'>
+            <div className='animate-chat-sample-entry'>
               <AllChatsRow
-                title={t(SAMPLES[index % SAMPLES.length]!)}
+                title={t(sample.title)}
                 agent={agents[index % agents.length]!}
                 status={status}
                 mood={mood}
+                statusText={<SwapLabel text={statusText(status, sample)} />}
               />
             </div>
           </div>
-        ))}
+        );
+      })}
     </div>
   );
 };
