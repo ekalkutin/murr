@@ -4,12 +4,14 @@ import { lookup } from 'node:dns/promises';
 import { PeerConnection, type DataChannel } from 'node-datachannel';
 
 import {
-  findLanAddress,
-  isVpnAddress,
+  egressTo,
   resolveMdns,
   sourceAddressFor,
+  type HomeNetwork,
   type NetworkFacts,
+  type NetworkWatch,
 } from './network.ts';
+import { parseReport } from './report.ts';
 import {
   candidateFields,
   candidatesOf,
@@ -17,13 +19,14 @@ import {
   decodeAddress,
   describeCandidate,
   DOWNLOAD_BYTES,
+  MESSAGE_LIMIT,
   withoutCandidates,
   type AttemptOffer,
   type AttemptResult,
   type ChannelCommand,
   type ChannelReply,
+  type MachineReport,
   type Mode,
-  type PageReport,
   type PathKind,
 } from './shared.ts';
 
@@ -32,7 +35,7 @@ const SEND_BUFFER_BYTES = 1024 * 1024;
 const MAX_ATTEMPTS = 20;
 
 type Attempt = {
-  result: AttemptResult;
+  result: AttemptResult & { machine: MachineReport };
   peer: PeerConnection;
   pageAddress: string;
   /** Answer of a phone that still has to change the network and tell its address. */
@@ -41,12 +44,15 @@ type Attempt = {
 
 const isLoopback = (address: string) => /^(127\.|::1$)/.test(address);
 
-const pathTo = async (address: string, type: string): Promise<PathKind> => {
+const pathTo = async (
+  address: string,
+  type: string,
+  home: HomeNetwork,
+): Promise<PathKind> => {
   if (type === 'relay') return 'relay';
   if (isLoopback(address)) return 'loopback';
-  const source = await sourceAddressFor(address);
-  if (isVpnAddress(address) || (source && isVpnAddress(source))) return 'vpn';
-  if (source === address) return 'loopback';
+  if ((await sourceAddressFor(address)) === address) return 'loopback';
+  if ((await egressTo(address, home)) === 'vpn') return 'vpn';
   return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cde])/.test(
     address,
   )
@@ -67,7 +73,7 @@ const withLoopback = (sdp: string) => {
 
 const serveChannel = (
   channel: DataChannel,
-  onReport: (report: PageReport) => AttemptResult,
+  onReport: (report: unknown) => AttemptResult,
 ) => {
   let received = 0;
   const reply = (message: ChannelReply) =>
@@ -97,7 +103,13 @@ const serveChannel = (
       reply({ type: 'received', bytes: received });
       return;
     }
-    const command: ChannelCommand = JSON.parse(data);
+    if (data.length > MESSAGE_LIMIT) return;
+    let command: ChannelCommand;
+    try {
+      command = JSON.parse(data);
+    } catch {
+      return;
+    }
     if (command.type === 'ping')
       reply({ type: 'pong', sentAt: command.sentAt });
     if (command.type === 'download') streamDownload();
@@ -107,12 +119,10 @@ const serveChannel = (
 };
 
 export const createMachine = (
-  network: NetworkFacts,
+  network: NetworkWatch,
   onChange: (result: AttemptResult) => void,
 ) => {
   const attempts = new Map<string, Attempt>();
-  // libjuice uses a single STUN server and never tries the next one.
-  const stunServer = network.stun.find(({ mapped }) => mapped)?.server;
 
   const find = (id: string) => {
     const attempt = attempts.get(id);
@@ -120,21 +130,33 @@ export const createMachine = (
     return attempt;
   };
 
+  const drop = ({ peer, result }: Attempt) => {
+    peer.close();
+    attempts.delete(result.id);
+  };
+
   const create = async (
     mode: Mode,
     isHinted: boolean,
     pageAddress: string,
+    isFirst: boolean,
   ): Promise<AttemptOffer> => {
+    const { home, egress, stun } = await network.refresh();
+    // libjuice uses a single STUN server and never tries the next one.
+    const stunServer = stun.find(({ mapped }) => mapped)?.server;
+    // The phone has started over, its previous codes are not needed any more.
+    if (mode === 'mobile' && isFirst)
+      for (const attempt of waiting())
+        if (attempt.pageAddress === pageAddress) drop(attempt);
     if (attempts.size >= MAX_ATTEMPTS) {
       const [oldest] = attempts.values();
-      oldest!.peer.close();
-      attempts.delete(oldest!.result.id);
+      drop(oldest!);
     }
     const id = randomUUID();
     const peer = new PeerConnection(id, {
       iceServers: stunServer ? [`stun:${stunServer}`] : [],
     });
-    const result: AttemptResult = {
+    const result: Attempt['result'] = {
       id,
       startedAt: new Date().toISOString(),
       mode,
@@ -143,7 +165,7 @@ export const createMachine = (
         state: 'new',
         localCandidates: [],
         remoteCandidates: [],
-        isInternetViaVpn: network.isInternetViaVpn,
+        egress,
       },
     };
     attempts.set(id, { result, peer, pageAddress });
@@ -165,7 +187,7 @@ export const createMachine = (
       if (!pair) return;
       const { local, remote } = pair;
       result.machine.selectedPair = `${local.type} ${local.address}:${local.port} → ${remote.type} ${remote.address}:${remote.port}`;
-      result.machine.path = await pathTo(remote.address, remote.type);
+      result.machine.path = await pathTo(remote.address, remote.type, home);
       onChange(result);
     });
 
@@ -181,6 +203,7 @@ export const createMachine = (
     return {
       id,
       startedAt: result.startedAt,
+      sentAt: Date.now(),
       sdp: mode === 'computer' && isHinted ? withLoopback(sdp) : sdp,
     };
   };
@@ -195,7 +218,7 @@ export const createMachine = (
 
   const findHidden = async ({ result }: Attempt, candidate: string) => {
     const { address } = candidateFields(candidate);
-    const lanAddress = findLanAddress();
+    const lanAddress = network.latest().home.address;
     const [isResolvedBySystem, multicast] = await Promise.all([
       lookup(address).then(
         () => true,
@@ -245,14 +268,18 @@ export const createMachine = (
         `candidate:1 1 UDP 1677729535 ${target.address} ${target.port} typ srflx raddr 0.0.0.0 rport 0`,
       ]);
       attempt.waitingAnswer = undefined;
+      attempt.result.machine.codeEnteredAt = Date.now();
+      void network.refreshEgress().then(({ egress }) => {
+        if (egress !== 'home') attempt.result.machine.egress = egress;
+      });
       return true;
     }
     return false;
   };
 
-  const report = (id: string, page: PageReport) => {
+  const report = (id: string, page: unknown) => {
     const { result } = find(id);
-    result.page = page;
+    result.page = parseReport(page);
     onChange(result);
     return result;
   };
@@ -262,7 +289,6 @@ export const createMachine = (
     answer,
     enterCode,
     report,
-    isWaitingForCode: () => waiting().length > 0,
     close: () => {
       for (const { peer } of attempts.values()) peer.close();
     },
@@ -271,9 +297,13 @@ export const createMachine = (
 
 export const warningsFor = (network: NetworkFacts) => {
   const warnings: string[] = [];
-  if (network.isInternetViaVpn)
+  if (network.egress === 'vpn')
     warnings.push(
-      'Интернет на этой машине идёт через VPN. Проверка с мобильного покажет путь через VPN, а не через домашний роутер. Отключите VPN и перезапустите пробу.',
+      'Интернет на этой машине идёт через VPN. Проверка с мобильного покажет путь через VPN, а не через домашний роутер. Отключите VPN, перезапускать пробу не нужно.',
+    );
+  if (network.home.isAmbiguous)
+    warnings.push(
+      'У машины несколько сетей, неясно, какая домашняя. Перезапустите пробу и укажите адрес: --host <адрес>.',
     );
   if (!network.stun.some(({ mapped }) => mapped))
     warnings.push(
@@ -283,7 +313,7 @@ export const warningsFor = (network: NetworkFacts) => {
     warnings.push(
       'Роутер выдаёт для каждого адреса новый порт (симметричный NAT). Прямое соединение с мобильным маловероятно.',
     );
-  if (!findLanAddress())
+  if (!network.home.address)
     warnings.push('Локальная сеть не найдена, телефон не откроет страницу.');
   return warnings;
 };

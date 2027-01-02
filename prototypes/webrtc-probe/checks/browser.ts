@@ -78,7 +78,13 @@ const shoot = async (page: Page, name: string) => {
 };
 
 const expectResult = async (page: Page, ...texts: string[]) => {
-  const card = page.locator('#results section').first();
+  // The page of the computer also shows the results of the other scenarios.
+  const card = page
+    .locator('#results section')
+    .filter({
+      hasText: page.url().includes('localhost') ? 'Проверка: Компьютер' : '',
+    })
+    .first();
   await card.waitFor({ timeout: 70_000 });
   const content = (await card.textContent()) ?? '';
   for (const text of texts)
@@ -88,36 +94,6 @@ const expectResult = async (page: Page, ...texts: string[]) => {
     () => document.documentElement.scrollWidth - innerWidth,
   );
   if (width > 0) throw new Error(`Страница шире экрана на ${width}px`);
-};
-
-/** From here the phone has no HTTP to the machine, as on mobile internet. */
-const leaveWifi = (page: Page) =>
-  page.route('**/api/**', (route) => route.abort());
-
-const openMobile = async (
-  url: string,
-  prepare?: (page: Page) => Promise<unknown>,
-) => {
-  const page = await open(url, prepare);
-  await page.click('#mobile');
-  await page.click('#switched');
-  await page.getByText('всё ещё видит машину').waitFor();
-  await shoot(page, 'mobile-switch');
-  await leaveWifi(page);
-  await page.click('#switched');
-  return page;
-};
-
-const enterCode = async (phone: Page, computer: Page) => {
-  await phone.locator('#code-step').waitFor({ timeout: 15_000 });
-  const code = (await phone.textContent('#code'))!;
-  const typo = (code[0] === '0' ? '1' : '0') + code.slice(1);
-  await computer.fill('#code-input', typo);
-  await computer.click('#code-form button');
-  await computer.getByText('Код не подошёл').waitFor();
-  await computer.fill('#code-input', code.toLowerCase().replaceAll('-', ' '));
-  await computer.click('#code-form button');
-  await computer.getByText('Код принят').waitFor();
 };
 
 const scenarios: Record<string, () => Promise<void>> = {
@@ -134,31 +110,6 @@ const scenarios: Record<string, () => Promise<void>> = {
     await page.click('#wifi');
     await expectResult(page, 'Соединение есть', 'Телефон, тот же Wi-Fi');
     await shoot(page, 'phone-wifi-connected');
-  },
-
-  'мобильный: код, соединение и результат по каналу': async () => {
-    const computer = await open(shared.local);
-    const phone = await openMobile(shared.phone);
-    await phone.locator('#code-step').waitFor({ timeout: 15_000 });
-    await shoot(phone, 'mobile-code');
-    await enterCode(phone, computer);
-    await shoot(computer, 'computer-code-accepted');
-    // The machine may reach the browser before this step.
-    await phone.click('#entered', { timeout: 3000 }).catch(() => undefined);
-    await expectResult(phone, 'Соединение есть', 'Состояние на машине: co');
-  },
-
-  'мобильный: код не введён, вторая попытка удалась': async () => {
-    const computer = await open(shared.local);
-    const phone = await openMobile(shared.phone);
-    await phone.click('#entered', { timeout: 15_000 });
-    await expectResult(phone, 'Соединения нет', 'ввели код', 'ещё не попал');
-    await shoot(phone, 'mobile-failed');
-    await phone.click('#mobile');
-    await enterCode(phone, computer);
-    await phone.click('#entered', { timeout: 3000 }).catch(() => undefined);
-    await phone.locator('#results section').nth(1).waitFor();
-    await expectResult(phone, 'Соединение есть');
   },
 
   'пакеты не доходят': async () => {
@@ -179,15 +130,22 @@ const scenarios: Record<string, () => Promise<void>> = {
       });
     });
     await page.click('#wifi');
-    await expectResult(page, 'Соединения нет', 'пакеты не дошли');
+    await expectResult(page, 'Соединения нет', 'Пакеты не дошли');
     await shoot(page, 'checks-failed');
+    // The second try may still be running.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   },
 
-  'STUN недоступен': async () => {
+  'STUN недоступен машине': async () => {
     const probe = await startProbe('--stun', '127.0.0.1:9');
-    const phone = await openMobile(probe.phone);
+    const phone = await open(probe.phone);
     await phone.getByText('Ни один STUN-сервер не ответил').waitFor();
-    await expectResult(phone, 'Телефон не узнал свой внешний адрес');
+    await phone.click('#mobile');
+    await expectResult(
+      phone,
+      'Машина не узнала свой внешний адрес',
+      'мобильный интернет',
+    );
     await shoot(phone, 'stun-unreachable');
   },
 
@@ -222,7 +180,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     await page.click('#wifi');
     await page.getByText('Канал открыт').waitFor();
     probe.child.kill('SIGKILL');
-    await expectResult(page, 'оборвался', 'ещё не попал');
+    await expectResult(page, 'оборвался', 'ещё не попал', 'не публикуйте');
     await shoot(page, 'channel-closed');
   },
 
@@ -233,6 +191,20 @@ const scenarios: Record<string, () => Promise<void>> = {
     probe.child.kill('SIGKILL');
     await page.click('#wifi');
     await expectResult(page, 'не смогла обменяться', 'не отвечает по HTTP');
+    await page.click('#mobile');
+    await page.getByText('Проверка: Телефон, мобильный интернет').waitFor();
+  },
+
+  'отправка в закрывающийся канал': async () => {
+    const page = await open(shared.phone, (page) =>
+      page.addInitScript(() => {
+        RTCDataChannel.prototype.send = () => {
+          throw new DOMException('not open', 'InvalidStateError');
+        };
+      }),
+    );
+    await page.click('#wifi');
+    await expectResult(page, 'Соединение оборвалось', 'not open');
   },
 
   'страница без WebRTC': async () => {

@@ -127,7 +127,7 @@
       .bad {
         color: var(--bad);
       }
-      .vpn {
+      .invalid {
         color: var(--warn);
       }
       details {
@@ -161,10 +161,21 @@
       <h2>Телефон</h2>
       <p>
         Подключите телефон к тому же Wi-Fi и наведите камеру. Ссылка работает
-        только до остановки пробы. Если страница не открывается, её блокирует
-        Windows: что делать, написано в README.
+        только до остановки пробы.
       </p>
       <div id="qr" class="qr"></div>
+      <details id="firewall" hidden>
+        <summary>Страница не открывается на телефоне</summary>
+        <p>
+          Её закрывает файрвол Windows. Выполните в PowerShell от
+          администратора:
+        </p>
+        <pre id="firewall-open"></pre>
+        <p>После проверки удалите правило:</p>
+        <pre id="firewall-close"></pre>
+        <p>И убедитесь, что его нет: эта команда должна ответить ошибкой.</p>
+        <pre id="firewall-check"></pre>
+      </details>
       <h2>Код с телефона</h2>
       <form id="code-form">
         <input
@@ -189,14 +200,21 @@
           <li>Дождитесь значка LTE или 5G.</li>
           <li>Вернитесь сюда. Страницу не обновляйте.</li>
         </ol>
+        <p>
+          Чужой Wi-Fi или VPN страница может не заметить, и ответ будет не про
+          мобильную сеть.
+        </p>
         <p id="switch-status" class="bad" role="status"></p>
-        <button id="switched">Wi-Fi выключен</button>
+        <button id="switched">Wi-Fi и VPN выключены, вижу LTE или 5G</button>
       </div>
       <div id="code-step" hidden>
         <h2>Введите код на компьютере</h2>
         <p>Код нужен на странице пробы, в поле «Код с телефона».</p>
         <p id="code" class="code"></p>
-        <p>Сразу после этого нажмите кнопку:</p>
+        <p>
+          Сначала введите код, затем за 25 секунд нажмите кнопку. Не гасите
+          экран и не уходите со страницы.
+        </p>
         <button id="entered">Код введён</button>
       </div>
     </section>

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "probe": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "test": "node --test checks/units.test.ts",
     "check": "node checks/browser.ts",
+    "check:nat": "node checks/nat.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

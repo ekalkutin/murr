@@ -1,15 +1,16 @@
 /* oxlint-disable no-console */
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { release } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { renderSVG, renderUnicodeCompact } from 'uqr';
 
 import { createMachine, warningsFor } from './machine.ts';
-import { inspectNetwork } from './network.ts';
+import { watchNetwork } from './network.ts';
 import { createProbeServer } from './server.ts';
-import type { AttemptResult } from './shared.ts';
+import type { AttemptResult, FirewallCommands } from './shared.ts';
 import { summarize } from './summary.ts';
 
 const { values } = parseArgs({
@@ -33,7 +34,15 @@ const { values } = parseArgs({
 });
 
 const secret = randomBytes(16).toString('base64url');
-const port = Number(values.port);
+
+const readNumber = (name: 'port' | 'minutes', max: number) => {
+  const number = Number(values[name]);
+  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
+  console.error(`--${name}: нужно целое число от 1 до ${max}`);
+  process.exit(1);
+};
+const port = readNumber('port', 65_535);
+const minutes = readNumber('minutes', 24 * 60);
 const results = new Map<string, AttemptResult>();
 
 const save = (result: AttemptResult) => {
@@ -48,22 +57,35 @@ const save = (result: AttemptResult) => {
 
 await mkdir(values.out, { recursive: true });
 console.log('Проверяю сеть этой машины…');
-const network = await inspectNetwork(values.stun);
+const network = await watchNetwork(values.stun, values.host);
 const machine = createMachine(network, save);
-const warnings = warningsFor(network);
-
-const lanAddress = values.host ?? network.lanAddress;
+const { home, stun } = network.latest();
+const lanAddress = home.address;
 const phoneUrl = lanAddress && `http://${lanAddress}:${port}/#${secret}`;
+const phoneQrSvg = phoneUrl && renderSVG(phoneUrl);
+
+const WSL_VM_CREATOR = '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}';
+/** In the mirrored mode of WSL the phone cannot open the page without this rule. */
+const firewall: FirewallCommands | undefined =
+  /microsoft/i.test(release()) && home.subnet
+    ? {
+        open: `New-NetFirewallHyperVRule -Name MurrProbe -DisplayName 'Murr probe' -Direction Inbound -Action Allow -VMCreatorId '${WSL_VM_CREATOR}' -Protocol TCP -LocalPorts ${port} -RemoteAddresses ${home.subnet}`,
+        close: 'Remove-NetFirewallHyperVRule -Name MurrProbe',
+        check: 'Get-NetFirewallHyperVRule -Name MurrProbe',
+      }
+    : undefined;
+
 const server = {
   secret,
   stunServers: values.stun,
   machine,
   results: () => [...results.values()],
-  status: {
-    warnings,
+  status: async () => ({
+    warnings: warningsFor(await network.refreshEgress()),
     phoneUrl,
-    phoneQrSvg: phoneUrl && renderSVG(phoneUrl),
-  },
+    phoneQrSvg,
+    firewall,
+  }),
 };
 
 // Only the computer itself and the home network, not VPN and Docker addresses.
@@ -86,13 +108,18 @@ const servers = await Promise.all(
   }),
 );
 
-for (const { server: name, mapped, error } of network.stun)
+for (const { server: name, mapped, error } of stun)
   console.log(`  STUN ${name}: ${mapped ?? error}`);
-for (const warning of warnings) console.log(`\n! ${warning}`);
+for (const warning of warningsFor(network.latest()))
+  console.log(`\n! ${warning}`);
 console.log(`\nНа компьютере: http://localhost:${port}/#${secret}`);
 if (phoneUrl)
   console.log(
     `На телефоне:   ${phoneUrl}\n\n${renderUnicodeCompact(phoneUrl)}`,
+  );
+if (firewall)
+  console.log(
+    `\nЕсли телефон не открывает страницу, в PowerShell от администратора:\n${firewall.open}\nПосле проверки удалите правило:\n${firewall.close}\nПроверьте, что его нет (команда должна ответить ошибкой):\n${firewall.check}`,
   );
 console.log(`\nРезультаты: ${values.out}\nОстановить: Ctrl+C`);
 
@@ -106,10 +133,7 @@ const stop = () => {
 };
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);
-setTimeout(
-  () => {
-    console.log('Время вышло, проба остановлена.');
-    stop();
-  },
-  Number(values.minutes) * 60_000,
-);
+setTimeout(() => {
+  console.log('Время вышло, проба остановлена.');
+  stop();
+}, minutes * 60_000);

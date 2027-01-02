@@ -6,14 +6,13 @@ import { join } from 'node:path';
 
 import type { createMachine } from './machine.ts';
 import {
+  MESSAGE_LIMIT,
   SECRET_HEADER,
   type AttemptResult,
   type Mode,
-  type PageReport,
   type Status,
 } from './shared.ts';
 
-const BODY_LIMIT_BYTES = 64 * 1024;
 const MODES: Mode[] = ['computer', 'wifi', 'mobile'];
 
 type Options = {
@@ -21,24 +20,24 @@ type Options = {
   stunServers: string[];
   machine: ReturnType<typeof createMachine>;
   results: () => AttemptResult[];
-  status: Omit<Status, 'isWaitingForCode' | 'results'>;
+  status: () => Promise<Omit<Status, 'results'>>;
 };
 
 type ApiBody = {
   mode: Mode;
   isHinted?: boolean;
+  isFirst?: boolean;
   id: string;
   sdp: string;
   code: string;
-  report: PageReport;
+  report: unknown;
 };
 
 const readBody = async (request: IncomingMessage): Promise<ApiBody> => {
   let body = '';
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > BODY_LIMIT_BYTES)
-      throw new Error('Слишком длинный запрос');
+    if (body.length > MESSAGE_LIMIT) throw new Error('Слишком длинный запрос');
   }
   return JSON.parse(body || '{}');
 };
@@ -81,15 +80,14 @@ export const createProbeServer = async (options: Options) => {
     string,
     (body: ApiBody, request: IncomingMessage) => unknown
   > = {
-    '/api/status': (): Status => ({
-      ...status,
-      isWaitingForCode: machine.isWaitingForCode(),
+    '/api/status': async (): Promise<Status> => ({
+      ...(await status()),
       results: results(),
     }),
-    '/api/attempt': ({ mode, isHinted = false }, request) => {
+    '/api/attempt': ({ mode, isHinted = false, isFirst = false }, request) => {
       if (!MODES.includes(mode)) throw new Error('Неизвестная проверка');
       const address = request.socket.remoteAddress!.replace('::ffff:', '');
-      return machine.create(mode, isHinted, address);
+      return machine.create(mode, isHinted, address, isFirst);
     },
     '/api/answer': ({ id, sdp }) => machine.answer(id, sdp),
     '/api/code': ({ code }) => ({ isAccepted: machine.enterCode(code) }),

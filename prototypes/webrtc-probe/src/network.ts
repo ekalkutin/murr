@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { createSocket, type Socket } from 'node:dgram';
 import { lookup } from 'node:dns/promises';
+import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 
+import type { Egress } from './shared.ts';
+
 const STUN_TIMEOUT_MS = 2000;
+const FRESH_MS = 5000;
 const STUN_MAGIC = 0x2112a442;
 const STUN_XOR_MAPPED_ADDRESS = 0x0020;
 // Any public address works: connecting a UDP socket sends nothing.
@@ -15,10 +19,17 @@ export type StunResult = {
   error?: string;
 };
 
+export type HomeNetwork = {
+  address?: string;
+  /** In the form `192.168.1.0/24`. */
+  subnet?: string;
+  interfaceName?: string;
+  isAmbiguous: boolean;
+};
+
 export type NetworkFacts = {
-  lanAddress?: string;
-  internetAddress?: string;
-  isInternetViaVpn: boolean;
+  home: HomeNetwork;
+  egress: Egress;
   stun: StunResult[];
   mapping: 'same-port' | 'port-per-server' | 'unknown';
 };
@@ -27,17 +38,104 @@ const isPrivate = (address: string) =>
   /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address);
 
 // NetBird and Tailscale give machines addresses from 100.64.0.0/10.
-export const isVpnAddress = (address: string) => {
+const isVpnAddress = (address: string) => {
   const [first, second] = address.split('.').map(Number);
   return first === 100 && second! >= 64 && second! < 128;
 };
 
-export const findLanAddress = () =>
+type LocalAddress = {
+  interfaceName: string;
+  address: string;
+  subnet: string;
+  isVirtual: boolean;
+};
+
+const subnetOf = (cidr: string) => {
+  const [address, length] = cidr.split('/');
+  const bits = Number(length);
+  const octets = address!.split('.').map((octet, index) => {
+    const own = Math.min(8, Math.max(0, bits - index * 8));
+    return Number(octet) & (256 - 2 ** (8 - own));
+  });
+  return `${octets.join('.')}/${bits}`;
+};
+
+// In the mirrored mode of WSL all interfaces are called `eth*`, but VPN adapters
+// have no address of their own and get one from Hyper-V.
+const VIRTUAL_NAME = /^(tun|tap|wg|ppp|tailscale|zt|wt|nb|utun)/;
+const VIRTUAL_MAC = /^(00:15:5d|00:ff|00:00:00:00:00:00)/;
+
+const localAddresses = (): LocalAddress[] =>
   Object.entries(networkInterfaces())
     .filter(([name]) => !/^(lo|docker|br-|veth|virbr)/.test(name))
-    .flatMap(([, addresses]) => addresses ?? [])
-    .find(({ family, address }) => family === 'IPv4' && isPrivate(address))
-    ?.address;
+    .flatMap(([interfaceName, addresses]) =>
+      (addresses ?? [])
+        .filter(
+          ({ family, address }) => family === 'IPv4' && isPrivate(address),
+        )
+        .map(({ address, cidr, mac }) => ({
+          interfaceName,
+          address,
+          subnet: subnetOf(cidr ?? `${address}/32`),
+          isVirtual: VIRTUAL_NAME.test(interfaceName) || VIRTUAL_MAC.test(mac),
+        })),
+    );
+
+/** Interfaces with a default route through a gateway, the preferred one first. */
+const gatewayInterfaces = async () => {
+  const table = await readFile('/proc/net/route', 'utf8').catch(() => '');
+  return table
+    .split('\n')
+    .slice(1)
+    .map((line) => line.trim().split(/\s+/))
+    .filter(
+      ([, destination, gateway, , , , , mask]) =>
+        destination === '00000000' &&
+        mask === '00000000' &&
+        gateway !== '00000000',
+    )
+    .toSorted((a, b) => Number(a[6]) - Number(b[6]))
+    .map(([name]) => name!);
+};
+
+/** VPN often adds private networks of its own, so the first one may be wrong. */
+export const findHomeNetwork = async (host?: string): Promise<HomeNetwork> => {
+  const all = localAddresses();
+  if (host) {
+    const own = all.find(({ address }) => address === host);
+    return { ...own, address: host, isAmbiguous: !own };
+  }
+  const physical = all.filter(({ isVirtual }) => !isVirtual);
+  const known = physical.length > 0 ? physical : all;
+  const gateways = await gatewayInterfaces();
+  const routed = gateways.flatMap((name) =>
+    known.filter(({ interfaceName }) => interfaceName === name),
+  );
+  const candidates = routed.length > 0 ? routed : known;
+  return {
+    ...candidates[0],
+    isAmbiguous: new Set(candidates.map(({ subnet }) => subnet)).size > 1,
+  };
+};
+
+const interfaceOf = (address: string) =>
+  Object.entries(networkInterfaces()).find(([, addresses]) =>
+    addresses?.some((own) => own.address === address),
+  )?.[0];
+
+/** Which way the system sends packets to this address. */
+export const egressTo = async (
+  address: string,
+  home: HomeNetwork,
+): Promise<Egress> => {
+  const source = await sourceAddressFor(address);
+  if (!source) return 'unknown';
+  if (isVpnAddress(source) || isVpnAddress(address)) return 'vpn';
+  if (home.isAmbiguous || !home.interfaceName) return 'unknown';
+  return interfaceOf(source) === home.interfaceName ? 'home' : 'vpn';
+};
+
+export const findEgress = (home: HomeNetwork) => egressTo(PUBLIC_ADDRESS, home);
 
 /** The local address from which the system would send packets to this one. */
 export const sourceAddressFor = (address: string) =>
@@ -117,18 +215,19 @@ const probeStun = async (servers: string[]) => {
   return results;
 };
 
-export const inspectNetwork = async (
+const inspectNetwork = async (
   stunServers: string[],
+  host?: string,
 ): Promise<NetworkFacts> => {
-  const [stun, internetAddress] = await Promise.all([
+  const home = await findHomeNetwork(host);
+  const [stun, egress] = await Promise.all([
     probeStun(stunServers),
-    sourceAddressFor(PUBLIC_ADDRESS),
+    findEgress(home),
   ]);
   const mapped = stun.flatMap(({ mapped }) => mapped ?? []);
   return {
-    lanAddress: findLanAddress(),
-    internetAddress,
-    isInternetViaVpn: !!internetAddress && isVpnAddress(internetAddress),
+    home,
+    egress,
     stun,
     mapping:
       mapped.length < 2
@@ -138,6 +237,30 @@ export const inspectNetwork = async (
           : 'port-per-server',
   };
 };
+
+/** VPN and STUN servers may change while the probe runs. */
+export const watchNetwork = async (stunServers: string[], host?: string) => {
+  let inspectedAt = Date.now();
+  let latest = await inspectNetwork(stunServers, host);
+  return {
+    latest: () => latest,
+    /** Cheap, unlike `refresh`: sends nothing. */
+    refreshEgress: async () => {
+      const egress = await findEgress(latest.home);
+      latest = { ...latest, egress };
+      return latest;
+    },
+    refresh: async () => {
+      if (Date.now() - inspectedAt > FRESH_MS) {
+        latest = await inspectNetwork(stunServers, host);
+        inspectedAt = Date.now();
+      }
+      return latest;
+    },
+  };
+};
+
+export type NetworkWatch = Awaited<ReturnType<typeof watchNetwork>>;
 
 const MDNS_ADDRESS = '224.0.0.251';
 const MDNS_PORT = 5353;

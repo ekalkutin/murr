@@ -1,10 +1,12 @@
 import {
-  candidateFields,
   candidatesOf,
   CHUNK_BYTES,
   describeCandidate,
   DOWNLOAD_BYTES,
   encodeAddress,
+  externalAddresses,
+  isSameExternalAddress,
+  PRESS_WITHIN_SECONDS,
   SECRET_HEADER,
   UPLOAD_BYTES,
   withoutCandidates,
@@ -17,10 +19,11 @@ import {
   type PageReport,
   type Status,
 } from './shared.ts';
-import { details, headline, outcome, summarize } from './summary.ts';
+import { details, judge, outcome, summarize } from './summary.ts';
 
 const GATHER_LIMIT_MS = 6000;
-const OTHER_STUN_WAIT_MS = 500;
+// Answers of two servers show whether the carrier gives a port to each of them.
+const OTHER_STUN_WAIT_MS = 1500;
 const CONNECT_LIMIT_MS = 45_000;
 const SILENCE_LIMIT_MS = 10_000;
 const REQUEST_LIMIT_MS = 10_000;
@@ -51,12 +54,18 @@ const showProgress = (text?: string) => {
 
 class ProbeError extends Error {
   failure: Failure;
+  /** The machine was reached and refused. */
+  isRefused: boolean;
 
-  constructor(failure: Failure, detail = '') {
+  constructor(failure: Failure, detail = '', isRefused = false) {
     super(detail);
     this.failure = failure;
+    this.isRefused = isRefused;
   }
 }
+
+const toProbeError = (error: unknown, failure: Failure = 'unknown') =>
+  error instanceof ProbeError ? error : new ProbeError(failure, String(error));
 
 const api = async <T>(
   path: string,
@@ -77,10 +86,11 @@ const api = async <T>(
   if (response.status === 403)
     throw new ProbeError(
       'signalling',
-      'секрет в ссылке неверный или устарел, откройте новую ссылку',
+      'секрет в ссылке неверный или пробу перезапустили, откройте новую ссылку',
+      true,
     );
   const answer = await response.json();
-  if (!response.ok) throw new ProbeError('signalling', answer.error);
+  if (!response.ok) throw new ProbeError('signalling', answer.error, true);
   return answer;
 };
 
@@ -89,6 +99,25 @@ const api = async <T>(
 const results = new Map<string, AttemptResult>();
 const openDetails = new Set<string>();
 const undelivered = new Map<string, PageReport>();
+const refusals = new Map<string, string>();
+
+// Without Wi-Fi the results live only here, and the phone may reload the page.
+const STORAGE_KEY = 'murr-probe-undelivered';
+
+const storeUndelivered = () => {
+  const kept = [...undelivered.keys()].map((id) => results.get(id));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+};
+
+const restoreUndelivered = () => {
+  const kept: AttemptResult[] = JSON.parse(
+    sessionStorage.getItem(STORAGE_KEY) ?? '[]',
+  );
+  for (const result of kept) {
+    results.set(result.id, result);
+    undelivered.set(result.id, result.page!);
+  }
+};
 
 const copy = async (text: string) => {
   // The phone opens the page over HTTP, where the clipboard API does not exist.
@@ -108,12 +137,9 @@ const renderResults = () => {
     .map((result) => {
       const card = document.createElement('section');
       const title = document.createElement('h2');
-      title.textContent = headline(result);
-      title.className = !result.page!.isConnected
-        ? 'bad'
-        : result.machine.path === 'vpn'
-          ? 'vpn'
-          : 'good';
+      const verdict = judge(result);
+      title.textContent = verdict.title;
+      title.className = verdict.kind;
       const text = document.createElement('pre');
       text.textContent = outcome(result);
       const more = document.createElement('details');
@@ -133,29 +159,47 @@ const renderResults = () => {
         button.textContent = 'Скопировано';
       };
       card.append(title, text, more, button);
-      if (undelivered.has(result.id)) {
+      const addNote = (content: string) => {
         const note = document.createElement('p');
         note.className = 'dim';
-        note.textContent =
-          'На машину результат ещё не попал. Включите Wi-Fi и не закрывайте страницу.';
+        note.textContent = content;
         card.append(note);
-      }
+      };
+      addNote('В тексте есть внешние IP-адреса, не публикуйте его.');
+      const refusal = refusals.get(result.id);
+      if (refusal)
+        addNote(
+          `Машина не приняла результат: ${refusal}. Скопируйте его вручную.`,
+        );
+      if (undelivered.has(result.id))
+        addNote(
+          'На машину результат ещё не попал. Включите Wi-Fi и не закрывайте страницу.',
+        );
       return card;
     });
   element('results').replaceChildren(...cards);
 };
 
+let isDelivering = false;
 const deliver = async () => {
+  if (isDelivering) return;
+  isDelivering = true;
   for (const [id, report] of undelivered) {
     try {
       const result = await api<AttemptResult>('report', { id, report }, 3000);
-      undelivered.delete(id);
       results.set(id, result);
-      renderResults();
-    } catch {
-      return;
+      undelivered.delete(id);
+    } catch (error) {
+      // After a restart the machine does not know the attempt and never will.
+      const { isRefused, message } = toProbeError(error);
+      if (!isRefused) continue;
+      refusals.set(id, message);
+      undelivered.delete(id);
     }
+    storeUndelivered();
+    renderResults();
   }
+  isDelivering = false;
 };
 
 // One connection
@@ -168,12 +212,22 @@ type Link = {
   channel: Promise<RTCDataChannel>;
   stunErrors: Set<string>;
   isRouteFound: boolean;
+  /** The machine's clock minus the clock of this device. */
+  clockShift: number;
 };
 
-const openLink = async (mode: Mode, isHinted = false): Promise<Link> => {
+const openLink = async (
+  mode: Mode,
+  { isHinted = false, isFirst = false } = {},
+): Promise<Link> => {
   if (typeof RTCPeerConnection === 'undefined')
     throw new ProbeError('no-webrtc');
-  const offer = await api<AttemptOffer>('attempt', { mode, isHinted });
+  const offer = await api<AttemptOffer>('attempt', {
+    mode,
+    isHinted,
+    isFirst,
+  });
+  const clockShift = offer.sentAt - Date.now();
   let peer: RTCPeerConnection;
   try {
     peer = new RTCPeerConnection({
@@ -196,6 +250,7 @@ const openLink = async (mode: Mode, isHinted = false): Promise<Link> => {
     }),
     stunErrors: new Set(),
     isRouteFound: false,
+    clockShift,
   };
   peer.addEventListener('iceconnectionstatechange', () => {
     link.isRouteFound ||= ['connected', 'completed'].includes(
@@ -370,8 +425,13 @@ const deliverOverChannel = (channel: RTCDataChannel, report: PageReport) =>
 /**
  * Measures and keeps the result, whatever the outcome.
  * `connect` returns the moment from which the connection time counts.
+ * `interrupted` rejects when the attempt stops being valid.
  */
-const run = async (link: Link, connect: () => Promise<number>) => {
+const run = async (
+  link: Link,
+  connect: (report: PageReport) => Promise<number>,
+  interrupted = new Promise<never>(() => undefined),
+) => {
   const { peer, offer } = link;
   const report: PageReport = {
     isConnected: false,
@@ -381,25 +441,30 @@ const run = async (link: Link, connect: () => Promise<number>) => {
   };
   let channel: RTCDataChannel | undefined;
   try {
-    const startedAt = await connect();
-    channel = await waitForChannel(link);
+    const startedAt = await connect(report);
+    channel = await Promise.race([waitForChannel(link), interrupted]);
     report.isConnected = true;
     report.connectMs = Math.round(performance.now() - startedAt);
     report.selectedPair = await selectedPair(peer);
     showProgress('Канал открыт. Измеряю задержку и скорость…');
     Object.assign(report, await measure(channel));
   } catch (error) {
-    if (!(error instanceof ProbeError)) throw error;
-    report.failure = error.failure;
-    report.detail = error.message || undefined;
+    // A message sent at the moment of closing fails with an error of the browser.
+    const { failure, message } = toProbeError(
+      error,
+      channel ? 'channel-closed' : 'unknown',
+    );
+    report.failure = failure;
+    report.detail = message || undefined;
   }
+  report.endedAt = Date.now() + link.clockShift;
   report.localCandidates = candidatesOf(peer.localDescription?.sdp ?? '').map(
     describeCandidate,
   );
   report.stunErrors = [...link.stunErrors];
   const delivered =
     channel?.readyState === 'open'
-      ? await deliverOverChannel(channel, report)
+      ? await deliverOverChannel(channel, report).catch(() => undefined)
       : undefined;
   peer.close();
   if (delivered) {
@@ -413,15 +478,10 @@ const run = async (link: Link, connect: () => Promise<number>) => {
     startedAt: offer.startedAt,
     mode: link.mode,
     isHinted: link.isHinted,
-    machine: {
-      state: 'ещё неизвестно, нет связи с машиной',
-      localCandidates: candidatesOf(offer.sdp).map(describeCandidate),
-      remoteCandidates: [],
-      isInternetViaVpn: false,
-    },
     page: report,
   });
   undelivered.set(offer.id, report);
+  storeUndelivered();
   renderResults();
   await deliver();
   return report;
@@ -435,7 +495,7 @@ const probeNearby = async (mode: 'computer' | 'wifi', isHinted = false) => {
       ? 'Не получилось. Пробую ещё раз с подсказкой адреса…'
       : 'Соединяюсь. Если не получится, узнаем примерно через полминуты…',
   );
-  const link = await openLink(mode, isHinted);
+  const link = await openLink(mode, { isHinted });
   const report = await run(link, async () => {
     const startedAt = performance.now();
     const answer = await link.peer.createAnswer();
@@ -460,26 +520,112 @@ const click = (id: string) =>
     element(id).onclick = () => resolve();
   });
 
+const isMachineNearby = () =>
+  api('status', {}, 2000).then(
+    () => true,
+    (error: ProbeError) => {
+      if (error.isRefused) throw error;
+      return false;
+    },
+  );
+
+const isOnWifi = () =>
+  (navigator as { connection?: { type?: string } }).connection?.type === 'wifi';
+
 const waitForNetworkSwitch = async () => {
   for (;;) {
     await click('switched');
     element('switch-status').textContent = 'Проверяю сеть…';
-    const isStillNearby = await api('status', {}, 2000).then(
-      () => true,
-      () => false,
-    );
-    element('switch-status').textContent = isStillNearby
+    const isNearby = await isMachineNearby();
+    element('switch-status').textContent = isNearby
       ? 'Телефон всё ещё видит машину через Wi-Fi или VPN. Выключите их и нажмите ещё раз.'
-      : '';
-    if (!isStillNearby) return;
+      : isOnWifi()
+        ? 'Телефон всё ещё подключён к Wi-Fi. Выключите его и нажмите ещё раз.'
+        : '';
+    if (!isNearby && !isOnWifi()) return;
   }
+};
+
+/** Rejects when the phone may have lost the address that the code carries. */
+const watchPhone = () => {
+  let interrupt: (error: ProbeError) => void;
+  const interrupted = new Promise<never>((_, reject) => (interrupt = reject));
+  // Nobody may be waiting when it happens.
+  interrupted.catch(() => undefined);
+  const onVisibility = () => {
+    if (document.hidden) interrupt(new ProbeError('page-hidden'));
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  return {
+    interrupted,
+    checkNetwork: () =>
+      isMachineNearby().then(
+        (isNearby) => isNearby && interrupt(new ProbeError('still-home')),
+        () => interrupt(new ProbeError('still-home')),
+      ),
+    stop: () => document.removeEventListener('visibilitychange', onVisibility),
+  };
+};
+
+type Prepared = { link: Link; answer: RTCSessionDescriptionInit };
+
+const probeFromMobile = async ({ link, answer }: Prepared) => {
+  const { interrupted, checkNetwork, stop } = watchPhone();
+  showProgress('Узнаю внешний адрес телефона…');
+  const report = await run(
+    link,
+    async (report) => {
+      const candidates = (await gather(link, answer)).map(describeCandidate);
+      if (candidates.length === 0) throw new ProbeError('no-candidates');
+      const [external] = externalAddresses(candidates);
+      if (!external) throw new ProbeError('no-external-address');
+      const machineCandidates = candidatesOf(link.offer.sdp);
+      if (
+        isSameExternalAddress(
+          candidates,
+          machineCandidates.map(describeCandidate),
+        )
+      )
+        throw new ProbeError('still-home');
+
+      const [address, port] = external.split(':');
+      element('code').textContent = encodeAddress(
+        address!,
+        Number(port),
+        link.offer.id,
+      );
+      showProgress();
+      show('steps');
+      show('code-step');
+      await Promise.race([click('entered'), link.channel, interrupted]);
+      show('steps', false);
+      show('code-step', false);
+      showProgress('Соединяюсь, это до минуты. Не гасите экран…');
+      report.pressedAt = Date.now() + link.clockShift;
+      void checkNetwork();
+      const startedAt = performance.now();
+      await addMachineCandidates(link);
+      return startedAt;
+    },
+    interrupted,
+  );
+  stop();
+  show('steps', false);
+  show('code-step', false);
+  showProgress();
+  return report;
 };
 
 const probeMobile = async () => {
   showProgress('Готовлю проверку, не выключайте Wi-Fi…');
-  const prepared: { link: Link; answer: RTCSessionDescriptionInit }[] = [];
+  const prepared: Prepared[] = [];
   while (prepared.length < MOBILE_ATTEMPTS) {
-    const link = await openLink('mobile');
+    const link = await openLink('mobile', { isFirst: prepared.length === 0 });
+    const machineCandidates = candidatesOf(link.offer.sdp);
+    if (
+      externalAddresses(machineCandidates.map(describeCandidate)).length === 0
+    )
+      throw new ProbeError('machine-no-external-address');
     const answer = await link.peer.createAnswer();
     await api('answer', { id: link.offer.id, sdp: answer.sdp });
     prepared.push({ link, answer });
@@ -492,35 +638,12 @@ const probeMobile = async () => {
   show('steps', false);
   show('switch-step', false);
 
-  for (const { link, answer } of prepared) {
-    showProgress('Узнаю внешний адрес телефона…');
-    const candidates = (await gather(link, answer)).map(candidateFields);
-    const external = candidates.find(
-      ({ type, address }) => type === 'srflx' && !address.includes(':'),
-    );
-    const report = await run(link, async () => {
-      if (candidates.length === 0) throw new ProbeError('no-candidates');
-      if (!external) throw new ProbeError('no-external-address');
-      element('code').textContent = encodeAddress(
-        external.address,
-        external.port,
-        link.offer.id,
-      );
-      showProgress();
-      show('steps');
-      show('code-step');
-      await Promise.race([click('entered'), link.channel]);
-      show('steps', false);
-      show('code-step', false);
-      showProgress('Соединяюсь через интернет, это до минуты…');
-      const startedAt = performance.now();
-      await addMachineCandidates(link);
-      return startedAt;
-    });
-    if (report.isConnected || link === prepared.at(-1)!.link) break;
-    showProgress();
+  for (const attempt of prepared) {
+    const report = await probeFromMobile(attempt);
+    if ((report.isConnected && !report.failure) || attempt === prepared.at(-1))
+      break;
     show('start');
-    element('mobile').textContent = 'Повторить, не включая Wi-Fi';
+    element('mobile').textContent = 'Повторить на мобильном интернете';
     show('wifi', false);
     await click('mobile');
     show('start', false);
@@ -530,7 +653,7 @@ const probeMobile = async () => {
 
 // Buttons and the page of the computer
 
-const buttons = {
+const probes: Record<Mode, () => Promise<void>> = {
   computer: () => probeNearby('computer'),
   wifi: () => probeNearby('wifi'),
   mobile: probeMobile,
@@ -539,30 +662,21 @@ const buttons = {
 const showButtons = () => {
   show('steps', false);
   show('start');
-  for (const [id, probe] of Object.entries(buttons)) {
-    show(id, isComputer === (id === 'computer'));
-    element(id).onclick = () => void start(probe);
+  for (const mode of Object.keys(probes) as Mode[]) {
+    show(mode, isComputer === (mode === 'computer'));
+    element(mode).onclick = () => void start(mode);
   }
   element('mobile').textContent = 'Проверить мобильный интернет';
 };
 
-const showFailure = (error: unknown) => {
-  const { failure, message } =
-    error instanceof ProbeError
-      ? error
-      : new ProbeError('no-webrtc', String(error));
+const showFailure = (error: unknown, mode: Mode) => {
+  const { failure, message } = toProbeError(error);
   const id = crypto.getRandomValues(new Uint32Array(1)).join('');
   results.set(id, {
     id,
     startedAt: new Date().toISOString(),
-    mode: isComputer ? 'computer' : 'wifi',
+    mode,
     isHinted: false,
-    machine: {
-      state: 'проверка не началась',
-      localCandidates: [],
-      remoteCandidates: [],
-      isInternetViaVpn: false,
-    },
     page: {
       isConnected: false,
       failure,
@@ -575,12 +689,12 @@ const showFailure = (error: unknown) => {
   renderResults();
 };
 
-const start = async (probe: () => Promise<void>) => {
+const start = async (mode: Mode) => {
   show('start', false);
   try {
-    await probe();
+    await probes[mode]();
   } catch (error) {
-    showFailure(error);
+    showFailure(error, mode);
   }
   showProgress();
   showButtons();
@@ -596,16 +710,29 @@ const showWarnings = (warnings: string[]) =>
     }),
   );
 
+let countdown = 0;
 element('code-form').onsubmit = async (event) => {
   event.preventDefault();
   const code = element<HTMLInputElement>('code-input').value;
   const status = element('code-status');
   try {
     const { isAccepted } = await api<{ isAccepted: boolean }>('code', { code });
-    status.textContent = isAccepted
-      ? 'Код принят. Нажмите на телефоне «Код введён».'
-      : 'Код не подошёл. Сверьте его с телефоном.';
-    if (isAccepted) element<HTMLInputElement>('code-input').value = '';
+    clearInterval(countdown);
+    if (!isAccepted) {
+      status.textContent = 'Код не подошёл. Сверьте его с телефоном.';
+      return;
+    }
+    element<HTMLInputElement>('code-input').value = '';
+    let left = PRESS_WITHIN_SECONDS;
+    const tick = () => {
+      status.textContent =
+        left > 0
+          ? `Код принят. Нажмите на телефоне «Код введён», осталось ${left} с.`
+          : 'Время вышло. Если не успели нажать, попытка не считается: дождитесь итога на телефоне и повторите с новым кодом.';
+      if (left-- <= 0) clearInterval(countdown);
+    };
+    tick();
+    countdown = window.setInterval(tick, 1000);
   } catch (error) {
     status.textContent = (error as Error).message;
   }
@@ -618,18 +745,23 @@ const followStatus = async () => {
   show('phone', !!status.phoneQrSvg);
   if (!element('qr').firstChild && status.phoneQrSvg)
     element('qr').innerHTML = status.phoneQrSvg;
+  show('firewall', !!status.firewall);
+  for (const [name, command] of Object.entries(status.firewall ?? {}))
+    element(`firewall-${name}`).textContent = command;
   const known = JSON.stringify([...results]);
   for (const result of status.results)
     if (!undelivered.has(result.id)) results.set(result.id, result);
   if (known !== JSON.stringify([...results])) renderResults();
 };
 
+restoreUndelivered();
+renderResults();
 try {
   await followStatus();
   showButtons();
 } catch (error) {
   show('start', false);
-  showFailure(error);
+  showFailure(error, isComputer ? 'computer' : 'wifi');
 }
 setInterval(() => {
   if (undelivered.size > 0) void deliver();
